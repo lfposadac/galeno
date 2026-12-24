@@ -94,7 +94,7 @@ Una clínica privada lleva NIIF; una Empresa Social del Estado lleva el régimen
 
 | Capa | Tecnología |
 | --- | --- |
-| API | Go, `chi`, `pgx`, OpenAPI 3.1 escrito primero |
+| API | Go con `net/http` (rutas con método y patrón), `pgx`, OpenAPI 3.1 escrito primero |
 | Base de datos | PostgreSQL 16 |
 | Consola | React + TypeScript + Vite, TanStack Query, tipos generados desde el contrato |
 | Pruebas | Integración contra PostgreSQL real, `testify`, Vitest, Playwright |
