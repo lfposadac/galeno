@@ -25,6 +25,7 @@ Galeno guarda datos de salud: la categoría más sensible de datos personales en
 | **Manipulación** | Un administrador de la base desactiva los triggers y edita la bitácora | La cadena de hashes delata el primer evento alterado o borrado; la verificación se programa y su resultado se revisa fuera de la base |
 | **Divulgación** | Un empleado curioseando la historia de un famoso o de un vecino | Relación de cuidado además del rol; acceso de emergencia justificado y revisado; alertas de accesos anómalos; ningún rol administrativo ve notas clínicas |
 | **Divulgación** | Datos clínicos en logs, métricas o mensajes de error | Logs y métricas solo con identificadores; errores genéricos hacia el cliente |
+| **Divulgación** | Enumerar pacientes con búsquedas amplias | Búsqueda por documento exacto o por el comienzo del nombre (mínimo 3 letras, máximo 20 resultados, comodines escapados); cada búsqueda y cada lectura de un paciente queda en la bitácora con la sede, sin el texto buscado |
 | **Divulgación** | Exportaciones masivas | Exportación por paciente o por factura; las masivas requieren rol específico y quedan en la bitácora |
 | **Denegación de servicio** | Caída del Ministerio o de la DIAN bloqueando la atención | Outbox con reintentos: la atención nunca espera a un tercero |
 | **Denegación de servicio** | Fuerza bruta o abuso de la API | Límites de tasa por usuario e IP; tiempos máximos en el servidor HTTP |

@@ -14,11 +14,20 @@ Esto no es asesoría jurídica. Es la lectura técnica de un desarrollador para 
 | [Resolución 866 de 2021](https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/DIJ/resolucion-866-de-2021.pdf) | Conjunto de elementos de datos clínicos relevantes para la interoperabilidad. | El modelo de la historia clínica cubre esos elementos y el módulo `interop` los mapea a FHIR. |
 | [Resolución 1888 de 2025](https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/DIJ/resolucion-1888-de-2025.pdf) | Adopta el Resumen Digital de Atención en Salud (RDA) dentro de la IHCE, con implementación progresiva y un mecanismo centralizado del Ministerio. Modificada en 2026 en su ámbito y contenido. | Al cerrar una consulta, urgencia u hospitalización se genera el RDA como `Bundle` FHIR R4 de tipo documento y se envía por el outbox. Guía técnica: <https://vulcano.ihcecol.gov.co/guia/>. Recursos del Ministerio: <https://www.minsalud.gov.co/ihce/Paginas/Normatividad.aspx>. |
 
+## Identificación de pacientes
+
+| Fuente | Qué define | En Galeno |
+| --- | --- | --- |
+| [Documento técnico 1 del FEV-RIPS](https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/campos-datos-reglas-validacion-soporte-fev-salud.pdf) (versión del 26 de junio de 2026, Res. 948 de 2026) | Datos del usuario: tipo de documento de la tabla `TipoIdPISIS`; número de 4 a 20 caracteres; sexo de la tabla `Sexo` (M, F, I); país ISO 3166-1; municipio DANE de 5 caracteres, obligatorio si el país es 170 (Colombia); la fecha de nacimiento no puede ser futura y la edad condiciona el tipo de documento. | Tabla `reference.document_types` versionada con su fuente; validaciones en el servicio y `CHECK` en la base. La regla edad–tipo de documento queda para la facturación, donde la valida el RIPS. |
+| [Circular Externa 24 de 2019](https://normograma.supersalud.gov.co/compilacion/docs/circular_minsaludps_0024_2019.htm) | Tipos de identificación para nacionales (CC, TI, RC) y extranjeros (CE, PA, CD, SC, PE), CN, AS, MS, DE y SI. | Sembrados en la tabla de referencia. |
+| Resolución 769 de 2024 | Estructura del número para AS (adulto sin identificar) y MS (menor sin identificar), según el documento técnico 1. | Pendiente de validar la estructura en el módulo de facturación. |
+| [Guía FHIR de la IHCE](https://build.fhir.org/ig/cens-chile/IG-ihce-co/ValueSet-IdentificadoresPersonaVS.html) | Identificadores de persona para el RDA, incluido PT (Permiso por protección temporal). | Los mismos códigos se usan al generar el RDA. |
+
 ## Datos personales
 
 | Norma | Qué exige | En Galeno |
 | --- | --- | --- |
-| [Ley 1581 de 2012](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=49981) | Los datos relativos a la salud son sensibles (art. 5). Su tratamiento está prohibido salvo las excepciones del art. 6, como la autorización explícita del titular. Principios de finalidad, acceso restringido, seguridad y confidencialidad. | Autorización de tratamiento registrada por paciente; acceso por rol y relación de cuidado; bitácora de accesos; exportación de los datos del paciente; nada de datos clínicos en logs. Ver [threat-model.md](threat-model.md). |
+| [Ley 1581 de 2012](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=49981) | Los datos relativos a la salud son sensibles (art. 5). Su tratamiento está prohibido salvo las excepciones del art. 6, como la autorización explícita del titular. Principios de finalidad, acceso restringido, seguridad y confidencialidad. | Autorizaciones por finalidad (atención, interoperabilidad, contacto, investigación) que no se borran: una revocación es una fila nueva; acceso por rol y relación de cuidado; bitácora de accesos; exportación de los datos del paciente; nada de datos clínicos en logs. Ver [threat-model.md](threat-model.md). |
 
 ## Facturación, glosas y cartera
 

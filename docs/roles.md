@@ -37,13 +37,13 @@ Los módulos piden **permisos**, no roles. La tabla rol → permisos vive en `in
 
 | Rol (código) | Permisos |
 | --- | --- |
-| `doctor` | `clinical.read`, `clinical.write`, `clinical.order`, `clinical.prescribe`, `emergency.triage` |
-| `nurse` | `clinical.read`, `nursing.write`, `emergency.triage` |
-| `nursing_assistant` | `nursing.write` |
-| `lab_scientist` | `lab.results` |
-| `pharmacist` | `pharmacy.dispense`, `pharmacy.controlled` |
-| `admissions` | `patients.register`, `admissions.manage` |
-| `billing` | `billing.manage` |
+| `doctor` | `patients.read`, `clinical.read`, `clinical.write`, `clinical.order`, `clinical.prescribe`, `emergency.triage` |
+| `nurse` | `patients.read`, `clinical.read`, `nursing.write`, `emergency.triage` |
+| `nursing_assistant` | `patients.read`, `nursing.write` |
+| `lab_scientist` | `patients.read`, `lab.results` |
+| `pharmacist` | `patients.read`, `pharmacy.dispense`, `pharmacy.controlled` |
+| `admissions` | `patients.read`, `patients.register`, `admissions.manage` |
+| `billing` | `patients.read`, `billing.manage` |
 | `claims_auditor` | `claims.review` |
 | `receivables` | `receivables.manage`, `claims.review` |
 | `accounting` | `accounting.manage` |

@@ -24,6 +24,7 @@ import (
 	"github.com/lfposadac/galeno"
 	"github.com/lfposadac/galeno/internal/modules/access"
 	"github.com/lfposadac/galeno/internal/modules/identity"
+	"github.com/lfposadac/galeno/internal/modules/patients"
 	"github.com/lfposadac/galeno/internal/platform/config"
 	"github.com/lfposadac/galeno/internal/platform/database"
 	"github.com/lfposadac/galeno/internal/platform/security"
@@ -121,7 +122,8 @@ func serve(log *slog.Logger) error {
 func modules(pool *pgxpool.Pool, ids *identity.Service, log *slog.Logger) []server.Module {
 	id := identity.New(ids, log)
 	acc := access.New(access.NewService(pool, ids, nil), id, log)
-	return []server.Module{id, acc}
+	pat := patients.New(patients.NewService(pool, nil), acc, log)
+	return []server.Module{id, acc, pat}
 }
 
 func readPassword() (string, error) {
