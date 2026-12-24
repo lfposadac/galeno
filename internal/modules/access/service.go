@@ -309,3 +309,38 @@ func (s *Service) Organization(ctx context.Context, siteID string) (Organization
 		Scan(&o.Name, &o.NIT, &o.NITDV, &o.SiteCode, &o.SiteName)
 	return o, err
 }
+
+// Clinician es alguien que puede escribir en la historia clínica de una sede.
+type Clinician struct {
+	UserID   string `json:"user_id"`
+	FullName string `json:"full_name"`
+	Roles    []Role `json:"roles"`
+}
+
+// Clinicians lista a quienes tienen hoy en la sede un rol que escribe notas
+// médicas o de enfermería: los candidatos a tratante o al equipo.
+func (s *Service) Clinicians(ctx context.Context, siteID string) ([]Clinician, error) {
+	var writers []string
+	for _, r := range Roles() {
+		if r.has(ClinicalWrite) || r.has(NursingWrite) {
+			writers = append(writers, string(r))
+		}
+	}
+	rows, err := s.db.Query(ctx, `SELECT u.id, u.full_name, array_agg(DISTINCT a.role ORDER BY a.role)
+		FROM access.role_assignments a JOIN identity.users u ON u.id = a.user_id
+		WHERE a.site_id = $1 AND a.role = ANY($2) AND u.active
+		  AND a.revoked_at IS NULL AND a.starts_at <= $3 AND (a.ends_at IS NULL OR a.ends_at > $3)
+		GROUP BY u.id, u.full_name ORDER BY u.full_name LIMIT 500`, siteID, writers, s.now())
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Clinician, error) {
+		var c Clinician
+		var roles []string
+		err := r.Scan(&c.UserID, &c.FullName, &roles)
+		for _, x := range roles {
+			c.Roles = append(c.Roles, Role(x))
+		}
+		return c, err
+	})
+}

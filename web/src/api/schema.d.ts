@@ -282,6 +282,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/clinicians": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quienes pueden atender en la sede (admissions.manage)
+         * @description Personal con un rol vigente en la sede que escribe notas médicas o de enfermería; candidatos a tratante o al equipo.
+         */
+        get: operations["listClinicians"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/audit/events": {
         parameters: {
             query?: never;
@@ -448,6 +468,23 @@ export interface paths {
         };
         /** Mis atenciones abiertas en la sede (patients.read) */
         get: operations["myEncounters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/encounters/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Una atención (patients.read; en la sede, con relación de cuidado o admissions.manage) */
+        get: operations["getEncounter"];
         put?: never;
         post?: never;
         delete?: never;
@@ -863,11 +900,23 @@ export interface components {
             /** @enum {string} */
             role: "attending" | "consultant" | "nursing" | "support";
         };
+        Clinician: {
+            /** Format: uuid */
+            user_id: string;
+            full_name: string;
+            roles: components["schemas"]["Role"][];
+        };
         Encounter: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
             patient_id: string;
+            /** @description Lo justo para reconocer al paciente en una lista de trabajo */
+            patient: {
+                document_type: string;
+                document_number: string;
+                full_name: string;
+            };
             /** Format: uuid */
             site_id: string;
             /** @enum {string} */
@@ -1469,6 +1518,31 @@ export interface operations {
             404: components["responses"]["Problem"];
         };
     };
+    listClinicians: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Personal clínico */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Clinician"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
     auditEvents: {
         parameters: {
             query?: {
@@ -1888,6 +1962,34 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+        };
+    };
+    getEncounter: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Atención */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Encounter"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     addCareTeamMember: {

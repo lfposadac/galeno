@@ -60,7 +60,7 @@ Quien administra el sistema no lee la bitácora, y quien audita no administra us
 
 ## Relación de cuidado
 
-Tener `clinical.read` no basta para leer una historia. Además hay que estar en el **equipo tratante** de una atención del paciente en esa sede: abierta, o cerrada hace menos de 72 horas (resultados pendientes, epicrisis, seguimiento). Admisiones abre la atención con su profesional tratante, que debe tener un rol clínico vigente en la sede, y suma al resto del equipo. Solo el tratante cierra la atención.
+Tener `clinical.read` no basta para leer una historia. Además hay que estar en el **equipo tratante** de una atención del paciente en esa sede: abierta, o cerrada hace menos de 72 horas (resultados pendientes, epicrisis, seguimiento). Admisiones abre la atención con su profesional tratante, que debe tener un rol clínico vigente en la sede, y suma al resto del equipo; `GET /v1/clinicians` le muestra quiénes pueden atender en su sede. Admisiones ve la atención (quién la tiene a cargo y para qué paciente), nunca sus notas. Solo el tratante cierra la atención.
 
 ## Acceso de emergencia
 

@@ -389,6 +389,22 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /v1/clinicians:
+    get:
+      tags: [Acceso]
+      summary: Quienes pueden atender en la sede (admissions.manage)
+      description: Personal con un rol vigente en la sede que escribe notas médicas o de enfermería; candidatos a tratante o al equipo.
+      operationId: listClinicians
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      responses:
+        "200":
+          description: Personal clínico
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Clinician" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /v1/audit/events:
     get:
       tags: [Auditoría]
@@ -671,6 +687,24 @@ paths:
               schema: { type: array, items: { $ref: "#/components/schemas/Encounter" } }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
+  /v1/encounters/{id}:
+    get:
+      tags: [Atenciones]
+      summary: Una atención (patients.read; en la sede, con relación de cuidado o admissions.manage)
+      operationId: getEncounter
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Atención
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Encounter" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /v1/encounters/{id}/care-team:
     post:
       tags: [Atenciones]
@@ -1162,12 +1196,27 @@ components:
         user_id: { type: string, format: uuid }
         full_name: { type: string }
         role: { type: string, enum: [attending, consultant, nursing, support] }
+    Clinician:
+      type: object
+      required: [user_id, full_name, roles]
+      properties:
+        user_id: { type: string, format: uuid }
+        full_name: { type: string }
+        roles: { type: array, items: { $ref: "#/components/schemas/Role" } }
     Encounter:
       type: object
-      required: [id, patient_id, site_id, scope, service, status, opened_at, closed_at, care_team]
+      required: [id, patient_id, patient, site_id, scope, service, status, opened_at, closed_at, care_team]
       properties:
         id: { type: string, format: uuid }
         patient_id: { type: string, format: uuid }
+        patient:
+          type: object
+          description: Lo justo para reconocer al paciente en una lista de trabajo
+          required: [document_type, document_number, full_name]
+          properties:
+            document_type: { type: string }
+            document_number: { type: string }
+            full_name: { type: string }
         site_id: { type: string, format: uuid }
         scope: { type: string, enum: [outpatient, emergency, inpatient] }
         service: { type: string }

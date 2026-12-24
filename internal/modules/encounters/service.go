@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/lfposadac/galeno/internal/modules/access"
+	"github.com/lfposadac/galeno/internal/modules/patients"
 	"github.com/lfposadac/galeno/internal/platform/audit"
 	"github.com/lfposadac/galeno/internal/platform/httpx"
 	"github.com/lfposadac/galeno/internal/platform/outbox"
@@ -34,16 +35,43 @@ const (
 )
 
 type Service struct {
-	db     *pgxpool.Pool
-	access *access.Service
-	now    func() time.Time
+	db       *pgxpool.Pool
+	access   *access.Service
+	patients Directory
+	now      func() time.Time
 }
 
-func NewService(db *pgxpool.Pool, acc *access.Service, now func() time.Time) *Service {
+func NewService(db *pgxpool.Pool, acc *access.Service, patients Directory, now func() time.Time) *Service {
 	if now == nil {
 		now = time.Now
 	}
-	return &Service{db: db, access: acc, now: now}
+	return &Service{db: db, access: acc, patients: patients, now: now}
+}
+
+// View devuelve una atención a quien puede verla: en la sede de la petición y
+// con relación de cuidado con el paciente, o con admisiones en la sede. A los
+// demás les responde como si no existiera.
+func (s *Service) View(ctx context.Context, id string) (Encounter, error) {
+	pr, _ := httpx.PrincipalFrom(ctx)
+	e, err := s.Get(ctx, id)
+	if err != nil {
+		return e, err
+	}
+	if e.SiteID != pr.SiteID {
+		return Encounter{}, errNotFound
+	}
+	care, err := s.HasCare(ctx, pr.UserID, e.PatientID, pr.SiteID)
+	if err != nil || care != NoCare {
+		return e, err
+	}
+	ok, err := s.access.Can(ctx, pr.UserID, pr.SiteID, access.AdmissionsManage)
+	if err != nil {
+		return Encounter{}, err
+	}
+	if !ok {
+		return Encounter{}, errNotFound
+	}
+	return e, nil
 }
 
 var errNotFound = httpx.Errf(http.StatusNotFound, "No encontrado", "")
@@ -115,10 +143,23 @@ type Member struct {
 	Role     string `json:"role"`
 }
 
+// PatientRef identifica al paciente en las listas de trabajo.
+type PatientRef struct {
+	DocumentType   string `json:"document_type"`
+	DocumentNumber string `json:"document_number"`
+	FullName       string `json:"full_name"`
+}
+
+// Directory es lo que la atención necesita del módulo de pacientes.
+type Directory interface {
+	Summaries(ctx context.Context, ids []string) (map[string]patients.Summary, error)
+}
+
 // Encounter es una atención.
 type Encounter struct {
 	ID        string     `json:"id"`
 	PatientID string     `json:"patient_id"`
+	Patient   PatientRef `json:"patient"`
 	SiteID    string     `json:"site_id"`
 	Scope     string     `json:"scope"`
 	Service   string     `json:"service"`
@@ -158,14 +199,18 @@ func (s *Service) Open(ctx context.Context, in OpenInput) (Encounter, error) {
 	if !ok {
 		return Encounter{}, httpx.Errf(http.StatusConflict, "El profesional no puede atender en esta sede", "Necesita un rol clínico vigente en la sede")
 	}
+	found, err := s.patients.Summaries(ctx, []string{in.PatientID})
+	if err != nil {
+		return Encounter{}, err
+	}
+	if _, ok := found[in.PatientID]; !ok {
+		return Encounter{}, httpx.Errf(http.StatusNotFound, "Paciente no encontrado", "")
+	}
 	var id string
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `INSERT INTO encounters.encounters (patient_id, site_id, scope, service, opened_by, opened_at)
-			SELECT id, $2, $3, $4, $5, $6 FROM patients.patients WHERE id = $1 RETURNING id`,
+			VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
 			in.PatientID, pr.SiteID, in.Scope, in.Service, pr.UserID, s.now()).Scan(&id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return httpx.Errf(http.StatusNotFound, "Paciente no encontrado", "")
-		}
 		if err != nil {
 			return err
 		}
@@ -198,7 +243,13 @@ func (s *Service) Get(ctx context.Context, id string) (Encounter, error) {
 	if err != nil {
 		return e, err
 	}
-	e.CareTeam, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Member])
+	if e.CareTeam, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Member]); err != nil {
+		return e, err
+	}
+	found, err := s.patients.Summaries(ctx, []string{e.PatientID})
+	if p, ok := found[e.PatientID]; ok {
+		e.Patient = PatientRef{DocumentType: p.DocumentType, DocumentNumber: p.DocumentNumber, FullName: p.FullName}
+	}
 	return e, err
 }
 
@@ -376,14 +427,18 @@ func (s *Service) BreakGlass(ctx context.Context, patientID, reason string) (Eme
 	if n := utf8.RuneCountInString(reason); n < 20 || n > 500 {
 		return Emergency{}, bad("Justificación insuficiente", "Explica la urgencia en 20 a 500 caracteres; auditoría interna la revisará")
 	}
+	found, err := s.patients.Summaries(ctx, []string{patientID})
+	if err != nil {
+		return Emergency{}, err
+	}
+	if _, ok := found[patientID]; !ok {
+		return Emergency{}, errNotFound
+	}
 	out := Emergency{UserID: pr.UserID, PatientID: patientID, SiteID: pr.SiteID, Reason: reason, GrantedAt: s.now(), ExpiresAt: s.now().Add(EmergencyAccessTTL)}
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `INSERT INTO encounters.emergency_access (user_id, patient_id, site_id, reason, granted_at, expires_at)
-			SELECT $1, id, $3, $4, $5, $6 FROM patients.patients WHERE id = $2 RETURNING id`,
+			VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
 			pr.UserID, patientID, pr.SiteID, reason, out.GrantedAt, out.ExpiresAt).Scan(&out.ID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return errNotFound
-		}
 		if err != nil {
 			return err
 		}

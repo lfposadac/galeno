@@ -30,6 +30,7 @@ func (m *Module) Routes() []httpx.Route {
 		{Method: "POST", Path: "/v1/encounters", Handler: g(access.AdmissionsManage, m.open)},
 		{Method: "GET", Path: "/v1/encounters", Handler: g(access.AdmissionsManage, m.list(false))},
 		{Method: "GET", Path: "/v1/encounters/mine", Handler: g(access.PatientsRead, m.list(true))},
+		{Method: "GET", Path: "/v1/encounters/{id}", Handler: g(access.PatientsRead, m.view)},
 		{Method: "POST", Path: "/v1/encounters/{id}/care-team", Handler: g(access.AdmissionsManage, m.addMember)},
 		{Method: "DELETE", Path: "/v1/encounters/{id}/care-team/{user}", Handler: g(access.AdmissionsManage, m.removeMember)},
 		{Method: "POST", Path: "/v1/encounters/{id}/close", Handler: g(access.ClinicalWrite, m.close)},
@@ -56,6 +57,20 @@ func (m *Module) savePractitioner(w http.ResponseWriter, r *http.Request) {
 	}
 	in.UserID = id
 	out, err := m.svc.SavePractitioner(r.Context(), in)
+	if err != nil {
+		m.fail(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (m *Module) view(w http.ResponseWriter, r *http.Request) {
+	id, err := httpx.PathID(r, "id")
+	if err != nil {
+		m.fail(w, r, err)
+		return
+	}
+	out, err := m.svc.View(r.Context(), id)
 	if err != nil {
 		m.fail(w, r, err)
 		return

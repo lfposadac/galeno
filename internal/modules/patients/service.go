@@ -375,3 +375,27 @@ func (s *Service) ForExport(ctx context.Context, id string) (Patient, error) {
 	}
 	return p, err
 }
+
+// Summaries devuelve el resumen de varios pacientes por id, para listas de
+// trabajo (atenciones abiertas). Los ids que no existen no aparecen.
+func (s *Service) Summaries(ctx context.Context, ids []string) (map[string]Summary, error) {
+	out := map[string]Summary{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.db.Query(ctx, `SELECT id, document_type, document_number,
+		concat_ws(' ', first_name, middle_name, first_surname, second_surname), to_char(birth_date, 'YYYY-MM-DD'), sex
+		FROM patients.patients WHERE id = ANY($1::uuid[])`, ids)
+	if err != nil {
+		return nil, err
+	}
+	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Summary, error) {
+		var p Summary
+		err := r.Scan(&p.ID, &p.DocumentType, &p.DocumentNumber, &p.FullName, &p.BirthDate, &p.Sex)
+		return p, err
+	})
+	for _, p := range list {
+		out[p.ID] = p
+	}
+	return out, err
+}

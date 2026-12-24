@@ -25,17 +25,18 @@ import (
 )
 
 type Service struct {
-	db     *pgxpool.Pool
-	access *access.Service
-	care   *encounters.Service
-	now    func() time.Time
+	db       *pgxpool.Pool
+	access   *access.Service
+	care     *encounters.Service
+	patients encounters.Directory
+	now      func() time.Time
 }
 
-func NewService(db *pgxpool.Pool, acc *access.Service, care *encounters.Service, now func() time.Time) *Service {
+func NewService(db *pgxpool.Pool, acc *access.Service, care *encounters.Service, patients encounters.Directory, now func() time.Time) *Service {
 	if now == nil {
 		now = time.Now
 	}
-	return &Service{db: db, access: acc, care: care, now: now}
+	return &Service{db: db, access: acc, care: care, patients: patients, now: now}
 }
 
 var (
@@ -464,11 +465,11 @@ func (s *Service) inTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
 // Record devuelve la historia del paciente en toda la institución: notas
 // firmadas (las corregidas indican su reemplazo) y los borradores propios.
 func (s *Service) Record(ctx context.Context, patientID string) ([]Note, error) {
-	var exists bool
-	if err := s.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM patients.patients WHERE id = $1)`, patientID).Scan(&exists); err != nil {
+	found, err := s.patients.Summaries(ctx, []string{patientID})
+	if err != nil {
 		return nil, err
 	}
-	if !exists {
+	if _, ok := found[patientID]; !ok {
 		return nil, errNotFound
 	}
 	if err := s.inTx(ctx, func(tx pgx.Tx) error { return s.readable(ctx, tx, patientID, "") }); err != nil {
