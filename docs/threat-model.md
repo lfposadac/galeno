@@ -1,0 +1,42 @@
+# Modelo de amenazas
+
+Galeno guarda datos de salud: la categoría más sensible de datos personales en Colombia ([Ley 1581 de 2012](normativa.md#datos-personales)). Este documento se actualiza cada vez que se agrega o cambia un control.
+
+## Activos
+
+| Activo | Por qué importa |
+| --- | --- |
+| Historia clínica | Datos sensibles; su divulgación daña al paciente y está prohibida por ley |
+| Índice de pacientes | Identidad, contacto y aseguramiento |
+| Órdenes y prescripciones | Una alteración puede causar daño clínico directo |
+| Medicamentos de control especial | Riesgo de desvío |
+| Facturas, RIPS y cartera | Fraude y pérdida de ingresos |
+| Credenciales del personal y llaves de integración (IHCE, DIAN) | Abren todo lo anterior |
+| Bitácora de accesos | Es la prueba de quién vio qué |
+
+## Amenazas y controles (STRIDE)
+
+| Amenaza | Ejemplo | Control |
+| --- | --- | --- |
+| **Suplantación** | Robo de la contraseña de un médico | MFA obligatorio para todo el personal; sesiones cortas con renovación; bloqueo por intentos; contraseñas con bcrypt |
+| **Manipulación** | Cambiar una nota o una dosis ya firmada | Registros clínicos inmutables tras la firma; correcciones como versiones nuevas; transacciones con bloqueo en inventario y dispensación |
+| **Repudio** | "Yo no prescribí eso" | Cada registro guarda autor, fecha y sede; bitácora de solo inserción encadenada por hash |
+| **Divulgación** | Un empleado curioseando la historia de un famoso o de un vecino | Relación de cuidado además del rol; acceso de emergencia justificado y revisado; alertas de accesos anómalos; ningún rol administrativo ve notas clínicas |
+| **Divulgación** | Datos clínicos en logs, métricas o mensajes de error | Logs y métricas solo con identificadores; errores genéricos hacia el cliente |
+| **Divulgación** | Exportaciones masivas | Exportación por paciente o por factura; las masivas requieren rol específico y quedan en la bitácora |
+| **Denegación de servicio** | Caída del Ministerio o de la DIAN bloqueando la atención | Outbox con reintentos: la atención nunca espera a un tercero |
+| **Denegación de servicio** | Fuerza bruta o abuso de la API | Límites de tasa por usuario e IP; tiempos máximos en el servidor HTTP |
+| **Elevación de privilegios** | Un usuario de admisiones leyendo notas clínicas | Permisos revisados en el servidor en cada petición; pruebas que intentan cada acceso cruzado entre roles |
+| **Elevación de privilegios** | IDOR: pedir la historia de otro paciente cambiando el ID | Toda consulta verifica la relación de cuidado del usuario con ese paciente, no solo que el ID exista |
+
+## Datos en la cadena de suministro
+
+- Secretos solo por variables de entorno; gitleaks en CI.
+- Dependencias con Dependabot, govulncheck y `npm audit`.
+- Imágenes de contenedor mínimas, sin herramientas de depuración.
+
+## Fuera de alcance de este repositorio
+
+- La seguridad física y de red de la institución.
+- La gestión de identidades corporativa (se puede integrar por OIDC).
+- La certificación de habilitación y los acuerdos con el Ministerio, la DIAN o los pagadores.
