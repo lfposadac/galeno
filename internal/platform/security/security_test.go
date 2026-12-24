@@ -1,6 +1,7 @@
 package security
 
 import (
+	"encoding/base32"
 	"strings"
 	"testing"
 	"time"
@@ -47,10 +48,18 @@ func TestVerifyTOTPAcceptsNeighbourStepsAndRejectsReplay(t *testing.T) {
 }
 
 func TestOTPAuthURI(t *testing.T) {
-	uri := OTPAuthURI("Galeno", "medico@clinica.example", []byte("12345678901234567890"))
+	secret := []byte("12345678901234567890") // secreto de prueba de la RFC 6238
+	uri := OTPAuthURI("Galeno", "medico@clinica.example", secret)
 	assert.True(t, strings.HasPrefix(uri, "otpauth://totp/Galeno:medico@clinica.example?"))
-	assert.Contains(t, uri, "secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
+	assert.Contains(t, uri, "secret="+Base32Secret(secret))
 	assert.Contains(t, uri, "issuer=Galeno")
+
+	// Base32 sin relleno, que es lo que esperan las apps de autenticación.
+	enc := Base32Secret(secret)
+	assert.NotContains(t, enc, "=")
+	back, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(enc)
+	require.NoError(t, err)
+	assert.Equal(t, secret, back)
 }
 
 func TestPasswords(t *testing.T) {
