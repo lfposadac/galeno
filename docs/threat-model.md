@@ -20,7 +20,8 @@ Galeno guarda datos de salud: la categoría más sensible de datos personales en
 | --- | --- | --- |
 | **Suplantación** | Robo de la contraseña de un médico | MFA obligatorio para todo el personal; sesiones cortas con renovación; bloqueo por intentos; contraseñas con bcrypt |
 | **Manipulación** | Cambiar una nota o una dosis ya firmada | Registros clínicos inmutables tras la firma; correcciones como versiones nuevas; transacciones con bloqueo en inventario y dispensación |
-| **Repudio** | "Yo no prescribí eso" | Cada registro guarda autor, fecha y sede; bitácora de solo inserción encadenada por hash |
+| **Repudio** | "Yo no prescribí eso" | Cada registro guarda autor, fecha y sede; bitácora `audit.events` de solo inserción (triggers que rechazan UPDATE, DELETE y TRUNCATE) encadenada con SHA-256 y verificable con `audit.verify()`; el evento se escribe en la misma transacción que la operación |
+| **Manipulación** | Un administrador de la base desactiva los triggers y edita la bitácora | La cadena de hashes delata el primer evento alterado o borrado; la verificación se programa y su resultado se revisa fuera de la base |
 | **Divulgación** | Un empleado curioseando la historia de un famoso o de un vecino | Relación de cuidado además del rol; acceso de emergencia justificado y revisado; alertas de accesos anómalos; ningún rol administrativo ve notas clínicas |
 | **Divulgación** | Datos clínicos en logs, métricas o mensajes de error | Logs y métricas solo con identificadores; errores genéricos hacia el cliente |
 | **Divulgación** | Exportaciones masivas | Exportación por paciente o por factura; las masivas requieren rol específico y quedan en la bitácora |

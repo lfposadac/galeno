@@ -1,35 +1,20 @@
-package database
+package database_test
 
 import (
 	"context"
-	"os"
 	"regexp"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/lfposadac/galeno/internal/platform/database"
+	"github.com/lfposadac/galeno/internal/platform/testdb"
 )
 
-// testPool abre la base de pruebas (TEST_DATABASE_URL) y la deja sin esquemas
-// de Galeno, para probar las migraciones desde cero.
-func testPool(t *testing.T) *pgxpool.Pool {
-	t.Helper()
-	url := os.Getenv("TEST_DATABASE_URL")
-	if url == "" {
-		t.Skip("TEST_DATABASE_URL no está definida")
-	}
-	ctx := context.Background()
-	pool, err := Open(ctx, url)
-	require.NoError(t, err)
-	t.Cleanup(pool.Close)
-	_, err = pool.Exec(ctx, `DROP SCHEMA IF EXISTS platform CASCADE; DROP TABLE IF EXISTS public.schema_migrations`)
-	require.NoError(t, err)
-	return pool
-}
-
 func TestMigrationFilesAreNumberedInOrder(t *testing.T) {
-	names, err := Migrations()
+	names, err := database.Migrations()
 	require.NoError(t, err)
 	require.NotEmpty(t, names)
 	pattern := regexp.MustCompile(`^\d{4}_[a-z0-9_]+\.sql$`)
@@ -48,18 +33,27 @@ func atoi(s string) int {
 }
 
 func TestOpenDoesNotLeakTheConnectionString(t *testing.T) {
-	_, err := Open(context.Background(), "postgres://usuario:secreto@:99999999/x")
+	_, err := database.Open(context.Background(), "postgres://usuario:secreto@:99999999/x")
 	require.Error(t, err)
 	assert.NotContains(t, err.Error(), "secreto")
 }
 
-func TestMigrateIsIdempotent(t *testing.T) {
-	pool := testPool(t)
-	ctx := context.Background()
-	require.NoError(t, Migrate(ctx, pool))
-	require.NoError(t, Migrate(ctx, pool), "aplicar dos veces no falla ni repite migraciones")
+// freshPool abre una base vacía propia de la prueba, todavía sin migrar.
+func freshPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	pool, err := database.Open(context.Background(), testdb.Empty(t))
+	require.NoError(t, err)
+	t.Cleanup(pool.Close)
+	return pool
+}
 
-	names, err := Migrations()
+func TestMigrateIsIdempotent(t *testing.T) {
+	pool := freshPool(t)
+	ctx := context.Background()
+	require.NoError(t, database.Migrate(ctx, pool))
+	require.NoError(t, database.Migrate(ctx, pool), "aplicar dos veces no falla ni repite migraciones")
+
+	names, err := database.Migrations()
 	require.NoError(t, err)
 	var applied int
 	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM public.schema_migrations`).Scan(&applied))
@@ -67,9 +61,9 @@ func TestMigrateIsIdempotent(t *testing.T) {
 }
 
 func TestInstitutionIsASingleRowWithAMatchingRegime(t *testing.T) {
-	pool := testPool(t)
+	pool := freshPool(t)
 	ctx := context.Background()
-	require.NoError(t, Migrate(ctx, pool))
+	require.NoError(t, database.Migrate(ctx, pool))
 
 	insert := `INSERT INTO platform.institution (name, nit, nit_dv, kind, accounting_regime) VALUES ($1, $2, $3, $4, $5)`
 
@@ -87,9 +81,9 @@ func TestInstitutionIsASingleRowWithAMatchingRegime(t *testing.T) {
 }
 
 func TestSitesValidateCodes(t *testing.T) {
-	pool := testPool(t)
+	pool := freshPool(t)
 	ctx := context.Background()
-	require.NoError(t, Migrate(ctx, pool))
+	require.NoError(t, database.Migrate(ctx, pool))
 
 	insert := `INSERT INTO platform.sites (code, name, municipality_code) VALUES ($1, $2, $3)`
 	_, err := pool.Exec(ctx, insert, "SEDE-1", "Sede principal", "05001")

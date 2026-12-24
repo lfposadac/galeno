@@ -7,7 +7,7 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [x] Arquitectura, normativa, roles y modelo de amenazas
 - [x] Plataforma: configuración, base de datos, migraciones, OpenAPI, errores
 - [ ] Autenticación con MFA, roles por sede y relación de cuidado
-- [ ] Bitácora de accesos encadenada
+- [x] Bitácora de accesos encadenada
 - [ ] Pacientes: índice maestro con tipos de documento colombianos, aseguramiento, autorizaciones de datos
 - [ ] Profesionales, sedes, servicios habilitados y agendas
 - [ ] Admisiones y citas de consulta externa
