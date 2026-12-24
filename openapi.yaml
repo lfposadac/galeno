@@ -1,0 +1,78 @@
+openapi: 3.1.0
+info:
+  title: Galeno API
+  version: 0.1.0
+  summary: Sistema de información hospitalaria para Colombia
+  description: |
+    API de Galeno. Proyecto de portafolio con datos ficticios; no está
+    habilitado para atender pacientes reales.
+
+    Los errores siguen RFC 9457 (`application/problem+json`) y llevan en
+    `instance` el ID de la petición (cabecera `X-Request-ID`).
+  contact:
+    name: Luis Fernando Posada Cano
+    email: luisposadacano12@gmail.com
+servers:
+  - url: http://localhost:8080
+    description: Desarrollo
+tags:
+  - name: Operación
+    description: Salud del servicio y contrato
+paths:
+  /healthz:
+    get:
+      tags: [Operación]
+      summary: El proceso está vivo
+      operationId: health
+      responses:
+        "200":
+          description: Vivo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+  /readyz:
+    get:
+      tags: [Operación]
+      summary: El servicio puede atender (la base de datos responde)
+      operationId: ready
+      responses:
+        "200":
+          description: Listo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+        "503":
+          $ref: "#/components/responses/Problem"
+  /openapi.yaml:
+    get:
+      tags: [Operación]
+      summary: Este contrato
+      operationId: openapi
+      responses:
+        "200":
+          description: Contrato OpenAPI 3.1
+          content:
+            application/yaml:
+              schema: { type: string }
+components:
+  schemas:
+    Status:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [ok] }
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string, description: ID de la petición }
+  responses:
+    Problem:
+      description: Error (RFC 9457)
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }

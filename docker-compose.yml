@@ -1,0 +1,31 @@
+# Entorno local: PostgreSQL y la API.
+#   docker compose up --build
+#   API: http://localhost:8080/healthz  ·  contrato: http://localhost:8080/openapi.yaml
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: galeno
+      POSTGRES_PASSWORD: galeno
+      POSTGRES_DB: galeno
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U galeno"]
+      interval: 3s
+      retries: 20
+    volumes: [db:/var/lib/postgresql/data]
+
+  api:
+    build: .
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://galeno:galeno@db:5432/galeno?sslmode=disable
+      CORS_ORIGINS: http://localhost:5173
+    ports: ["127.0.0.1:8080:8080"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  db:

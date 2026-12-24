@@ -5,7 +5,7 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 ## Fase 1: núcleo y historia clínica
 
 - [x] Arquitectura, normativa, roles y modelo de amenazas
-- [ ] Plataforma: configuración, base de datos, migraciones, OpenAPI, errores
+- [x] Plataforma: configuración, base de datos, migraciones, OpenAPI, errores
 - [ ] Autenticación con MFA, roles por sede y relación de cuidado
 - [ ] Bitácora de accesos encadenada
 - [ ] Pacientes: índice maestro con tipos de documento colombianos, aseguramiento, autorizaciones de datos

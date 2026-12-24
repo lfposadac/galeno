@@ -1,0 +1,39 @@
+package config
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestDefaultsWorkForDevelopment(t *testing.T) {
+	t.Setenv("APP_ENV", "")
+	t.Setenv("DATABASE_URL", "")
+	t.Setenv("PORT", "9090")
+	c, err := Load()
+	require.NoError(t, err)
+	assert.Equal(t, ":9090", c.Addr)
+	assert.False(t, c.Production)
+	assert.Equal(t, []string{"http://localhost:5173"}, c.CORSOrigins)
+}
+
+func TestProductionRejectsInsecureSettings(t *testing.T) {
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("DATABASE_URL", "postgres://u:p@db:5432/galeno?sslmode=disable")
+	t.Setenv("CORS_ORIGINS", "http://consola.galeno.example, https://ok.galeno.example")
+	_, err := Load()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "sslmode")
+	assert.Contains(t, err.Error(), "http://consola.galeno.example")
+	assert.NotContains(t, err.Error(), "https://ok.galeno.example")
+}
+
+func TestProductionAcceptsSecureSettings(t *testing.T) {
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("DATABASE_URL", "postgres://u:p@db:5432/galeno?sslmode=verify-full")
+	t.Setenv("CORS_ORIGINS", "https://consola.galeno.example")
+	c, err := Load()
+	require.NoError(t, err)
+	assert.True(t, c.Production)
+}
