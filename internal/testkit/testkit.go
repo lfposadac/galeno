@@ -27,6 +27,7 @@ import (
 	"github.com/lfposadac/galeno/internal/modules/encounters"
 	"github.com/lfposadac/galeno/internal/modules/identity"
 	"github.com/lfposadac/galeno/internal/modules/patients"
+	"github.com/lfposadac/galeno/internal/modules/records"
 	"github.com/lfposadac/galeno/internal/platform/security"
 	"github.com/lfposadac/galeno/internal/platform/testdb"
 	"github.com/lfposadac/galeno/internal/server"
@@ -78,8 +79,9 @@ func New(t *testing.T) *Env {
 	pat := patients.New(patients.NewService(pool, c.Now), acc, log)
 	encSvc := encounters.NewService(pool, accSvc, c.Now)
 	enc := encounters.New(encSvc, acc, log)
+	rec := records.New(records.NewService(pool, accSvc, encSvc, c.Now), acc, log)
 	e := &Env{T: t, Pool: pool, Clock: c, Access: accSvc, Encounters: encSvc, secrets: map[string][]byte{},
-		Handler: server.New(server.Deps{Log: log, DB: pool, Spec: galeno.Spec, Modules: []server.Module{idm, acc, pat, enc}})}
+		Handler: server.New(server.Deps{Log: log, DB: pool, Spec: galeno.Spec, Modules: []server.Module{idm, acc, pat, enc, rec}})}
 
 	_, err = accSvc.Bootstrap(context.Background(),
 		access.Institution{Name: "Clínica de Prueba", NIT: "900123456", NITDV: 8, Kind: "private"},

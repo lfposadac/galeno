@@ -46,6 +46,13 @@ tags:
       acceso de emergencia. Estar en el equipo de una atención del paciente
       (abierta o cerrada hace menos de 72 horas) o tener un acceso de emergencia
       vigente es la relación de cuidado que permite leer su historia clínica.
+  - name: Historia clínica
+    description: |
+      Notas por atención con diagnósticos CIE-10. Una nota se escribe en
+      borrador, la firma su autor y desde ahí no cambia (lo impide la base de
+      datos): se corrige con una nota nueva que la reemplaza y explica por qué.
+      Leer exige `clinical.read` y relación de cuidado; cada lectura queda en la
+      bitácora, y la hecha con acceso de emergencia queda marcada aparte.
 paths:
   /healthz:
     get:
@@ -766,6 +773,147 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /v1/reference/icd10:
+    get:
+      tags: [Historia clínica]
+      summary: Busca diagnósticos CIE-10 por código o descripción (patients.read)
+      operationId: searchICD10
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2 } }
+      responses:
+        "200":
+          description: Hasta 20 diagnósticos
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Diagnosis" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/encounters/{id}/notes:
+    post:
+      tags: [Historia clínica]
+      summary: Escribe un borrador en una atención abierta (equipo tratante; clinical.write o nursing.write según el tipo)
+      operationId: createNote
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PathID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NoteInput" }
+      responses:
+        "201":
+          description: Borrador creado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/notes/{id}:
+    get:
+      tags: [Historia clínica]
+      summary: Lee una nota (clinical.read y relación de cuidado)
+      operationId: getNote
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PathID" }]
+      responses:
+        "200":
+          description: Nota
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [Historia clínica]
+      summary: Reemplaza el contenido de un borrador propio
+      operationId: updateNote
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PathID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NoteContent" }
+      responses:
+        "200":
+          description: Borrador actualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/notes/{id}/sign:
+    post:
+      tags: [Historia clínica]
+      summary: Firma un borrador propio (las notas de consulta exigen diagnóstico principal)
+      operationId: signNote
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PathID" }]
+      responses:
+        "200":
+          description: Nota firmada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/notes/{id}/amend:
+    post:
+      tags: [Historia clínica]
+      summary: Corrige una nota firmada con un borrador nuevo que la reemplaza
+      operationId: amendNote
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PathID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/NoteContent"
+                - type: object
+                  required: [reason]
+                  properties:
+                    reason: { type: string, minLength: 10, maxLength: 500 }
+      responses:
+        "201":
+          description: Corrección en borrador
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/patients/{id}/record:
+    get:
+      tags: [Historia clínica]
+      summary: Historia del paciente en toda la institución (clinical.read y relación de cuidado)
+      operationId: patientRecord
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PathID" }]
+      responses:
+        "200":
+          description: Notas firmadas (las corregidas indican su reemplazo) y mis borradores, de la más reciente a la más antigua
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Note" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
 components:
   parameters:
     PathID:
@@ -1013,6 +1161,60 @@ components:
         reviewed_at: { type: [string, "null"], format: date-time }
         justified: { type: [boolean, "null"] }
         review_note: { type: [string, "null"] }
+    Diagnosis:
+      type: object
+      required: [code, role, type]
+      properties:
+        code: { type: string, pattern: "^[A-Z][0-9]{2}[0-9X]$", description: CIE-10 de 4 caracteres sin punto }
+        description: { type: string }
+        role: { type: string, enum: [principal, related] }
+        type: { type: string, enum: [presumptive, confirmed_new, confirmed_repeat] }
+    NoteContent:
+      type: object
+      additionalProperties: false
+      required: [content]
+      properties:
+        content:
+          type: object
+          description: Secciones de la nota, hasta 10.000 caracteres cada una
+          additionalProperties: false
+          properties:
+            reason: { type: string }
+            current_illness: { type: string }
+            history: { type: string }
+            review_of_systems: { type: string }
+            physical_exam: { type: string }
+            vital_signs: { type: string }
+            analysis: { type: string }
+            plan: { type: string }
+            nursing_note: { type: string }
+        diagnoses: { type: array, items: { $ref: "#/components/schemas/Diagnosis" } }
+        reason: { type: string, description: Solo en correcciones }
+    NoteInput:
+      allOf:
+        - $ref: "#/components/schemas/NoteContent"
+        - type: object
+          required: [kind]
+          properties:
+            kind: { type: string, enum: [consultation, evolution, nursing] }
+    Note:
+      type: object
+      required: [id, encounter_id, patient_id, author_id, author_name, kind, content, diagnoses, status, created_at, signed_at, supersedes, amend_reason, superseded_by]
+      properties:
+        id: { type: string, format: uuid }
+        encounter_id: { type: string, format: uuid }
+        patient_id: { type: string, format: uuid }
+        author_id: { type: string, format: uuid }
+        author_name: { type: string }
+        kind: { type: string, enum: [consultation, evolution, nursing] }
+        content: { type: object, additionalProperties: { type: string } }
+        diagnoses: { type: array, items: { $ref: "#/components/schemas/Diagnosis" } }
+        status: { type: string, enum: [draft, signed] }
+        created_at: { type: string, format: date-time }
+        signed_at: { type: [string, "null"], format: date-time }
+        supersedes: { type: [string, "null"], format: uuid }
+        amend_reason: { type: [string, "null"] }
+        superseded_by: { type: [string, "null"], format: uuid }
     Problem:
       type: object
       required: [type, title, status]

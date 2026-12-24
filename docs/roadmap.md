@@ -16,7 +16,8 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [ ] Servicios habilitados y agendas
 - [x] Atenciones por ámbito con equipo tratante
 - [ ] Citas de consulta externa
-- [ ] Historia clínica de consulta externa: anamnesis, examen, diagnósticos CIE-10, órdenes CUPS, fórmula, firma
+- [x] Historia clínica: notas de consulta, evolución y enfermería; diagnósticos CIE-10; firma inmutable y correcciones
+- [ ] Órdenes CUPS y fórmula médica (con la tabla CUPS de la Res. 2706 de 2025)
 - [ ] Resumen Digital de Atención en FHIR R4 y envío por outbox
 - [ ] Consola web
 

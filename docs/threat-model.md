@@ -20,7 +20,7 @@ Galeno guarda datos de salud: la categoría más sensible de datos personales en
 | --- | --- | --- |
 | **Suplantación** | Robo de la contraseña de un médico | Segundo factor TOTP obligatorio (RFC 6238, secreto cifrado con AES-256-GCM y atado al usuario, código de un solo uso); contraseñas con Argon2id; 5 intentos fallidos (contraseña o código) bloquean 15 minutos; límite de peticiones por IP; mismo error y mismo tiempo para un correo inexistente |
 | **Suplantación** | Robo de un refresh token | Solo se guarda su hash; rota en cada uso; reutilizar uno ya rotado revoca toda la familia; access tokens Ed25519 de 10 minutos; desactivar al usuario corta el acceso en la siguiente petición |
-| **Manipulación** | Cambiar una nota o una dosis ya firmada | Registros clínicos inmutables tras la firma; correcciones como versiones nuevas; transacciones con bloqueo en inventario y dispensación |
+| **Manipulación** | Cambiar una nota o una dosis ya firmada | Triggers en la base rechazan UPDATE y DELETE de notas firmadas y de sus diagnósticos; una corrección es una nota nueva que reemplaza a la anterior y explica por qué; solo el autor edita y firma su borrador; transacciones con bloqueo en inventario y dispensación |
 | **Repudio** | "Yo no prescribí eso" | Cada registro guarda autor, fecha y sede; bitácora `audit.events` de solo inserción (triggers que rechazan UPDATE, DELETE y TRUNCATE) encadenada con SHA-256 y verificable con `audit.verify()`; el evento se escribe en la misma transacción que la operación |
 | **Manipulación** | Un administrador de la base desactiva los triggers y edita la bitácora | La cadena de hashes delata el primer evento alterado o borrado; la verificación se programa y su resultado se revisa fuera de la base |
 | **Divulgación** | Un empleado curioseando la historia de un famoso o de un vecino | Relación de cuidado además del rol (equipo tratante de una atención en la sede, hasta 72 horas después del cierre); acceso de emergencia de 2 horas con justificación en la bitácora y revisión obligatoria de auditoría interna (nunca por quien lo usó); ningún rol administrativo ve notas clínicas |
@@ -31,7 +31,7 @@ Galeno guarda datos de salud: la categoría más sensible de datos personales en
 | **Denegación de servicio** | Fuerza bruta o abuso de la API | Límites de tasa por usuario e IP; tiempos máximos en el servidor HTTP |
 | **Elevación de privilegios** | Un usuario de admisiones leyendo notas clínicas | Permisos revisados en el servidor en cada petición, por sede y con vigencia; pruebas que intentan accesos cruzados entre roles y sedes; cada denegación queda en la bitácora |
 | **Elevación de privilegios** | Un administrador se asigna un rol clínico o se audita a sí mismo | Nadie cambia sus propios roles ni su cuenta (regla en el servicio y `CHECK` en la base); `system_admin` no tiene permisos clínicos ni de auditoría |
-| **Elevación de privilegios** | IDOR: pedir la historia de otro paciente cambiando el ID | Toda consulta verifica la relación de cuidado del usuario con ese paciente, no solo que el ID exista |
+| **Elevación de privilegios** | IDOR: pedir la historia de otro paciente cambiando el ID | Toda lectura clínica verifica rol y relación de cuidado con ese paciente en la sede; las lecturas denegadas quedan en la bitácora (`records.read_denied`); el acceso de emergencia permite leer, no escribir |
 
 ## Datos en la cadena de suministro
 

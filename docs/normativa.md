@@ -58,7 +58,7 @@ Esto no es asesoría jurídica. Es la lectura técnica de un desarrollador para 
 | Norma | Qué exige | En Galeno |
 | --- | --- | --- |
 | Resolución 2706 de 2025 | Clasificación Única de Procedimientos en Salud (CUPS) vigente desde el 1 de enero de 2026. | Tabla CUPS versionada; cada orden guarda la versión. |
-| Resoluciones 1442 de 2024 y 1657 de 2025 | Adopción de la CIE-11 con una transición de 36 meses; mientras tanto se codifica con CIE-10. | Diagnósticos en CIE-10 con el modelo preparado para CIE-11 (código, sistema y versión en cada diagnóstico). |
+| Resoluciones 1442 de 2024 y 1657 de 2025 | Adopción de la CIE-11 con una transición de 36 meses; mientras tanto se codifica con CIE-10. | Diagnósticos CIE-10 en `reference.icd10` con su versión, en el formato de 4 caracteres sin punto (`I10X`, `J069`). La migración solo siembra una muestra; **pendiente**: cargar la tabla CIE10 completa de SISPRO y confirmar allí el formato. |
 
 ## Contabilidad e información pública
 
