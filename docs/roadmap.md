@@ -1,0 +1,47 @@
+# Plan por fases
+
+Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentación.
+
+## Fase 1: núcleo y historia clínica
+
+- [x] Arquitectura, normativa, roles y modelo de amenazas
+- [ ] Plataforma: configuración, base de datos, migraciones, OpenAPI, errores
+- [ ] Autenticación con MFA, roles por sede y relación de cuidado
+- [ ] Bitácora de accesos encadenada
+- [ ] Pacientes: índice maestro con tipos de documento colombianos, aseguramiento, autorizaciones de datos
+- [ ] Profesionales, sedes, servicios habilitados y agendas
+- [ ] Admisiones y citas de consulta externa
+- [ ] Historia clínica de consulta externa: anamnesis, examen, diagnósticos CIE-10, órdenes CUPS, fórmula, firma
+- [ ] Resumen Digital de Atención en FHIR R4 y envío por outbox
+- [ ] Consola web
+
+## Fase 2: urgencias y hospitalización
+
+- [ ] Triage y atención de urgencias, observación, remisión
+- [ ] Camas, censo, traslados
+- [ ] Órdenes médicas, evolución, kárdex y notas de enfermería
+- [ ] Epicrisis y egreso
+
+## Fase 3: laboratorio, farmacia e inventario
+
+- [ ] Órdenes de laboratorio, muestras, resultados y validación; HL7 v2 con el LIS
+- [ ] Dispensación, devoluciones, medicamentos de control especial
+- [ ] MIPRES
+- [ ] Bodegas, lotes, vencimientos y kárdex
+- [ ] Proveedores, órdenes de compra y recepción
+
+## Fase 4: facturación, cartera y contabilidad
+
+- [ ] Contratos y tarifas por pagador
+- [ ] Factura electrónica en salud con RIPS y validación
+- [ ] Radicación, devoluciones, glosas y respuestas
+- [ ] Cartera por pagador y edades
+- [ ] Contabilidad NIIF y CGN, presupuesto público, reportes SIHO
+
+## Fase 5: área legal y administrativa
+
+- [ ] Consentimientos informados
+- [ ] PQRS, requerimientos y tutelas
+- [ ] Seguimiento de estándares de habilitación
+- [ ] Talento humano y turnos
+- [ ] Tableros de gerencia con indicadores agregados

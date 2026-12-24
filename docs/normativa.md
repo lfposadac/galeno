@@ -1,0 +1,65 @@
+# Normativa colombiana
+
+Normas que aplican a un HIS en Colombia, qué exigen y cómo responde Galeno. Revisadas el **24 de diciembre de 2026**: el sector cambia seguido, así que cada norma lleva su fuente oficial y se revisa antes de construir el módulo que la toca.
+
+Esto no es asesoría jurídica. Es la lectura técnica de un desarrollador para diseñar el software.
+
+## Historia clínica e interoperabilidad
+
+| Norma | Qué exige | En Galeno |
+| --- | --- | --- |
+| [Ley 2015 de 2020](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=105472) | Crea la historia clínica electrónica interoperable. El paciente es titular de su historia y solo él autoriza su uso por terceros, salvo excepciones legales. Prohíbe divulgar los datos. Las correcciones se registran haciendo referencia al error que subsanan. | Registros clínicos inmutables una vez firmados; una corrección es una versión nueva que apunta a la anterior. Autorizaciones del paciente como datos con fecha y alcance. |
+| [Resolución 1995 de 1999](https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsalud_r1995_99.htm), modificada por la Resolución 839 de 2017 | Manejo de la historia clínica: documento privado, obligatorio y sometido a reserva; características (integralidad, secuencialidad, racionalidad, disponibilidad, oportunidad); contenidos mínimos; custodia y tiempos de retención. | Plantillas por tipo de atención con los contenidos mínimos; firma del profesional en cada registro; políticas de retención por fecha de última atención. |
+| [Proyecto de resolución de historia clínica (julio de 2026)](https://minsalud.gov.co/Normativa/proyactadm/PR%20HISTORIA%20CLINICAAJUSTADO22072026_20260722151143.pdf) | Unificaría las reglas de historia clínica y derogaría las Resoluciones 1995 de 1999 y 839 de 2017. **Aún es proyecto.** | Se sigue la norma vigente; el modelo de registros versionados deja margen para los cambios. |
+| [Resolución 866 de 2021](https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/DIJ/resolucion-866-de-2021.pdf) | Conjunto de elementos de datos clínicos relevantes para la interoperabilidad. | El modelo de la historia clínica cubre esos elementos y el módulo `interop` los mapea a FHIR. |
+| [Resolución 1888 de 2025](https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/DIJ/resolucion-1888-de-2025.pdf) | Adopta el Resumen Digital de Atención en Salud (RDA) dentro de la IHCE, con implementación progresiva y un mecanismo centralizado del Ministerio. Modificada en 2026 en su ámbito y contenido. | Al cerrar una consulta, urgencia u hospitalización se genera el RDA como `Bundle` FHIR R4 de tipo documento y se envía por el outbox. Guía técnica: <https://vulcano.ihcecol.gov.co/guia/>. Recursos del Ministerio: <https://www.minsalud.gov.co/ihce/Paginas/Normatividad.aspx>. |
+
+## Datos personales
+
+| Norma | Qué exige | En Galeno |
+| --- | --- | --- |
+| [Ley 1581 de 2012](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=49981) | Los datos relativos a la salud son sensibles (art. 5). Su tratamiento está prohibido salvo las excepciones del art. 6, como la autorización explícita del titular. Principios de finalidad, acceso restringido, seguridad y confidencialidad. | Autorización de tratamiento registrada por paciente; acceso por rol y relación de cuidado; bitácora de accesos; exportación de los datos del paciente; nada de datos clínicos en logs. Ver [threat-model.md](threat-model.md). |
+
+## Facturación, glosas y cartera
+
+| Norma | Qué exige | En Galeno |
+| --- | --- | --- |
+| [Resolución 948 de 2026](https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsaludps_0948_2026.htm) | Reglamenta el RIPS como soporte de la factura electrónica de venta en salud y deroga las Resoluciones 2275 de 2023, 558 y 1884 de 2024. Los documentos técnicos (campos y reglas de validación) los publica el Ministerio y pueden cambiar sin una nueva resolución. Validación central en el Mecanismo Único de Validación, que entrega el CUV. | El RIPS se arma desde los registros de la atención, no a mano. Las reglas de validación se versionan como datos para seguir los documentos técnicos. Fase 4. |
+| [Resolución 2284 de 2023](https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsaludps_2284_2023.htm) | Soportes de cobro de la factura en salud y Manual Único de Devoluciones, Glosas y Respuestas (Anexo Técnico 3). Implementación gradual por las Resoluciones 1885 y 1886 de 2024. | Glosas y devoluciones con los códigos del manual, plazos y respuestas trazables. Fase 4. |
+| Resolución 2335 de 2023 y Decreto 441 de 2022 | Acuerdos de voluntades entre pagadores y prestadores: ejecución, seguimiento y ajuste. | Contratos con pagadores, tarifas y modalidades de pago en `legal` y `billing`. |
+| Ley 1438 de 2011, arts. 56 y 57 | Plazos de pago a prestadores y trámite de glosas. | Alertas de plazos en `claims` y `receivables`. |
+| Resolución 1962 de 2025 | Sistema Integral de Información Financiera y Asistencial (SIIFA), implementado por fases. | Exportaciones hacia SIIFA cuando sus especificaciones estén publicadas. |
+
+## Medicamentos
+
+| Norma | Qué exige | En Galeno |
+| --- | --- | --- |
+| [Resolución 1478 de 2006](https://fne.minsalud.gov.co/extranet/Paginas/normatividad/docs/Resolucion_1478_2006.pdf), modificada por la Resolución 315 de 2020 | Control, custodia, registro y reporte de medicamentos de control especial. Los listados se actualizaron con la Resolución 116 de 2026. | Bodega y kárdex separados para control especial, recetario oficial, doble verificación y reportes. Fase 3. |
+| [Resolución 1816 de 2026](https://www.alcaldiabogota.gov.co/sisjur/normas/Norma1.jsp?i=194235) | Procedimientos de MIPRES para tecnologías no financiadas con la UPC; aplica desde el 7 de diciembre de 2026 y deroga las Resoluciones 740 de 2024 y 2622 ([comunicado del Ministerio](https://www.minsalud.gov.co/Comunicaciones/noticias/2026/Paginas/Ministerio-de-Salud-anuncia-que-las-nuevas-reglas-de-MIPRES-comenzaran-a-aplicarse-el-7-de-diciembre.aspx)). | La prescripción de una tecnología no financiada queda en la historia clínica con su número MIPRES y su justificación. Fase 3. |
+
+## Prestación de servicios
+
+| Norma | Qué exige | En Galeno |
+| --- | --- | --- |
+| Resolución 3100 de 2019 | Habilitación de servicios de salud. Sigue vigente: la Resolución 1732 de 2026, que iba a reemplazarla, fue revocada por la Resolución 2080 de 2026 porque nunca se publicó. | Servicios habilitados por sede como datos: una atención solo se admite en un servicio habilitado. Seguimiento de estándares en `legal`. |
+| [Resolución 1644 de 2026](https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsaludps_1644_2026.htm) | Telesalud y telemedicina; deroga la Resolución 2654 de 2019. Cuatro categorías: telexperticia, teleconcepto, teleconsulta y telemonitoreo. | La modalidad y la categoría se registran en la atención. Galeno no hace videollamadas; integra la plataforma que la institución use. |
+
+## Codificación
+
+| Norma | Qué exige | En Galeno |
+| --- | --- | --- |
+| Resolución 2706 de 2025 | Clasificación Única de Procedimientos en Salud (CUPS) vigente desde el 1 de enero de 2026. | Tabla CUPS versionada; cada orden guarda la versión. |
+| Resoluciones 1442 de 2024 y 1657 de 2025 | Adopción de la CIE-11 con una transición de 36 meses; mientras tanto se codifica con CIE-10. | Diagnósticos en CIE-10 con el modelo preparado para CIE-11 (código, sistema y versión en cada diagnóstico). |
+
+## Contabilidad e información pública
+
+| Norma | Qué exige | En Galeno |
+| --- | --- | --- |
+| Resolución 414 de 2014 de la CGN y sus modificaciones | Marco normativo contable de las empresas que no cotizan en bolsa ni captan ahorro del público, que incluye a las ESE. | Régimen contable CGN configurable frente a NIIF para privados ([ADR 0004](adr/0004-contabilidad-configurable.md)). Fase 4. |
+| [Decreto 2193 de 2004](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=14136), compilado en el Decreto 780 de 2016 | Las instituciones públicas prestadoras reportan información financiera, presupuestal, de producción, cuentas por pagar y por cobrar al SIHO, por trimestre, dentro de los 45 días siguientes al cierre. | Reportes SIHO generados desde los datos de producción y contables. Fase 4. |
+
+## Cómo se mantiene al día
+
+1. Antes de construir un módulo se revisan sus normas en las fuentes oficiales (MinSalud, normogramas de Supersalud y Función Pública).
+2. Lo que cambia con frecuencia (documentos técnicos de RIPS, listados de medicamentos, tablas de códigos) se modela como datos versionados, no como código.
+3. Cada cambio de norma que afecte a Galeno actualiza esta página con su fecha y su fuente.
