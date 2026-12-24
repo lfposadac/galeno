@@ -19,6 +19,7 @@ import (
 	"github.com/lfposadac/galeno/internal/modules/access"
 	"github.com/lfposadac/galeno/internal/modules/encounters"
 	"github.com/lfposadac/galeno/internal/modules/identity"
+	"github.com/lfposadac/galeno/internal/modules/interop"
 	"github.com/lfposadac/galeno/internal/modules/patients"
 	"github.com/lfposadac/galeno/internal/modules/records"
 	"github.com/lfposadac/galeno/internal/platform/httpx"
@@ -97,7 +98,7 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	id := identity.New(nil, log)
 	acc := access.New(nil, id, log)
-	all := &server{modules: []Module{id, acc, patients.New(nil, acc, log), encounters.New(nil, acc, log), records.New(nil, acc, log)}}
+	all := &server{modules: []Module{id, acc, patients.New(nil, acc, log), encounters.New(nil, acc, log), records.New(nil, acc, log), interop.New(nil, acc, log)}}
 	for _, r := range all.Routes() {
 		routed = append(routed, r.Method+" "+r.Path)
 	}

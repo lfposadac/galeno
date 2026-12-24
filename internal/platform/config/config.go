@@ -21,6 +21,12 @@ type Config struct {
 	JWTPrivateKey string
 	// MFAKey: clave AES-256 en base64 para cifrar los secretos TOTP en reposo.
 	MFAKey string
+	// RDAEndpoint: URL base del servidor FHIR que recibe el RDA; vacía, no se envía.
+	RDAEndpoint string
+	// RDAToken: credencial Bearer para ese servidor.
+	RDAToken string
+	// OutboxInterval: cada cuánto se despachan los envíos pendientes.
+	OutboxInterval time.Duration
 }
 
 func Load() (Config, error) {
@@ -32,6 +38,9 @@ func Load() (Config, error) {
 		ShutdownTimeout: 20 * time.Second,
 		JWTPrivateKey:   os.Getenv("JWT_PRIVATE_KEY"),
 		MFAKey:          os.Getenv("MFA_KEY"),
+		RDAEndpoint:     strings.TrimRight(env("RDA_ENDPOINT", ""), "/"),
+		RDAToken:        os.Getenv("RDA_TOKEN"),
+		OutboxInterval:  5 * time.Second,
 	}
 	return c, c.Validate()
 }
@@ -52,6 +61,9 @@ func (c Config) Validate() error {
 		}
 		if c.MFAKey == "" {
 			problems = append(problems, "MFA_KEY es obligatoria en producción (openssl rand -base64 32)")
+		}
+		if c.RDAEndpoint != "" && !strings.HasPrefix(c.RDAEndpoint, "https://") {
+			problems = append(problems, "RDA_ENDPOINT solo admite https:// en producción")
 		}
 		for _, o := range c.CORSOrigins {
 			if !strings.HasPrefix(o, "https://") {

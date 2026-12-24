@@ -19,7 +19,11 @@ import (
 	"github.com/lfposadac/galeno/internal/modules/access"
 	"github.com/lfposadac/galeno/internal/platform/audit"
 	"github.com/lfposadac/galeno/internal/platform/httpx"
+	"github.com/lfposadac/galeno/internal/platform/outbox"
 )
+
+// TopicClosed es el evento de atención cerrada; de él sale el RDA.
+const TopicClosed = "encounters.closed"
 
 const (
 	// Quien atendió puede seguir leyendo la historia un tiempo después del
@@ -307,6 +311,10 @@ func (s *Service) Close(ctx context.Context, encounterID string) (Encounter, err
 		if err != nil {
 			return err
 		}
+		// El Resumen Digital de Atención (Res. 1888 de 2025) sale por el outbox.
+		if err := outbox.Enqueue(ctx, tx, TopicClosed, encounterID, s.now()); err != nil {
+			return err
+		}
 		return record(ctx, tx, audit.Event{Action: "encounters.close", ResourceType: "encounter", ResourceID: encounterID, PatientID: patient})
 	})
 	if err != nil {
@@ -420,4 +428,19 @@ func (s *Service) Review(ctx context.Context, id string, justified bool, note st
 		}
 		return record(ctx, tx, audit.Event{Action: "records.emergency_reviewed", ResourceType: "emergency_access", ResourceID: id, PatientID: patient})
 	})
+}
+
+// PractitionerOf devuelve los datos profesionales de una persona, o nil si no
+// los tiene registrados.
+func (s *Service) PractitionerOf(ctx context.Context, userID string) (*Practitioner, error) {
+	var p Practitioner
+	err := s.db.QueryRow(ctx, `SELECT user_id, profession, rethus, specialty FROM encounters.practitioners WHERE user_id = $1`, userID).
+		Scan(&p.UserID, &p.Profession, &p.ReTHUS, &p.Specialty)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
 }

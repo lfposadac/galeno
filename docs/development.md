@@ -37,6 +37,8 @@ El primer ingreso pide configurar la app de autenticación (Google Authenticator
 | `internal/platform/audit` | Bitácora de accesos encadenada: registrar en la transacción y verificar |
 | `internal/platform/testdb` | Base propia y migrada para cada prueba de integración |
 | `internal/platform/security` | Argon2id, JWT Ed25519, AES-256-GCM y TOTP (probado con los vectores de la RFC 6238) |
+| `internal/modules/interop` | RDA en FHIR R4: armado puro (`Assemble`), copia inmutable en `interop.documents` y envío con reintentos |
+| `internal/platform/outbox` | Outbox transaccional: encolar en la transacción de origen y despachar con `FOR UPDATE SKIP LOCKED` y backoff |
 | `internal/modules/records` | Historia clínica: notas en borrador, firma, correcciones y diagnósticos CIE-10 |
 | `internal/modules/encounters` | Profesionales, atenciones, equipo tratante, relación de cuidado y acceso de emergencia |
 | `internal/modules/patients` | Índice maestro de pacientes, historia de cambios y autorizaciones de datos |
@@ -59,3 +61,5 @@ El primer ingreso pide configurar la app de autenticación (Google Authenticator
 | `APP_ENV` | `development` | `production` activa las validaciones estrictas |
 | `JWT_PRIVATE_KEY` | temporal en desarrollo | Semilla Ed25519 en base64 (`openssl rand -base64 32`); obligatoria en producción |
 | `MFA_KEY` | fija de desarrollo | Clave AES-256 en base64 para los secretos TOTP; obligatoria en producción |
+| `RDA_ENDPOINT` | vacía | URL base del servidor FHIR que recibe el RDA (`POST {base}/Bundle`). Vacía, el RDA se arma y se guarda en `interop.documents` sin enviarse. En producción solo `https://` |
+| `RDA_TOKEN` | vacía | Credencial Bearer para ese servidor; nunca se registra |

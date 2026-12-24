@@ -22,6 +22,7 @@ func TestProductionRejectsInsecureSettings(t *testing.T) {
 	t.Setenv("APP_ENV", "production")
 	t.Setenv("DATABASE_URL", "postgres://u:p@db:5432/galeno?sslmode=disable")
 	t.Setenv("CORS_ORIGINS", "http://consola.galeno.example, https://ok.galeno.example")
+	t.Setenv("RDA_ENDPOINT", "http://fhir.galeno.example/")
 	_, err := Load()
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "sslmode")
@@ -29,6 +30,7 @@ func TestProductionRejectsInsecureSettings(t *testing.T) {
 	assert.Contains(t, err.Error(), "MFA_KEY")
 	assert.Contains(t, err.Error(), "http://consola.galeno.example")
 	assert.NotContains(t, err.Error(), "https://ok.galeno.example")
+	assert.Contains(t, err.Error(), "RDA_ENDPOINT", "los RDA solo viajan cifrados")
 }
 
 func TestProductionAcceptsSecureSettings(t *testing.T) {

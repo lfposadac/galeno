@@ -40,6 +40,12 @@ tags:
       Índice maestro de pacientes. Tipos de documento de la tabla TipoIdPISIS y
       reglas del RIPS (Documento técnico 1, Res. 948 de 2026). Cada lectura,
       búsqueda y cambio queda en la bitácora. Requiere la cabecera `X-Site-ID`.
+  - name: Interoperabilidad
+    description: >-
+      Documentos que salen del hospital por el outbox transaccional. Al cerrar una
+      atención se arma el Resumen Digital de Atención (Res. 1888 de 2025) como
+      Bundle FHIR R4 de tipo documento y se envía al servidor configurado en
+      RDA_ENDPOINT, con reintentos.
   - name: Atenciones
     description: |
       Atenciones (consulta externa, urgencias, hospitalización), equipo tratante y
@@ -402,6 +408,20 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/AuditEntry" } }
         "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/interop/outbox:
+    get:
+      tags: [Interoperabilidad]
+      summary: Envíos a terceros por tema (pendientes, enviados, descartados), sin datos de pacientes (audit.read)
+      operationId: outboxStats
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: Conteo por tema
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/OutboxStats" } }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
   /v1/audit/verify:
@@ -943,6 +963,14 @@ components:
       scheme: bearer
       bearerFormat: JWT (EdDSA)
   schemas:
+    OutboxStats:
+      type: object
+      required: [topic, pending, sent, dead]
+      properties:
+        topic: { type: string, example: encounters.closed }
+        pending: { type: integer }
+        sent: { type: integer }
+        dead: { type: integer, description: Descartados tras un rechazo o el máximo de intentos }
     LoginResult:
       type: object
       required: [challenge, mfa_enrolled]

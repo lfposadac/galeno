@@ -499,3 +499,17 @@ func (s *Service) SearchICD10(ctx context.Context, q string) ([]Diagnosis, error
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[Diagnosis])
 }
+
+// CurrentSigned devuelve las notas firmadas vigentes de una atención: las que
+// fueron corregidas se reemplazan por su corrección. Es un acceso de sistema
+// para documentos que salen del hospital; quien los arma registra el acceso.
+func (s *Service) CurrentSigned(ctx context.Context, encounterID string) ([]Note, error) {
+	rows, err := s.db.Query(ctx, `SELECT `+noteCols+` FROM records.notes n JOIN identity.users u ON u.id = n.author_id
+		WHERE n.encounter_id = $1 AND n.status = 'signed'
+		  AND NOT EXISTS (SELECT 1 FROM records.notes r WHERE r.supersedes = n.id AND r.status = 'signed')
+		ORDER BY n.signed_at, n.id`, encounterID)
+	if err != nil {
+		return nil, err
+	}
+	return s.scanNotes(ctx, rows)
+}
