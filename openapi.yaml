@@ -35,6 +35,11 @@ tags:
       roles ni su propia cuenta, y cada permiso denegado queda en la bitácora.
   - name: Auditoría
     description: Bitácora de solo inserción encadenada por hash. Consultarla también queda registrado.
+  - name: Pacientes
+    description: |
+      Índice maestro de pacientes. Tipos de documento de la tabla TipoIdPISIS y
+      reglas del RIPS (Documento técnico 1, Res. 948 de 2026). Cada lectura,
+      búsqueda y cambio queda en la bitácora. Requiere la cabecera `X-Site-ID`.
 paths:
   /healthz:
     get:
@@ -405,8 +410,165 @@ paths:
                   broken_seq: { type: [integer, "null"], description: Primer evento alterado o borrado }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
+  /v1/reference/document-types:
+    get:
+      tags: [Pacientes]
+      summary: Tipos de documento (tabla TipoIdPISIS)
+      operationId: documentTypes
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      responses:
+        "200":
+          description: Tipos de documento
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [code, name, numeric, source]
+                  properties:
+                    code: { type: string }
+                    name: { type: string }
+                    numeric: { type: boolean }
+                    source: { type: string }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/patients:
+    get:
+      tags: [Pacientes]
+      summary: Busca por documento exacto o por nombre (patients.read)
+      operationId: searchPatients
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: document_type, in: query, schema: { type: string } }
+        - { name: document_number, in: query, schema: { type: string } }
+        - { name: name, in: query, description: "Comienzo del nombre completo, sin importar tildes (mínimo 3 letras)", schema: { type: string, minLength: 3 } }
+      responses:
+        "200":
+          description: Hasta 20 pacientes
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PatientSummary" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Pacientes]
+      summary: Registra un paciente (patients.register)
+      operationId: registerPatient
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PatientInput" }
+      responses:
+        "201":
+          description: Paciente registrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Patient" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/patients/{id}:
+    get:
+      tags: [Pacientes]
+      summary: Datos del paciente (patients.read; la lectura queda en la bitácora)
+      operationId: getPatient
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PatientID" }]
+      responses:
+        "200":
+          description: Paciente
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Patient" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [Pacientes]
+      summary: Actualiza los datos (patients.register; la versión anterior se conserva)
+      operationId: updatePatient
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PatientID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PatientInput" }
+      responses:
+        "200":
+          description: Paciente actualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Patient" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/patients/{id}/consents:
+    get:
+      tags: [Pacientes]
+      summary: Autorizaciones vigentes de tratamiento de datos (patients.read)
+      operationId: patientConsents
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PatientID" }]
+      responses:
+        "200":
+          description: La decisión más reciente por finalidad
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Consent" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Pacientes]
+      summary: Registra una autorización o su revocación (patients.register)
+      operationId: recordConsent
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PatientID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [purpose, granted]
+              properties:
+                purpose: { type: string, enum: [care, interoperability, contact, research] }
+                granted: { type: boolean }
+      responses:
+        "201":
+          description: Registrada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Consent" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
 components:
   parameters:
+    SiteID:
+      name: X-Site-ID
+      in: header
+      required: true
+      description: Sede en la que se actúa
+      schema: { type: string, format: uuid }
+    PatientID:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     UserID:
       name: id
       in: path
@@ -543,6 +705,50 @@ components:
         site_id: { type: [string, "null"], format: uuid }
         reason: { type: [string, "null"] }
         request_id: { type: [string, "null"] }
+    PatientInput:
+      type: object
+      additionalProperties: false
+      required: [document_type, document_number, first_name, first_surname, birth_date, sex]
+      properties:
+        document_type: { type: string, example: CC }
+        document_number: { type: string, pattern: "^[A-Za-z0-9-]{4,20}$" }
+        first_name: { type: string, maxLength: 60 }
+        middle_name: { type: [string, "null"], maxLength: 60 }
+        first_surname: { type: string, maxLength: 60 }
+        second_surname: { type: [string, "null"], maxLength: 60 }
+        birth_date: { type: string, format: date }
+        sex: { type: string, enum: [M, F, I], description: Tabla Sexo de RIPS }
+        country_code: { type: string, pattern: "^[0-9]{3}$", default: "170", description: ISO 3166-1 numérico }
+        municipality_code: { type: [string, "null"], pattern: "^[0-9]{5}$", description: "DIVIPOLA; obligatorio si country_code es 170" }
+        address: { type: [string, "null"], maxLength: 200 }
+        phone: { type: [string, "null"] }
+        email: { type: [string, "null"], format: email }
+    Patient:
+      allOf:
+        - $ref: "#/components/schemas/PatientInput"
+        - type: object
+          required: [id, updated_at]
+          properties:
+            id: { type: string, format: uuid }
+            updated_at: { type: string, format: date-time }
+    PatientSummary:
+      type: object
+      required: [id, document_type, document_number, full_name, birth_date, sex]
+      properties:
+        id: { type: string, format: uuid }
+        document_type: { type: string }
+        document_number: { type: string }
+        full_name: { type: string }
+        birth_date: { type: string, format: date }
+        sex: { type: string }
+    Consent:
+      type: object
+      required: [id, purpose, granted, recorded_at]
+      properties:
+        id: { type: string, format: uuid }
+        purpose: { type: string, enum: [care, interoperability, contact, research] }
+        granted: { type: boolean }
+        recorded_at: { type: string, format: date-time }
     Problem:
       type: object
       required: [type, title, status]

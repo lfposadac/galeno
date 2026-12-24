@@ -10,7 +10,8 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [x] Roles por sede con vigencia, permisos y administración de usuarios y sedes
 - [ ] Relación de cuidado y acceso de emergencia (con la historia clínica)
 - [x] Bitácora de accesos encadenada
-- [ ] Pacientes: índice maestro con tipos de documento colombianos, aseguramiento, autorizaciones de datos
+- [x] Pacientes: índice maestro con tipos de documento de SISPRO, historia de cambios y autorizaciones de datos
+- [ ] Aseguramiento del paciente (EPS y régimen), con la facturación
 - [ ] Profesionales, sedes, servicios habilitados y agendas
 - [ ] Admisiones y citas de consulta externa
 - [ ] Historia clínica de consulta externa: anamnesis, examen, diagnósticos CIE-10, órdenes CUPS, fórmula, firma

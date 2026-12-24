@@ -37,6 +37,8 @@ El primer ingreso pide configurar la app de autenticación (Google Authenticator
 | `internal/platform/audit` | Bitácora de accesos encadenada: registrar en la transacción y verificar |
 | `internal/platform/testdb` | Base propia y migrada para cada prueba de integración |
 | `internal/platform/security` | Argon2id, JWT Ed25519, AES-256-GCM y TOTP (probado con los vectores de la RFC 6238) |
+| `internal/modules/patients` | Índice maestro de pacientes, historia de cambios y autorizaciones de datos |
+| `internal/testkit` | Instalación completa para las pruebas de los módulos (sesiones reales con TOTP) |
 | `internal/modules/access` | Roles por sede, permisos, administración de usuarios y sedes, consulta de la bitácora |
 | `internal/modules/identity` | Inicio de sesión en dos pasos, sesiones y `/v1/me` |
 | `internal/platform/httpx` | Errores RFC 9457, JSON estricto, ID de petición, middleware |

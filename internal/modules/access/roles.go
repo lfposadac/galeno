@@ -48,6 +48,7 @@ var (
 	LabResults        = Permission{"lab.results", AtSite}
 	PharmacyDispense  = Permission{"pharmacy.dispense", AtSite}
 	ControlledDrugs   = Permission{"pharmacy.controlled", AtSite}
+	PatientsRead      = Permission{"patients.read", AtSite}
 	PatientsRegister  = Permission{"patients.register", AtSite}
 	AdmissionsManage  = Permission{"admissions.manage", AtSite}
 	BillingManage     = Permission{"billing.manage", AtSite}
@@ -66,13 +67,13 @@ var (
 // grants es la tabla rol → permisos. Ningún rol administrativo lee notas
 // clínicas, y la administración del sistema no ve historias clínicas.
 var grants = map[Role][]Permission{
-	Doctor:           {ClinicalRead, ClinicalWrite, ClinicalOrder, ClinicalPrescribe, Triage},
-	Nurse:            {ClinicalRead, NursingWrite, Triage},
-	NursingAssistant: {NursingWrite},
-	LabScientist:     {LabResults},
-	Pharmacist:       {PharmacyDispense, ControlledDrugs},
-	Admissions:       {PatientsRegister, AdmissionsManage},
-	Billing:          {BillingManage},
+	Doctor:           {PatientsRead, ClinicalRead, ClinicalWrite, ClinicalOrder, ClinicalPrescribe, Triage},
+	Nurse:            {PatientsRead, ClinicalRead, NursingWrite, Triage},
+	NursingAssistant: {PatientsRead, NursingWrite},
+	LabScientist:     {PatientsRead, LabResults},
+	Pharmacist:       {PatientsRead, PharmacyDispense, ControlledDrugs},
+	Admissions:       {PatientsRead, PatientsRegister, AdmissionsManage},
+	Billing:          {PatientsRead, BillingManage},
 	ClaimsAuditor:    {ClaimsReview},
 	Receivables:      {ReceivablesManage, ClaimsReview},
 	Accounting:       {AccountingManage},
