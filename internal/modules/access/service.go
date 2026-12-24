@@ -292,3 +292,20 @@ func (s *Service) AuditEvents(ctx context.Context, actorID string, f audit.Filte
 	})
 	return out, err
 }
+
+// Organization identifica a la institución en una sede, para los documentos
+// que salen del hospital.
+type Organization struct {
+	Name     string
+	NIT      string
+	NITDV    int
+	SiteCode string
+	SiteName string
+}
+
+func (s *Service) Organization(ctx context.Context, siteID string) (Organization, error) {
+	var o Organization
+	err := s.db.QueryRow(ctx, `SELECT i.name, i.nit, i.nit_dv, s.code, s.name FROM platform.institution i, platform.sites s WHERE s.id = $1`, siteID).
+		Scan(&o.Name, &o.NIT, &o.NITDV, &o.SiteCode, &o.SiteName)
+	return o, err
+}

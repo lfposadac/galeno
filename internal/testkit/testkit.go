@@ -26,6 +26,7 @@ import (
 	"github.com/lfposadac/galeno/internal/modules/access"
 	"github.com/lfposadac/galeno/internal/modules/encounters"
 	"github.com/lfposadac/galeno/internal/modules/identity"
+	"github.com/lfposadac/galeno/internal/modules/interop"
 	"github.com/lfposadac/galeno/internal/modules/patients"
 	"github.com/lfposadac/galeno/internal/modules/records"
 	"github.com/lfposadac/galeno/internal/platform/security"
@@ -55,6 +56,8 @@ type Env struct {
 	Clock      *Clock
 	Access     *access.Service
 	Encounters *encounters.Service
+	Patients   *patients.Service
+	Records    *records.Service
 	Handler    http.Handler
 	SiteID     string
 	// Admin es el access token de la cuenta de administración del sistema.
@@ -76,12 +79,16 @@ func New(t *testing.T) *Env {
 	idm := identity.New(ids, log)
 	accSvc := access.NewService(pool, ids, c.Now)
 	acc := access.New(accSvc, idm, log)
-	pat := patients.New(patients.NewService(pool, c.Now), acc, log)
+	patSvc := patients.NewService(pool, c.Now)
+	pat := patients.New(patSvc, acc, log)
 	encSvc := encounters.NewService(pool, accSvc, c.Now)
 	enc := encounters.New(encSvc, acc, log)
-	rec := records.New(records.NewService(pool, accSvc, encSvc, c.Now), acc, log)
-	e := &Env{T: t, Pool: pool, Clock: c, Access: accSvc, Encounters: encSvc, secrets: map[string][]byte{},
-		Handler: server.New(server.Deps{Log: log, DB: pool, Spec: galeno.Spec, Modules: []server.Module{idm, acc, pat, enc, rec}})}
+	recSvc := records.NewService(pool, accSvc, encSvc, c.Now)
+	rec := records.New(recSvc, acc, log)
+	e := &Env{T: t, Pool: pool, Clock: c, Access: accSvc, Encounters: encSvc, Records: recSvc, secrets: map[string][]byte{},
+		Handler: server.New(server.Deps{Log: log, DB: pool, Spec: galeno.Spec,
+			Modules: []server.Module{idm, acc, pat, enc, rec, interop.New(pool, acc, log)}})}
+	e.Patients = patSvc
 
 	_, err = accSvc.Bootstrap(context.Background(),
 		access.Institution{Name: "Clínica de Prueba", NIT: "900123456", NITDV: 8, Kind: "private"},

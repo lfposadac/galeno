@@ -25,10 +25,12 @@ import (
 	"github.com/lfposadac/galeno/internal/modules/access"
 	"github.com/lfposadac/galeno/internal/modules/encounters"
 	"github.com/lfposadac/galeno/internal/modules/identity"
+	"github.com/lfposadac/galeno/internal/modules/interop"
 	"github.com/lfposadac/galeno/internal/modules/patients"
 	"github.com/lfposadac/galeno/internal/modules/records"
 	"github.com/lfposadac/galeno/internal/platform/config"
 	"github.com/lfposadac/galeno/internal/platform/database"
+	"github.com/lfposadac/galeno/internal/platform/outbox"
 	"github.com/lfposadac/galeno/internal/platform/security"
 	"github.com/lfposadac/galeno/internal/server"
 )
@@ -93,10 +95,12 @@ func serve(log *slog.Logger) error {
 	}
 	defer pool.Close()
 
+	mods, dispatch := modules(cfg, pool, ids, log)
+	go dispatch.Run(ctx, cfg.OutboxInterval)
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: server.New(server.Deps{Log: log, DB: pool, Spec: galeno.Spec, CORSOrigins: cfg.CORSOrigins,
-			Modules: modules(pool, ids, log)}),
+			Modules: mods}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -121,15 +125,27 @@ func serve(log *slog.Logger) error {
 }
 
 // modules arma los módulos de negocio en el orden en que se montan.
-func modules(pool *pgxpool.Pool, ids *identity.Service, log *slog.Logger) []server.Module {
+// modules arma los módulos y el despachador del outbox que envía a terceros.
+func modules(cfg config.Config, pool *pgxpool.Pool, ids *identity.Service, log *slog.Logger) ([]server.Module, *outbox.Dispatcher) {
 	id := identity.New(ids, log)
 	accSvc := access.NewService(pool, ids, nil)
 	acc := access.New(accSvc, id, log)
-	pat := patients.New(patients.NewService(pool, nil), acc, log)
+	patSvc := patients.NewService(pool, nil)
+	pat := patients.New(patSvc, acc, log)
 	encSvc := encounters.NewService(pool, accSvc, nil)
 	enc := encounters.New(encSvc, acc, log)
-	rec := records.New(records.NewService(pool, accSvc, encSvc, nil), acc, log)
-	return []server.Module{id, acc, pat, enc, rec}
+	recSvc := records.NewService(pool, accSvc, encSvc, nil)
+	rec := records.New(recSvc, acc, log)
+
+	var sender interop.Sender
+	if cfg.RDAEndpoint != "" {
+		sender = interop.NewHTTPSender(cfg.RDAEndpoint, cfg.RDAToken)
+	} else {
+		log.Warn("RDA_ENDPOINT vacía: los RDA se arman y se guardan, pero no se envían")
+	}
+	dispatch := outbox.NewDispatcher(pool, log, nil)
+	interop.NewService(pool, encSvc, patSvc, recSvc, accSvc, sender, nil).Register(dispatch)
+	return []server.Module{id, acc, pat, enc, rec, interop.New(pool, acc, log)}, dispatch
 }
 
 func readPassword() (string, error) {

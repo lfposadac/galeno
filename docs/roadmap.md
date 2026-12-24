@@ -18,7 +18,7 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [ ] Citas de consulta externa
 - [x] Historia clínica: notas de consulta, evolución y enfermería; diagnósticos CIE-10; firma inmutable y correcciones
 - [ ] Órdenes CUPS y fórmula médica (con la tabla CUPS de la Res. 2706 de 2025)
-- [ ] Resumen Digital de Atención en FHIR R4 y envío por outbox
+- [x] Resumen Digital de Atención en FHIR R4 y envío por outbox (pendiente: validar contra los perfiles de la IHCE y usar sus sistemas de codificación)
 - [ ] Consola web
 
 ## Fase 2: urgencias y hospitalización

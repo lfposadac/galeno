@@ -365,3 +365,13 @@ func (s *Service) Consents(ctx context.Context, patientID string) ([]Consent, er
 		return c, err
 	})
 }
+
+// ForExport devuelve los datos demográficos para un documento que sale del
+// hospital (RDA, RIPS). No audita: lo hace quien arma y envía el documento.
+func (s *Service) ForExport(ctx context.Context, id string) (Patient, error) {
+	p, err := scan(s.db.QueryRow(ctx, `SELECT `+cols+` FROM patients.patients WHERE id = $1`, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return p, httpx.Errf(http.StatusNotFound, "No encontrado", "")
+	}
+	return p, err
+}
