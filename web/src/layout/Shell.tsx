@@ -13,7 +13,10 @@ export function Shell() {
       <header className="top">
         <span className="brand">Galeno</span>
         <nav aria-label={t('Secciones')}>
+          {(can('clinical.write') || can('nursing.write')) && <NavLink to="/my">{t('Mis atenciones')}</NavLink>}
+          {can('admissions.manage') && <NavLink to="/encounters">{t('Atenciones')}</NavLink>}
           {can('patients.read') && <NavLink to="/patients">{t('Pacientes')}</NavLink>}
+          {can('audit.read') && <NavLink to="/emergency-access">{t('Accesos de emergencia')}</NavLink>}
         </nav>
         <div className="session">
           {sites.length > 1 ? (
@@ -52,7 +55,7 @@ export function Home() {
   return (
     <section>
       <h1>{t('Hola, {name}', { name: user.full_name })}</h1>
-      {!can('patients.read') && <p>{t('Tu rol en esta sede no da acceso a la consola clínica.')}</p>}
+      {!can('patients.read') && !can('audit.read') && <p>{t('Tu rol en esta sede no da acceso a la consola clínica.')}</p>}
     </section>
   )
 }

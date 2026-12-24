@@ -1,4 +1,4 @@
-import { ADMIN, ADMISSIONS, API } from './env'
+import { ADMIN, ADMISSIONS, API, CLINICAL } from './env'
 import { totp } from './totp'
 
 async function call<T>(path: string, body: unknown, token?: string): Promise<T> {
@@ -22,6 +22,9 @@ export default async function setup() {
     code: totp(secret),
   })
   const sites = (await (await fetch(`${API}/v1/sites`, { headers: { Authorization: `Bearer ${token}` } })).json()) as { id: string }[]
-  const user = await call<{ id: string }>('/v1/users', { email: ADMISSIONS.email, full_name: ADMISSIONS.name, password: ADMISSIONS.password }, token)
-  await call(`/v1/users/${user.id}/roles`, { role: 'admissions', site_id: sites[0]!.id }, token)
+  const people = [{ ...ADMISSIONS, role: 'admissions' }, ...Object.values(CLINICAL)]
+  for (const p of people) {
+    const user = await call<{ id: string }>('/v1/users', { email: p.email, full_name: p.name, password: p.password }, token)
+    await call(`/v1/users/${user.id}/roles`, { role: p.role, site_id: sites[0]!.id }, token)
+  }
 }

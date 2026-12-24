@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { api, siteHeader, unwrap, type Schemas } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { formatDate, formatDateTime, t } from '../i18n'
 import { ErrorBox, Loading, PageHead } from '../ui/ui'
 import { purposes } from './api'
+import { OpenEncounter } from '../encounters/OpenEncounter'
 import { PatientForm } from './PatientForm'
 
 const purposeLabel = (p: (typeof purposes)[number]) =>
@@ -54,7 +55,12 @@ export function PatientPage() {
   return (
     <section>
       <PageHead title={fullName}
-        actions={can('patients.register') && !editing && <button type="button" onClick={() => setEditing(true)}>{t('Editar datos')}</button>} />
+        actions={
+          <>
+            {can('clinical.read') && <Link className="button" to={`/patients/${id}/record`}>{t('Historia clínica')}</Link>}
+            {can('patients.register') && !editing && <button type="button" onClick={() => setEditing(true)}>{t('Editar datos')}</button>}
+          </>
+        } />
       {editing ? (
         <>
           <PatientForm initial={p} submitLabel={t('Guardar cambios')} pending={update.isPending} error={update.error}
@@ -79,6 +85,8 @@ export function PatientPage() {
           <dd>{formatDateTime(p.updated_at)}</dd>
         </dl>
       )}
+
+      {can('admissions.manage') && !editing && <OpenEncounter patientId={id} />}
 
       <h2>{t('Autorizaciones de tratamiento de datos')}</h2>
       <p className="hint">{t('Ley 1581 de 2012: cada decisión queda registrada con su fecha; revocar no borra el historial.')}</p>

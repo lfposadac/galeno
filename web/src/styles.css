@@ -101,3 +101,41 @@ th { background: var(--wash); font-size: 0.9rem; }
   .facts { grid-template-columns: 1fr; }
   .facts dd { margin-bottom: 0.5rem; }
 }
+
+/* Atenciones e historia clínica */
+.panel { background: var(--paper); border: 1px solid var(--line); padding: 1rem 1.25rem; margin: 1.25rem 0; }
+.panel h2 { margin-top: 0; }
+.panel.warning { border-left: 6px solid var(--focus); }
+.row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end; }
+.row .field { flex: 1 1 14rem; }
+.row > button { margin-bottom: 0.9rem; }
+.page-head.sub { margin: 2rem 0 0.75rem; }
+.page-head.sub h2 { margin: 0; }
+.actions { align-items: center; flex-wrap: wrap; }
+textarea { resize: vertical; }
+blockquote { margin: 0.5rem 0; padding-left: 0.75rem; border-left: 3px solid var(--line); }
+
+.team { list-style: none; padding: 0; margin: 0 0 1rem; }
+.team li { padding: 0.3rem 0; display: flex; gap: 1rem; align-items: center; }
+
+.note { background: var(--paper); border: 1px solid var(--line); border-left: 6px solid var(--brand); padding: 1rem 1.25rem; margin-bottom: 1rem; }
+.note.draft { border-left-color: var(--focus); }
+.note.replaced { border-left-color: var(--line); color: var(--muted); }
+.note header h3 { margin: 0; font-size: 1.05rem; }
+.note header .hint { margin: 0.2rem 0 0.75rem; }
+.note dl { margin: 0; }
+.note dl > div { margin-bottom: 0.6rem; }
+.note dt { font-weight: 600; font-size: 0.9rem; }
+.note dd { margin: 0; white-space: pre-wrap; }
+.note .dx { padding-left: 1.1rem; }
+.note .amend { background: var(--wash); padding: 0.5rem 0.75rem; }
+
+.editor .actions { margin-top: 1rem; }
+.diagnoses { border: 1px solid var(--line); padding: 0.75rem 1rem; margin: 0 0 1rem; }
+.diagnoses legend { font-weight: 700; }
+.diagnoses .picked { list-style: none; padding: 0; margin: 0 0 0.75rem; }
+.diagnoses .picked li { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+.diagnoses .picked select { width: auto; }
+.diagnoses .options { list-style: none; padding: 0; margin: 0; max-height: 14rem; overflow-y: auto; }
+.diagnoses .options button { width: 100%; text-align: left; border: none; border-bottom: 1px solid var(--line); }
+.diagnoses .options button:hover:not(:disabled) { background: var(--wash); }
