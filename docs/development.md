@@ -12,6 +12,14 @@ make security
 
 Las pruebas de integración crean una base propia por prueba (`galeno_t_…`), la migran y la borran al terminar, así los paquetes corren en paralelo sin pisarse. `TEST_DATABASE_URL` apunta a una base existente (por ejemplo `galeno_test`) con un rol que pueda crear bases (`ALTER ROLE galeno CREATEDB`). Sin esa variable, esas pruebas se saltan y las demás corren.
 
+## Primera cuenta
+
+```bash
+printf 'una frase larga de prueba\n' | go run ./cmd/galeno create-user -email ana@clinica.example -name "Ana Pérez"
+```
+
+El primer ingreso pide configurar la app de autenticación (Google Authenticator, Authy, 1Password…): `POST /v1/auth/login` → `POST /v1/auth/mfa/setup` → `POST /v1/auth/mfa/verify`.
+
 ## Estructura
 
 | Ruta | Contenido |
@@ -21,6 +29,8 @@ Las pruebas de integración crean una base propia por prueba (`galeno_t_…`), l
 | `internal/platform/database` | Pool de PostgreSQL y migraciones embebidas bajo advisory lock |
 | `internal/platform/audit` | Bitácora de accesos encadenada: registrar en la transacción y verificar |
 | `internal/platform/testdb` | Base propia y migrada para cada prueba de integración |
+| `internal/platform/security` | Argon2id, JWT Ed25519, AES-256-GCM y TOTP (probado con los vectores de la RFC 6238) |
+| `internal/modules/identity` | Inicio de sesión en dos pasos, sesiones y `/v1/me` |
 | `internal/platform/httpx` | Errores RFC 9457, JSON estricto, ID de petición, middleware |
 | `internal/server` | Router, rutas de operación y montaje de los módulos |
 | `internal/modules/<nombre>` | Un paquete por módulo (desde la fase 1) |
@@ -35,3 +45,5 @@ Las pruebas de integración crean una base propia por prueba (`galeno_t_…`), l
 | `DATABASE_URL` | local sin TLS | En producción exige `sslmode=require` o `verify-full` |
 | `CORS_ORIGINS` | `http://localhost:5173` | En producción solo `https://` |
 | `APP_ENV` | `development` | `production` activa las validaciones estrictas |
+| `JWT_PRIVATE_KEY` | temporal en desarrollo | Semilla Ed25519 en base64 (`openssl rand -base64 32`); obligatoria en producción |
+| `MFA_KEY` | fija de desarrollo | Clave AES-256 en base64 para los secretos TOTP; obligatoria en producción |

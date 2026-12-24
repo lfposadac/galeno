@@ -25,6 +25,8 @@ func TestProductionRejectsInsecureSettings(t *testing.T) {
 	_, err := Load()
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "sslmode")
+	assert.Contains(t, err.Error(), "JWT_PRIVATE_KEY")
+	assert.Contains(t, err.Error(), "MFA_KEY")
 	assert.Contains(t, err.Error(), "http://consola.galeno.example")
 	assert.NotContains(t, err.Error(), "https://ok.galeno.example")
 }
@@ -33,6 +35,8 @@ func TestProductionAcceptsSecureSettings(t *testing.T) {
 	t.Setenv("APP_ENV", "production")
 	t.Setenv("DATABASE_URL", "postgres://u:p@db:5432/galeno?sslmode=verify-full")
 	t.Setenv("CORS_ORIGINS", "https://consola.galeno.example")
+	t.Setenv("JWT_PRIVATE_KEY", "definida")
+	t.Setenv("MFA_KEY", "definida")
 	c, err := Load()
 	require.NoError(t, err)
 	assert.True(t, c.Production)

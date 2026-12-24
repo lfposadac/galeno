@@ -15,39 +15,44 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
+// Module es un módulo de negocio montado en la API.
+type Module interface {
+	Routes() []httpx.Route
+}
+
 type Deps struct {
 	Log         *slog.Logger
 	DB          Pinger
 	Spec        []byte
 	CORSOrigins []string
-}
-
-// Route es una ruta registrada. La lista es la fuente para el router y para la
-// prueba que la compara con openapi.yaml.
-type Route struct {
-	Method, Path string
-	Handler      http.HandlerFunc
+	Modules     []Module
 }
 
 type server struct {
-	log  *slog.Logger
-	db   Pinger
-	spec []byte
+	log     *slog.Logger
+	db      Pinger
+	spec    []byte
+	modules []Module
 }
 
-// Routes lista las rutas de la API. Los módulos agregan las suyas aquí.
-func (s *server) Routes() []Route {
-	return []Route{
-		{"GET", "/healthz", s.health},
-		{"GET", "/readyz", s.ready},
-		{"GET", "/openapi.yaml", s.openapi},
+// Routes lista las rutas de la API: las de operación y las de cada módulo. La
+// lista es la fuente del router y de la prueba que la compara con openapi.yaml.
+func (s *server) Routes() []httpx.Route {
+	routes := []httpx.Route{
+		{Method: "GET", Path: "/healthz", Handler: s.health},
+		{Method: "GET", Path: "/readyz", Handler: s.ready},
+		{Method: "GET", Path: "/openapi.yaml", Handler: s.openapi},
 	}
+	for _, m := range s.modules {
+		routes = append(routes, m.Routes()...)
+	}
+	return routes
 }
 
 // New crea el handler con el middleware común, de afuera hacia adentro:
 // recuperación de pánicos, ID de petición, log, cabeceras, CORS y límite de cuerpo.
 func New(d Deps) http.Handler {
-	s := &server{log: d.Log, db: d.DB, spec: d.Spec}
+	s := &server{log: d.Log, db: d.DB, spec: d.Spec, modules: d.Modules}
 	mux := http.NewServeMux()
 	for _, rt := range s.Routes() {
 		mux.HandleFunc(rt.Method+" "+rt.Path, rt.Handler)

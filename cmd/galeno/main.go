@@ -1,51 +1,93 @@
-// Galeno: sistema de información hospitalaria. Este binario sirve la API y,
-// en próximos PRs, los workers del outbox.
+// Galeno: sistema de información hospitalaria. Sin argumentos sirve la API;
+// "create-user" crea una cuenta del personal desde la terminal (la primera
+// cuenta, por ejemplo), leyendo la contraseña de la entrada estándar.
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
+	"flag"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/lfposadac/galeno"
+	"github.com/lfposadac/galeno/internal/modules/identity"
 	"github.com/lfposadac/galeno/internal/platform/config"
 	"github.com/lfposadac/galeno/internal/platform/database"
+	"github.com/lfposadac/galeno/internal/platform/security"
 	"github.com/lfposadac/galeno/internal/server"
 )
 
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	if err := run(log); err != nil {
+	var err error
+	if len(os.Args) > 1 && os.Args[1] == "create-user" {
+		err = createUser(os.Args[2:])
+	} else {
+		err = serve(log)
+	}
+	if err != nil {
 		log.Error("galeno se detuvo", "err", err)
 		os.Exit(1)
 	}
 }
 
-func run(log *slog.Logger) error {
+// setup carga la configuración, abre la base, migra y arma la identidad.
+func setup(ctx context.Context, log *slog.Logger) (config.Config, *pgxpool.Pool, *identity.Service, error) {
 	cfg, err := config.Load()
 	if err != nil {
-		return err
+		return cfg, nil, nil, err
 	}
+	pool, err := database.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return cfg, nil, nil, err
+	}
+	if err := database.Migrate(ctx, pool); err != nil {
+		pool.Close()
+		return cfg, nil, nil, err
+	}
+	ids := identity.Defaults()
+	jwt, generated, err := security.NewJWT(cfg.JWTPrivateKey, ids.AccessTTL)
+	if err != nil {
+		pool.Close()
+		return cfg, nil, nil, err
+	}
+	sealer, devKey, err := security.NewSealer(cfg.MFAKey)
+	if err != nil {
+		pool.Close()
+		return cfg, nil, nil, err
+	}
+	if generated {
+		log.Warn("JWT_PRIVATE_KEY vacía: se generó una clave temporal (solo desarrollo)")
+	}
+	if devKey {
+		log.Warn("MFA_KEY vacía: se usa la clave fija de desarrollo (nunca en producción)")
+	}
+	return cfg, pool, identity.NewService(pool, jwt, sealer, ids, nil), nil
+}
+
+func serve(log *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-
-	pool, err := database.Open(ctx, cfg.DatabaseURL)
+	cfg, pool, ids, err := setup(ctx, log)
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
-	if err := database.Migrate(ctx, pool); err != nil {
-		return err
-	}
 
 	srv := &http.Server{
-		Addr:              cfg.Addr,
-		Handler:           server.New(server.Deps{Log: log, DB: pool, Spec: galeno.Spec, CORSOrigins: cfg.CORSOrigins}),
+		Addr: cfg.Addr,
+		Handler: server.New(server.Deps{Log: log, DB: pool, Spec: galeno.Spec, CORSOrigins: cfg.CORSOrigins,
+			Modules: []server.Module{identity.New(ids, log)}}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -67,4 +109,31 @@ func run(log *slog.Logger) error {
 	shutdown, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()
 	return srv.Shutdown(shutdown)
+}
+
+// createUser: galeno create-user -email ana@clinica.example -name "Ana Pérez" < contraseña
+func createUser(args []string) error {
+	fs := flag.NewFlagSet("create-user", flag.ContinueOnError)
+	email := fs.String("email", "", "correo de la cuenta")
+	name := fs.String("name", "", "nombre completo")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	fmt.Fprintln(os.Stderr, "Contraseña (12 a 128 caracteres), seguida de Enter:")
+	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+	if err != nil && line == "" {
+		return errors.New("no se recibió la contraseña")
+	}
+	ctx := context.Background()
+	_, pool, ids, err := setup(ctx, slog.New(slog.NewTextHandler(os.Stderr, nil)))
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	id, err := ids.CreateUser(ctx, identity.NewUser{Email: *email, FullName: *name, Password: strings.TrimRight(line, "\r\n")}, "")
+	if err != nil {
+		return err
+	}
+	fmt.Println(id)
+	return nil
 }
