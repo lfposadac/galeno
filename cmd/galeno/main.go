@@ -1,6 +1,8 @@
-// Galeno: sistema de información hospitalaria. Sin argumentos sirve la API;
-// "create-user" crea una cuenta del personal desde la terminal (la primera
-// cuenta, por ejemplo), leyendo la contraseña de la entrada estándar.
+// Galeno: sistema de información hospitalaria. Sin argumentos sirve la API.
+// Subcomandos (leen la contraseña de la entrada estándar):
+//
+//	galeno bootstrap   prepara una instalación vacía: institución, sede y primera cuenta de administración
+//	galeno create-user crea una cuenta del personal sin roles
 package main
 
 import (
@@ -20,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/lfposadac/galeno"
+	"github.com/lfposadac/galeno/internal/modules/access"
 	"github.com/lfposadac/galeno/internal/modules/identity"
 	"github.com/lfposadac/galeno/internal/platform/config"
 	"github.com/lfposadac/galeno/internal/platform/database"
@@ -30,9 +33,12 @@ import (
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	var err error
-	if len(os.Args) > 1 && os.Args[1] == "create-user" {
+	switch {
+	case len(os.Args) > 1 && os.Args[1] == "create-user":
 		err = createUser(os.Args[2:])
-	} else {
+	case len(os.Args) > 1 && os.Args[1] == "bootstrap":
+		err = bootstrap(os.Args[2:])
+	default:
 		err = serve(log)
 	}
 	if err != nil {
@@ -87,7 +93,7 @@ func serve(log *slog.Logger) error {
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: server.New(server.Deps{Log: log, DB: pool, Spec: galeno.Spec, CORSOrigins: cfg.CORSOrigins,
-			Modules: []server.Module{identity.New(ids, log)}}),
+			Modules: modules(pool, ids, log)}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -111,6 +117,61 @@ func serve(log *slog.Logger) error {
 	return srv.Shutdown(shutdown)
 }
 
+// modules arma los módulos de negocio en el orden en que se montan.
+func modules(pool *pgxpool.Pool, ids *identity.Service, log *slog.Logger) []server.Module {
+	id := identity.New(ids, log)
+	acc := access.New(access.NewService(pool, ids, nil), id, log)
+	return []server.Module{id, acc}
+}
+
+func readPassword() (string, error) {
+	fmt.Fprintln(os.Stderr, "Contraseña (12 a 128 caracteres), seguida de Enter:")
+	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+	if err != nil && line == "" {
+		return "", errors.New("no se recibió la contraseña")
+	}
+	return strings.TrimRight(line, "\r\n"), nil
+}
+
+// bootstrap: galeno bootstrap -institution "Clínica Demo" -nit 900123456 -dv 8 -kind private \
+//
+//	-site-code SEDE-1 -site-name "Sede principal" -municipality 05001 \
+//	-email admin@clinica.example -name "Administración" < contraseña
+func bootstrap(args []string) error {
+	fs := flag.NewFlagSet("bootstrap", flag.ContinueOnError)
+	inst := fs.String("institution", "", "nombre de la institución")
+	nit := fs.String("nit", "", "NIT sin dígito de verificación")
+	dv := fs.Int("dv", -1, "dígito de verificación del NIT")
+	kind := fs.String("kind", "private", "private o ese")
+	siteCode := fs.String("site-code", "", "código de la primera sede")
+	siteName := fs.String("site-name", "", "nombre de la primera sede")
+	muni := fs.String("municipality", "", "código DIVIPOLA del municipio de la sede")
+	email := fs.String("email", "", "correo de la cuenta de administración")
+	name := fs.String("name", "", "nombre de la cuenta de administración")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	pw, err := readPassword()
+	if err != nil {
+		return err
+	}
+	ctx := context.Background()
+	_, pool, ids, err := setup(ctx, slog.New(slog.NewTextHandler(os.Stderr, nil)))
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	id, err := access.NewService(pool, ids, nil).Bootstrap(ctx,
+		access.Institution{Name: *inst, NIT: *nit, NITDV: *dv, Kind: *kind},
+		access.NewSite{Code: *siteCode, Name: *siteName, MunicipalityCode: *muni},
+		identity.NewUser{Email: *email, FullName: *name, Password: pw})
+	if err != nil {
+		return err
+	}
+	fmt.Println(id)
+	return nil
+}
+
 // createUser: galeno create-user -email ana@clinica.example -name "Ana Pérez" < contraseña
 func createUser(args []string) error {
 	fs := flag.NewFlagSet("create-user", flag.ContinueOnError)
@@ -119,10 +180,9 @@ func createUser(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	fmt.Fprintln(os.Stderr, "Contraseña (12 a 128 caracteres), seguida de Enter:")
-	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
-	if err != nil && line == "" {
-		return errors.New("no se recibió la contraseña")
+	pw, err := readPassword()
+	if err != nil {
+		return err
 	}
 	ctx := context.Background()
 	_, pool, ids, err := setup(ctx, slog.New(slog.NewTextHandler(os.Stderr, nil)))
@@ -130,7 +190,7 @@ func createUser(args []string) error {
 		return err
 	}
 	defer pool.Close()
-	id, err := ids.CreateUser(ctx, identity.NewUser{Email: *email, FullName: *name, Password: strings.TrimRight(line, "\r\n")}, "")
+	id, err := ids.CreateUser(ctx, identity.NewUser{Email: *email, FullName: *name, Password: pw}, "")
 	if err != nil {
 		return err
 	}

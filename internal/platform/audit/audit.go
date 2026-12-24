@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -99,4 +100,52 @@ func nullable(s string) any {
 		return nil
 	}
 	return s
+}
+
+// Entry es un evento tal como lo ve auditoría interna.
+type Entry struct {
+	Seq          int64     `json:"seq"`
+	At           time.Time `json:"at"`
+	ActorID      *string   `json:"actor_id"`
+	Action       string    `json:"action"`
+	ResourceType string    `json:"resource_type"`
+	ResourceID   *string   `json:"resource_id"`
+	PatientID    *string   `json:"patient_id"`
+	SiteID       *string   `json:"site_id"`
+	Reason       *string   `json:"reason"`
+	RequestID    *string   `json:"request_id"`
+}
+
+// Filter acota la consulta. BeforeSeq pagina hacia atrás (0: desde el último).
+type Filter struct {
+	ActorID   string
+	PatientID string
+	Action    string
+	BeforeSeq int64
+	Limit     int
+}
+
+// Rows es lo que necesita List.
+type Rows interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}
+
+// List devuelve los eventos más recientes primero.
+func List(ctx context.Context, q Rows, f Filter) ([]Entry, error) {
+	if f.Limit <= 0 || f.Limit > 200 {
+		f.Limit = 50
+	}
+	rows, err := q.Query(ctx, `SELECT seq, at, actor_id::text, action, resource_type, resource_id, patient_id::text, site_id::text, reason, request_id
+		FROM audit.events
+		WHERE ($1 = '' OR actor_id::text = $1) AND ($2 = '' OR patient_id::text = $2) AND ($3 = '' OR action = $3)
+		  AND ($4 = 0 OR seq < $4)
+		ORDER BY seq DESC LIMIT $5`, f.ActorID, f.PatientID, f.Action, f.BeforeSeq, f.Limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Entry, error) {
+		var e Entry
+		err := r.Scan(&e.Seq, &e.At, &e.ActorID, &e.Action, &e.ResourceType, &e.ResourceID, &e.PatientID, &e.SiteID, &e.Reason, &e.RequestID)
+		return e, err
+	})
 }

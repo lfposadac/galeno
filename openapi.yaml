@@ -28,6 +28,13 @@ tags:
       Cinco intentos fallidos (contraseña o código) bloquean la cuenta 15 minutos.
       El refresh token rota en cada uso; reutilizar uno viejo cierra todas las
       sesiones de esa familia.
+  - name: Acceso
+    description: |
+      Roles por sede con vigencia (docs/roles.md). Los permisos que trabajan por
+      sede leen la sede de la cabecera `X-Site-ID`. Nadie cambia sus propios
+      roles ni su propia cuenta, y cada permiso denegado queda en la bitácora.
+  - name: Auditoría
+    description: Bitácora de solo inserción encadenada por hash. Consultarla también queda registrado.
 paths:
   /healthz:
     get:
@@ -182,7 +189,229 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/User" }
         "401": { $ref: "#/components/responses/Problem" }
+  /v1/roles:
+    get:
+      tags: [Acceso]
+      summary: Catálogo de roles y sus permisos
+      operationId: listRoles
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: Roles
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/RoleInfo" } }
+        "401": { $ref: "#/components/responses/Problem" }
+  /v1/me/roles:
+    get:
+      tags: [Acceso]
+      summary: Mis roles por sede
+      operationId: myRoles
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: Asignaciones no revocadas (vigentes y futuras)
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Assignment" } }
+        "401": { $ref: "#/components/responses/Problem" }
+  /v1/sites:
+    get:
+      tags: [Acceso]
+      summary: Sedes de la institución
+      operationId: listSites
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: Sedes
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Site" } }
+        "401": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Acceso]
+      summary: Crea una sede (sites.manage)
+      operationId: createSite
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewSite" }
+      responses:
+        "201":
+          description: Sede creada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Site" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/users:
+    get:
+      tags: [Acceso]
+      summary: Cuentas del personal (users.manage)
+      operationId: listUsers
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200":
+          description: Página de cuentas
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserPage" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Acceso]
+      summary: Crea una cuenta sin roles (users.manage)
+      operationId: createUser
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewUser" }
+      responses:
+        "201":
+          description: Cuenta creada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string, format: uuid }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/users/{id}:
+    patch:
+      tags: [Acceso]
+      summary: Activa o desactiva una cuenta (users.manage)
+      description: Desactivar cierra todas las sesiones de la cuenta.
+      operationId: updateUser
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/UserID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [active]
+              properties:
+                active: { type: boolean }
+      responses:
+        "204": { description: Actualizada }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/users/{id}/roles:
+    get:
+      tags: [Acceso]
+      summary: Roles de una cuenta (users.manage)
+      operationId: userRoles
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/UserID" }]
+      responses:
+        "200":
+          description: Asignaciones no revocadas
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Assignment" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Acceso]
+      summary: Asigna un rol en una sede (users.manage)
+      operationId: grantRole
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/UserID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GrantInput" }
+      responses:
+        "201":
+          description: Rol asignado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Assignment" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/users/{id}/roles/{assignment}:
+    delete:
+      tags: [Acceso]
+      summary: Revoca un rol (users.manage)
+      operationId: revokeRole
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/UserID" }
+        - { name: assignment, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Revocado }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/audit/events:
+    get:
+      tags: [Auditoría]
+      summary: Eventos de la bitácora, del más reciente al más antiguo (audit.read)
+      operationId: auditEvents
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: actor_id, in: query, schema: { type: string, format: uuid } }
+        - { name: patient_id, in: query, schema: { type: string, format: uuid } }
+        - { name: action, in: query, schema: { type: string, example: records.read } }
+        - { name: before_seq, in: query, description: Página anterior a este evento, schema: { type: integer } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        "200":
+          description: Eventos
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AuditEntry" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/audit/verify:
+    get:
+      tags: [Auditoría]
+      summary: Verifica la cadena de hashes (audit.read)
+      operationId: auditVerify
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: Estado de la cadena
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [intact, broken_seq]
+                properties:
+                  intact: { type: boolean }
+                  broken_seq: { type: [integer, "null"], description: Primer evento alterado o borrado }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
 components:
+  parameters:
+    UserID:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
   securitySchemes:
     bearer:
       type: http
@@ -227,6 +456,93 @@ components:
       required: [status]
       properties:
         status: { type: string, enum: [ok] }
+    Role:
+      type: string
+      enum: [doctor, nurse, nursing_assistant, lab_scientist, pharmacist, admissions, billing, claims_auditor, receivables, accounting, purchasing, human_resources, legal, management, internal_audit, system_admin]
+    RoleInfo:
+      type: object
+      required: [role, permissions]
+      properties:
+        role: { $ref: "#/components/schemas/Role" }
+        permissions: { type: array, items: { type: string } }
+    Assignment:
+      type: object
+      required: [id, user_id, site_id, site_name, role, starts_at, ends_at, active]
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        site_id: { type: string, format: uuid }
+        site_name: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: [string, "null"], format: date-time }
+        active: { type: boolean, description: Vigente ahora }
+    GrantInput:
+      type: object
+      additionalProperties: false
+      required: [role, site_id]
+      properties:
+        role: { $ref: "#/components/schemas/Role" }
+        site_id: { type: string, format: uuid }
+        starts_at: { type: [string, "null"], format: date-time, description: "Por defecto, ahora" }
+        ends_at: { type: [string, "null"], format: date-time }
+    Site:
+      type: object
+      required: [id, code, name, municipality_code, active]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        municipality_code: { type: string, description: Código DIVIPOLA }
+        active: { type: boolean }
+    NewSite:
+      type: object
+      additionalProperties: false
+      required: [code, name, municipality_code]
+      properties:
+        code: { type: string, pattern: "^[A-Z0-9-]{1,20}$" }
+        name: { type: string, minLength: 2, maxLength: 200 }
+        municipality_code: { type: string, pattern: "^[0-9]{5}$" }
+    UserSummary:
+      type: object
+      required: [id, email, full_name, active, mfa_enrolled, locked]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        full_name: { type: string }
+        active: { type: boolean }
+        mfa_enrolled: { type: boolean }
+        locked: { type: boolean }
+    UserPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/UserSummary" } }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+    NewUser:
+      type: object
+      additionalProperties: false
+      required: [email, full_name, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        full_name: { type: string, minLength: 2, maxLength: 200 }
+        password: { type: string, minLength: 12, maxLength: 128 }
+    AuditEntry:
+      type: object
+      required: [seq, at, actor_id, action, resource_type, resource_id, patient_id, site_id, reason, request_id]
+      properties:
+        seq: { type: integer }
+        at: { type: string, format: date-time }
+        actor_id: { type: [string, "null"], format: uuid }
+        action: { type: string }
+        resource_type: { type: string }
+        resource_id: { type: [string, "null"] }
+        patient_id: { type: [string, "null"], format: uuid }
+        site_id: { type: [string, "null"], format: uuid }
+        reason: { type: [string, "null"] }
+        request_id: { type: [string, "null"] }
     Problem:
       type: object
       required: [type, title, status]

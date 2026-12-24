@@ -31,6 +31,33 @@ Cada lectura y cada cambio de la historia clínica queda en la bitácora de acce
 
 Un usuario puede tener varios roles, siempre por sede. Los roles se asignan con fecha de inicio y fin para turnos y reemplazos.
 
+## Permisos en el código
+
+Los módulos piden **permisos**, no roles. La tabla rol → permisos vive en `internal/modules/access/roles.go`; las pruebas verifican que coincida con la base de datos y que ningún rol administrativo tenga permisos clínicos.
+
+| Rol (código) | Permisos |
+| --- | --- |
+| `doctor` | `clinical.read`, `clinical.write`, `clinical.order`, `clinical.prescribe`, `emergency.triage` |
+| `nurse` | `clinical.read`, `nursing.write`, `emergency.triage` |
+| `nursing_assistant` | `nursing.write` |
+| `lab_scientist` | `lab.results` |
+| `pharmacist` | `pharmacy.dispense`, `pharmacy.controlled` |
+| `admissions` | `patients.register`, `admissions.manage` |
+| `billing` | `billing.manage` |
+| `claims_auditor` | `claims.review` |
+| `receivables` | `receivables.manage`, `claims.review` |
+| `accounting` | `accounting.manage` |
+| `purchasing` | `purchasing.manage` |
+| `human_resources` | `staff.manage` |
+| `legal` | `legal.manage` |
+| `management` | `reports.aggregate` |
+| `internal_audit` | `audit.read` |
+| `system_admin` | `users.manage`, `sites.manage` |
+
+Los permisos de atención y operación (clínicos, enfermería, laboratorio, farmacia, admisiones, facturación, compras) se evalúan **en la sede** que la consola envía en la cabecera `X-Site-ID`. Los de toda la institución (cartera, contabilidad, auditoría, usuarios, sedes) se evalúan en cualquier sede donde la persona tenga el rol.
+
+Quien administra el sistema no lee la bitácora, y quien audita no administra usuarios: así nadie revisa su propio trabajo.
+
 ## Acceso de emergencia
 
 Si un profesional necesita la historia de un paciente sin tener una atención activa con él (por ejemplo, en una urgencia que llega por otro servicio), puede abrir el **acceso de emergencia**:
@@ -42,5 +69,8 @@ Si un profesional necesita la historia de un paciente sin tener una atención ac
 ## Reglas
 
 - Ningún rol administrativo ve notas clínicas por defecto.
+- Nadie se asigna ni se quita roles, ni activa o desactiva su propia cuenta (la base también lo impide).
+- Un rol no se borra: se revoca, y queda quién lo asignó, quién lo revocó y cuándo.
+- Cada intento sin permiso queda en la bitácora como `access.denied`.
 - Nadie aprueba su propio acceso ni revisa su propio acceso de emergencia.
 - Los permisos se revisan en el servidor en cada petición; la consola solo oculta lo que el usuario no puede hacer.
