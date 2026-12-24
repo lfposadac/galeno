@@ -1,4 +1,8 @@
 import { Navigate, Route, Routes } from 'react-router'
+import { SitesPage } from './admin/SitesPage'
+import { UserPage } from './admin/UserPage'
+import { UsersPage } from './admin/UsersPage'
+import { AuditPage } from './audit/AuditPage'
 import { EmergencyReviewPage } from './audit/EmergencyReviewPage'
 import { AuthProvider, useSignedIn } from './auth/AuthContext'
 import { LoginPage } from './auth/LoginPage'
@@ -29,6 +33,10 @@ export function App() {
           <Route path="encounters" element={<SiteEncountersPage />} />
           <Route path="encounters/:id" element={<EncounterPage />} />
           <Route path="emergency-access" element={<EmergencyReviewPage />} />
+          <Route path="audit" element={<AuditPage />} />
+          <Route path="admin/users" element={<UsersPage />} />
+          <Route path="admin/users/:id" element={<UserPage />} />
+          <Route path="admin/sites" element={<SitesPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

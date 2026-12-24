@@ -89,4 +89,14 @@ test('atención completa: admisiones abre, la médica escribe, firma, corrige y 
   await page.getByLabel('Nota de la revisión').fill('Urgencia real, verificada con el turno')
   await page.getByRole('button', { name: 'Justificado', exact: true }).click()
   await expect(page.getByText('No hay accesos pendientes.')).toBeVisible()
+
+  // La bitácora muestra la lectura por emergencia y su cadena está íntegra.
+  await page.getByRole('link', { name: 'Bitácora' }).click()
+  await page.getByRole('button', { name: 'Verificar la cadena' }).click()
+  await expect(page.getByRole('status')).toContainText('íntegra')
+  await page.getByLabel('Acción').fill('records.read_emergency')
+  await page.getByRole('button', { name: 'Filtrar' }).click()
+  await expect(page.getByRole('cell', { name: 'records.read_emergency' }).first()).toBeVisible()
+  await expect(page.getByRole('row', { name: /encounters\.closed/ })).toBeVisible()
+  await shot(page, 'c4-audit')
 })

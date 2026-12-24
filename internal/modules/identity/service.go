@@ -470,6 +470,17 @@ func (s *Service) ListUsers(ctx context.Context, limit, offset int) ([]UserSumma
 	return out, total, err
 }
 
+// UserByID devuelve una cuenta para la administración.
+func (s *Service) UserByID(ctx context.Context, id string) (UserSummary, error) {
+	var u UserSummary
+	err := s.db.QueryRow(ctx, `SELECT id, email, full_name, active, mfa_enabled, coalesce(locked_until > $2, false)
+		FROM identity.users WHERE id = $1`, id, s.now()).Scan(&u.ID, &u.Email, &u.FullName, &u.Active, &u.MFAEnrolled, &u.Locked)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return u, httpx.Errf(http.StatusNotFound, "No encontrado", "")
+	}
+	return u, err
+}
+
 // SetActive activa o desactiva una cuenta. Desactivar cierra todas sus sesiones.
 func (s *Service) SetActive(ctx context.Context, actorID, userID string, active bool) error {
 	return s.withTx(ctx, func(tx pgx.Tx) error {

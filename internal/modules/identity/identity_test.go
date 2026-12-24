@@ -321,7 +321,7 @@ func TestCreateUserValidates(t *testing.T) {
 
 func TestCredentialEndpointsAreRateLimitedPerIP(t *testing.T) {
 	e := newEnv(t)
-	for range 20 {
+	for range identity.CredentialsPerIP {
 		code, _ := e.login("nadie@clinica.example", "otra contraseña larga")
 		require.Equal(t, http.StatusUnauthorized, code)
 	}

@@ -234,7 +234,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Una cuenta (users.manage) */
+        get: operations["getUser"];
         put?: never;
         post?: never;
         delete?: never;
@@ -706,6 +707,7 @@ export interface components {
             /** @example encounters.closed */
             topic: string;
             pending: number;
+            /** @description Procesados por su manejador (en el RDA */
             sent: number;
             /** @description Descartados tras un rechazo o el máximo de intentos */
             dead: number;
@@ -1406,6 +1408,31 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    getUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cuenta */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSummary"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     updateUser: {

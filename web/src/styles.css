@@ -48,7 +48,8 @@ input, select, textarea {
 input:user-invalid, select:user-invalid { border-color: var(--danger); }
 
 .field { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 0.9rem; }
-.field > span { font-weight: 600; font-size: 0.95rem; }
+.field > label { display: flex; flex-direction: column; gap: 0.25rem; }
+.field > label > span { font-weight: 600; font-size: 0.95rem; }
 .field small, .hint { color: var(--muted); font-size: 0.875rem; }
 .error { color: var(--danger); border-left: 4px solid var(--danger); background: #fdf1f1; padding: 0.5rem 0.75rem; }
 .empty, .loading { color: var(--muted); }
@@ -139,3 +140,11 @@ blockquote { margin: 0.5rem 0; padding-left: 0.75rem; border-left: 3px solid var
 .diagnoses .options { list-style: none; padding: 0; margin: 0; max-height: 14rem; overflow-y: auto; }
 .diagnoses .options button { width: 100%; text-align: left; border: none; border-bottom: 1px solid var(--line); }
 .diagnoses .options button:hover:not(:disabled) { background: var(--wash); }
+
+/* Administración y auditoría */
+.pager { display: flex; gap: 1rem; align-items: center; justify-content: flex-end; margin-top: 0.75rem; }
+.notice.ok { color: var(--ok); border-left: 4px solid var(--ok); background: #eef7f1; padding: 0.5rem 0.75rem; }
+td.danger { color: var(--danger); font-weight: 700; }
+table.audit td.id { font-family: ui-monospace, monospace; font-size: 0.8rem; word-break: break-all; max-width: 12rem; }
+table.audit td { font-size: 0.9rem; }
+.more { margin-top: 0.75rem; }

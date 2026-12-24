@@ -20,7 +20,7 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [ ] Órdenes CUPS y fórmula médica (con la tabla CUPS de la Res. 2706 de 2025)
 - [x] Resumen Digital de Atención en FHIR R4 y envío por outbox (pendiente: validar contra los perfiles de la IHCE y usar sus sistemas de codificación)
 - [x] Consola web: entrada con segundo factor, sedes, pacientes, atenciones, historia clínica (borrador, firma y corrección), acceso de emergencia y su revisión
-- [ ] Consola de administración: usuarios, roles por sede, bitácora y envíos
+- [x] Consola de administración: personal, roles por sede con vigencia, sedes, bitácora con verificación de la cadena y envíos a terceros
 
 ## Fase 2: urgencias y hospitalización
 

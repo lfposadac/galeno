@@ -35,6 +35,7 @@ func (m *Module) Routes() []httpx.Route {
 		{Method: "POST", Path: "/v1/sites", Handler: m.Require(SitesManage, m.createSite)},
 		{Method: "GET", Path: "/v1/users", Handler: m.Require(UsersManage, m.listUsers)},
 		{Method: "POST", Path: "/v1/users", Handler: m.Require(UsersManage, m.createUser)},
+		{Method: "GET", Path: "/v1/users/{id}", Handler: m.Require(UsersManage, m.getUser)},
 		{Method: "PATCH", Path: "/v1/users/{id}", Handler: m.Require(UsersManage, m.updateUser)},
 		{Method: "GET", Path: "/v1/users/{id}/roles", Handler: m.Require(UsersManage, m.userRoles)},
 		{Method: "POST", Path: "/v1/users/{id}/roles", Handler: m.Require(UsersManage, m.grant)},
@@ -180,6 +181,20 @@ func (m *Module) createUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusCreated, map[string]string{"id": id})
+}
+
+func (m *Module) getUser(w http.ResponseWriter, r *http.Request) {
+	id, err := httpx.PathID(r, "id")
+	if err != nil {
+		httpx.Fail(w, r, m.log, err)
+		return
+	}
+	u, err := m.svc.users.UserByID(r.Context(), id)
+	if err != nil {
+		httpx.Fail(w, r, m.log, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, u)
 }
 
 func (m *Module) updateUser(w http.ResponseWriter, r *http.Request) {

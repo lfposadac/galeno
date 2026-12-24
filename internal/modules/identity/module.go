@@ -17,9 +17,16 @@ type Module struct {
 	credLimit, refreshLimit *httpx.RateLimiter
 }
 
+// CredentialsPerIP es cuántas peticiones de entrada (contraseña, configuración
+// y código del segundo factor) admite una IP cada 5 minutos. Un hospital suele
+// salir a internet por una sola IP y en el cambio de turno entran decenas de
+// personas, cada una con tres peticiones; la fuerza bruta contra una cuenta la
+// frena además el bloqueo tras 5 intentos fallidos.
+const CredentialsPerIP = 60
+
 func New(svc *Service, log *slog.Logger) *Module {
 	return &Module{svc: svc, log: log,
-		credLimit: httpx.NewRateLimiter(20, 5*time.Minute), refreshLimit: httpx.NewRateLimiter(120, 5*time.Minute)}
+		credLimit: httpx.NewRateLimiter(CredentialsPerIP, 5*time.Minute), refreshLimit: httpx.NewRateLimiter(120, 5*time.Minute)}
 }
 
 func (m *Module) Routes() []httpx.Route {

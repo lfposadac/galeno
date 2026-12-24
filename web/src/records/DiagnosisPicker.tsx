@@ -67,10 +67,12 @@ export function DiagnosisPicker({ value, onChange }: { value: Diagnosis[]; onCha
           ))}
         </ul>
       )}
-      <label className="field">
-        <span>{t('Buscar diagnóstico')}</span>
-        <input value={q} onChange={(e) => setQ(e.target.value)} aria-controls={listId} placeholder={t('Código o descripción')} />
-      </label>
+      <div className="field">
+        <label>
+          <span>{t('Buscar diagnóstico')}</span>
+          <input value={q} onChange={(e) => setQ(e.target.value)} aria-controls={listId} placeholder={t('Código o descripción')} />
+        </label>
+      </div>
       <ul id={listId} className="options" aria-live="polite">
         {results.data?.map((d) => (
           <li key={d.code}>
