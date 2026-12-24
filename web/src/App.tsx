@@ -1,11 +1,15 @@
 import { Navigate, Route, Routes } from 'react-router'
+import { EmergencyReviewPage } from './audit/EmergencyReviewPage'
 import { AuthProvider, useSignedIn } from './auth/AuthContext'
 import { LoginPage } from './auth/LoginPage'
+import { EncounterPage } from './encounters/EncounterPage'
+import { MyEncountersPage, SiteEncountersPage } from './encounters/WorklistPages'
 import { useLang } from './i18n'
 import { Home, Shell } from './layout/Shell'
 import { PatientPage } from './patients/PatientPage'
 import { PatientsPage } from './patients/PatientsPage'
 import { RegisterPatientPage } from './patients/RegisterPatientPage'
+import { RecordPage } from './records/RecordPage'
 import { Loading } from './ui/ui'
 
 export function App() {
@@ -20,6 +24,11 @@ export function App() {
           <Route path="patients" element={<PatientsPage />} />
           <Route path="patients/new" element={<RegisterPatientPage />} />
           <Route path="patients/:id" element={<PatientPage />} />
+          <Route path="patients/:id/record" element={<RecordPage />} />
+          <Route path="my" element={<MyEncountersPage />} />
+          <Route path="encounters" element={<SiteEncountersPage />} />
+          <Route path="encounters/:id" element={<EncounterPage />} />
+          <Route path="emergency-access" element={<EmergencyReviewPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

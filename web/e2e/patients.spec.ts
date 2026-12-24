@@ -1,11 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { ADMISSIONS } from './env'
+import { shot } from './session'
 import { totp } from './totp'
-
-// E2E_SHOTS=dir guarda capturas de cada pantalla (para revisar el diseño).
-const shot = async (page: import('@playwright/test').Page, name: string) => {
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}.png`, fullPage: true })
-}
 
 test('admisiones entra con segundo factor, registra y encuentra a un paciente', async ({ page }) => {
   await page.goto('/')
