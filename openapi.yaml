@@ -1226,12 +1226,14 @@ components:
         patient_id: { type: string, format: uuid }
         patient:
           type: object
-          description: Lo justo para reconocer al paciente en una lista de trabajo
-          required: [document_type, document_number, full_name]
+          description: Lo justo para reconocer al paciente en una lista de trabajo y en la banda del paciente
+          required: [document_type, document_number, full_name, birth_date, sex]
           properties:
             document_type: { type: string }
             document_number: { type: string }
             full_name: { type: string }
+            birth_date: { type: string, format: date }
+            sex: { type: string, enum: [M, F, I] }
         site_id: { type: string, format: uuid }
         scope: { type: string, enum: [outpatient, emergency, inpatient] }
         service: { type: string }

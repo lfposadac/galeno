@@ -15,6 +15,7 @@ Fase 1 en curso: plataforma (usuarios, roles, auditoría de accesos), pacientes,
 | Documento | Contenido |
 | --- | --- |
 | [docs/development.md](docs/development.md) | Cómo correrlo y probarlo, API y consola web |
+| [docs/ui.md](docs/ui.md) | Diseño de la consola para uso clínico |
 | [docs/architecture.md](docs/architecture.md) | Monolito modular, módulos, datos, integraciones y seguridad |
 | [docs/normativa.md](docs/normativa.md) | Normas colombianas que aplican, qué exigen y cómo las cubre Galeno, con sus fuentes |
 | [docs/mercado.md](docs/mercado.md) | Los HIS más usados en el mundo y en Colombia, y qué tomamos de ellos |

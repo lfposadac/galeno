@@ -7,7 +7,8 @@ import { formatDateTime, t } from '../i18n'
 import { NoteEditor, type EditorMode } from '../records/NoteEditor'
 import { NoteView } from '../records/NoteView'
 import { permissionOf, scopeLabel, teamRoleLabel, type Kind } from '../records/sections'
-import { Empty, ErrorBox, Field, Loading, PageHead } from '../ui/ui'
+import { PatientBanner } from '../ui/PatientBanner'
+import { Empty, ErrorBox, Field, Loading } from '../ui/ui'
 import { useClinicians, useEncounter, useRecord } from './api'
 
 const teamRoles = ['consultant', 'nursing', 'support'] as const
@@ -43,9 +44,27 @@ export function EncounterPage() {
 
   return (
     <section>
-      <PageHead title={e.patient.full_name}
-        actions={
-          attending && open && can('clinical.write') && (
+      <PatientBanner name={e.patient.full_name} documentType={e.patient.document_type} documentNumber={e.patient.document_number}
+        birthDate={e.patient.birth_date} sex={e.patient.sex}>
+        <span className={`status ${open ? 'open' : 'closed'}`}>{open ? t('Atención abierta') : t('Atención cerrada')}</span>
+        <span>
+          {e.service} · {scopeLabel(e.scope)}
+        </span>
+      </PatientBanner>
+      <div className="actionbar">
+        <dl className="inline">
+          <div>
+            <dt>{t('Estado')}</dt>
+            <dd>{open ? t('Abierta desde {when}', { when: formatDateTime(e.opened_at) }) : t('Cerrada {when}', { when: formatDateTime(e.closed_at ?? e.opened_at) })}</dd>
+          </div>
+          <div>
+            <dt>{t('Equipo')}</dt>
+            <dd>{e.care_team.map((m) => `${m.full_name} (${teamRoleLabel(m.role)})`).join(', ')}</dd>
+          </div>
+        </dl>
+        <div className="actions">
+          <Link className="button" to={`/patients/${e.patient_id}`}>{t('Datos del paciente')}</Link>
+          {attending && open && can('clinical.write') && (
             confirmClose ? (
               <>
                 <span>{t('¿Cerrar la atención? Se enviará el Resumen Digital de Atención.')}</span>
@@ -61,25 +80,10 @@ export function EncounterPage() {
                 {t('Cerrar atención')}
               </button>
             )
-          )
-        } />
+          )}
+        </div>
+      </div>
       <ErrorBox error={close.error} />
-      <dl className="facts">
-        <dt>{t('Documento')}</dt>
-        <dd>
-          <Link to={`/patients/${e.patient_id}`}>
-            {e.patient.document_type} {e.patient.document_number}
-          </Link>
-        </dd>
-        <dt>{t('Servicio')}</dt>
-        <dd>
-          {e.service} · {scopeLabel(e.scope)}
-        </dd>
-        <dt>{t('Estado')}</dt>
-        <dd>{open ? t('Abierta desde {when}', { when: formatDateTime(e.opened_at) }) : t('Cerrada {when}', { when: formatDateTime(e.closed_at ?? e.opened_at) })}</dd>
-        <dt>{t('Equipo')}</dt>
-        <dd>{e.care_team.map((m) => `${m.full_name} (${teamRoleLabel(m.role)})`).join(', ')}</dd>
-      </dl>
 
       {can('admissions.manage') && open && <CareTeam encounterId={id} team={e.care_team} />}
 
