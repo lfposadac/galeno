@@ -81,9 +81,9 @@ func New(t *testing.T) *Env {
 	acc := access.New(accSvc, idm, log)
 	patSvc := patients.NewService(pool, c.Now)
 	pat := patients.New(patSvc, acc, log)
-	encSvc := encounters.NewService(pool, accSvc, c.Now)
+	encSvc := encounters.NewService(pool, accSvc, patSvc, c.Now)
 	enc := encounters.New(encSvc, acc, log)
-	recSvc := records.NewService(pool, accSvc, encSvc, c.Now)
+	recSvc := records.NewService(pool, accSvc, encSvc, patSvc, c.Now)
 	rec := records.New(recSvc, acc, log)
 	e := &Env{T: t, Pool: pool, Clock: c, Access: accSvc, Encounters: encSvc, Records: recSvc, secrets: map[string][]byte{},
 		Handler: server.New(server.Deps{Log: log, DB: pool, Spec: galeno.Spec,

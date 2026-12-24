@@ -39,6 +39,7 @@ func (m *Module) Routes() []httpx.Route {
 		{Method: "GET", Path: "/v1/users/{id}/roles", Handler: m.Require(UsersManage, m.userRoles)},
 		{Method: "POST", Path: "/v1/users/{id}/roles", Handler: m.Require(UsersManage, m.grant)},
 		{Method: "DELETE", Path: "/v1/users/{id}/roles/{assignment}", Handler: m.Require(UsersManage, m.revoke)},
+		{Method: "GET", Path: "/v1/clinicians", Handler: m.Require(AdmissionsManage, m.clinicians)},
 		{Method: "GET", Path: "/v1/audit/events", Handler: m.Require(AuditRead, m.auditEvents)},
 		{Method: "GET", Path: "/v1/audit/verify", Handler: m.Require(AuditRead, m.auditVerify)},
 	}
@@ -136,6 +137,20 @@ func page(r *http.Request) (int, int) {
 		offset = 0
 	}
 	return limit, offset
+}
+
+// clinicians lista a quienes pueden atender en la sede de la petición.
+func (m *Module) clinicians(w http.ResponseWriter, r *http.Request) {
+	pr, _ := httpx.PrincipalFrom(r.Context())
+	out, err := m.svc.Clinicians(r.Context(), pr.SiteID)
+	if err != nil {
+		httpx.Fail(w, r, m.log, err)
+		return
+	}
+	if out == nil {
+		out = []Clinician{}
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
 func (m *Module) listUsers(w http.ResponseWriter, r *http.Request) {

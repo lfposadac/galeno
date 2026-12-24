@@ -183,6 +183,8 @@ func TestEncountersAreScopedToTheSite(t *testing.T) {
 	code, _ = w.Do(testkit.Request{Method: "POST", Path: "/v1/encounters/" + id + "/care-team", Token: w.adm, Site: north,
 		Body: map[string]string{"user_id": w.nurseID, "role": "nursing"}})
 	assert.Equal(t, http.StatusNotFound, code, "desde otra sede la atención no existe")
+	code, _ = w.Do(testkit.Request{Method: "GET", Path: "/v1/encounters/" + id, Token: w.adm, Site: north})
+	assert.Equal(t, http.StatusNotFound, code, "ni se puede leer")
 	c, err := w.Encounters.HasCare(context.Background(), w.doctorID, w.patient, north)
 	require.NoError(t, err)
 	assert.Equal(t, encounters.NoCare, c, "la relación de cuidado es de la sede de la atención")
@@ -199,4 +201,56 @@ func TestPractitionerData(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, code)
 	code, _ = w.Do(testkit.Request{Method: "PUT", Path: "/v1/practitioners/" + w.doctorID, Token: w.Admin, Body: map[string]any{"profession": "medicine"}})
 	assert.Equal(t, http.StatusForbidden, code, "los datos profesionales son de talento humano")
+}
+
+func TestViewingAnEncounterNeedsCareOrAdmissions(t *testing.T) {
+	w := setup(t)
+	id := w.open(t, "outpatient")["id"].(string)
+	view := func(token string) (int, any) {
+		return w.Do(testkit.Request{Method: "GET", Path: "/v1/encounters/" + id, Token: token, Site: w.SiteID})
+	}
+	code, out := view(w.doctor)
+	require.Equal(t, http.StatusOK, code, out)
+	patient := out.(map[string]any)["patient"].(map[string]any)
+	assert.Equal(t, "1000000002", patient["document_number"])
+	assert.NotEmpty(t, patient["full_name"])
+
+	code, _ = view(w.adm)
+	assert.Equal(t, http.StatusOK, code, "admisiones ve las atenciones de su sede")
+	code, _ = view(w.other)
+	assert.Equal(t, http.StatusNotFound, code, "otro médico sin relación de cuidado no la ve")
+	code, _ = w.Do(testkit.Request{Method: "GET", Path: "/v1/encounters/00000000-0000-4000-8000-000000000000", Token: w.doctor, Site: w.SiteID})
+	assert.Equal(t, http.StatusNotFound, code)
+}
+
+func TestWorklistsShowWhoThePatientIs(t *testing.T) {
+	w := setup(t)
+	w.open(t, "outpatient")
+	for _, token := range []string{w.doctor, w.adm} {
+		path := "/v1/encounters/mine"
+		if token == w.adm {
+			path = "/v1/encounters"
+		}
+		code, out := w.Do(testkit.Request{Method: "GET", Path: path, Token: token, Site: w.SiteID})
+		require.Equal(t, http.StatusOK, code, out)
+		require.Len(t, out, 1)
+		assert.Equal(t, "1000000002", out.([]any)[0].(map[string]any)["patient"].(map[string]any)["document_number"])
+	}
+}
+
+func TestClinicianListForAdmissions(t *testing.T) {
+	w := setup(t)
+	code, out := w.Do(testkit.Request{Method: "GET", Path: "/v1/clinicians", Token: w.adm, Site: w.SiteID})
+	require.Equal(t, http.StatusOK, code, out)
+	ids := map[string][]any{}
+	for _, c := range out.([]any) {
+		m := c.(map[string]any)
+		ids[m["user_id"].(string)] = m["roles"].([]any)
+	}
+	assert.Equal(t, []any{"doctor"}, ids[w.doctorID])
+	assert.Equal(t, []any{"nurse"}, ids[w.nurseID])
+	assert.NotContains(t, ids, w.UserID("admisiones@clinica.example"), "admisiones no atiende")
+
+	code, _ = w.Do(testkit.Request{Method: "GET", Path: "/v1/clinicians", Token: w.doctor, Site: w.SiteID})
+	assert.Equal(t, http.StatusForbidden, code)
 }

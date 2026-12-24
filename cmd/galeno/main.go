@@ -132,9 +132,9 @@ func modules(cfg config.Config, pool *pgxpool.Pool, ids *identity.Service, log *
 	acc := access.New(accSvc, id, log)
 	patSvc := patients.NewService(pool, nil)
 	pat := patients.New(patSvc, acc, log)
-	encSvc := encounters.NewService(pool, accSvc, nil)
+	encSvc := encounters.NewService(pool, accSvc, patSvc, nil)
 	enc := encounters.New(encSvc, acc, log)
-	recSvc := records.NewService(pool, accSvc, encSvc, nil)
+	recSvc := records.NewService(pool, accSvc, encSvc, patSvc, nil)
 	rec := records.New(recSvc, acc, log)
 
 	var sender interop.Sender
