@@ -9,6 +9,8 @@ import (
 	"context"
 	"encoding/base32"
 	"encoding/json"
+	"fmt"
+	"hash/fnv"
 	"io"
 	"log/slog"
 	"net/http"
@@ -22,6 +24,7 @@ import (
 
 	"github.com/lfposadac/galeno"
 	"github.com/lfposadac/galeno/internal/modules/access"
+	"github.com/lfposadac/galeno/internal/modules/encounters"
 	"github.com/lfposadac/galeno/internal/modules/identity"
 	"github.com/lfposadac/galeno/internal/modules/patients"
 	"github.com/lfposadac/galeno/internal/platform/security"
@@ -46,12 +49,13 @@ func (c *Clock) Advance(d time.Duration) {
 }
 
 type Env struct {
-	T       *testing.T
-	Pool    *pgxpool.Pool
-	Clock   *Clock
-	Access  *access.Service
-	Handler http.Handler
-	SiteID  string
+	T          *testing.T
+	Pool       *pgxpool.Pool
+	Clock      *Clock
+	Access     *access.Service
+	Encounters *encounters.Service
+	Handler    http.Handler
+	SiteID     string
 	// Admin es el access token de la cuenta de administración del sistema.
 	Admin   string
 	secrets map[string][]byte
@@ -72,8 +76,10 @@ func New(t *testing.T) *Env {
 	accSvc := access.NewService(pool, ids, c.Now)
 	acc := access.New(accSvc, idm, log)
 	pat := patients.New(patients.NewService(pool, c.Now), acc, log)
-	e := &Env{T: t, Pool: pool, Clock: c, Access: accSvc, secrets: map[string][]byte{},
-		Handler: server.New(server.Deps{Log: log, DB: pool, Spec: galeno.Spec, Modules: []server.Module{idm, acc, pat}})}
+	encSvc := encounters.NewService(pool, accSvc, c.Now)
+	enc := encounters.New(encSvc, acc, log)
+	e := &Env{T: t, Pool: pool, Clock: c, Access: accSvc, Encounters: encSvc, secrets: map[string][]byte{},
+		Handler: server.New(server.Deps{Log: log, DB: pool, Spec: galeno.Spec, Modules: []server.Module{idm, acc, pat, enc}})}
 
 	_, err = accSvc.Bootstrap(context.Background(),
 		access.Institution{Name: "Clínica de Prueba", NIT: "900123456", NITDV: 8, Kind: "private"},
@@ -91,6 +97,7 @@ type Request struct {
 	Body         any
 	Token        string
 	Site         string // X-Site-ID; vacío no la envía
+	IP           string // dirección de origen; por defecto 192.0.2.30
 }
 
 // Do envía la petición y devuelve el estado y el JSON decodificado.
@@ -102,6 +109,9 @@ func (e *Env) Do(r Request) (int, any) {
 	}
 	req := httptest.NewRequest(r.Method, r.Path, &buf)
 	req.RemoteAddr = "192.0.2.30:1234"
+	if r.IP != "" {
+		req.RemoteAddr = r.IP + ":1234"
+	}
 	if r.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+r.Token)
 	}
@@ -118,22 +128,31 @@ func (e *Env) Do(r Request) (int, any) {
 	return rec.Code, out
 }
 
+// ipFor da a cada cuenta su propia IP de documentación (RFC 5737), para que
+// el límite de intentos por IP no se cruce entre cuentas de la misma prueba.
+func ipFor(email string) string {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(email))
+	return fmt.Sprintf("198.51.100.%d", h.Sum32()%250+1)
+}
+
 // Login hace el ingreso completo, configurando el segundo factor la primera vez.
 func (e *Env) Login(email string) string {
 	e.T.Helper()
-	code, out := e.Do(Request{Method: "POST", Path: "/v1/auth/login", Body: map[string]string{"email": email, "password": Password}})
+	ip := ipFor(email)
+	code, out := e.Do(Request{Method: "POST", Path: "/v1/auth/login", IP: ip, Body: map[string]string{"email": email, "password": Password}})
 	require.Equal(e.T, 200, code, out)
 	res := out.(map[string]any)
 	ch := res["challenge"].(string)
 	if !res["mfa_enrolled"].(bool) {
-		_, setup := e.Do(Request{Method: "POST", Path: "/v1/auth/mfa/setup", Body: map[string]string{"challenge": ch}})
+		_, setup := e.Do(Request{Method: "POST", Path: "/v1/auth/mfa/setup", IP: ip, Body: map[string]string{"challenge": ch}})
 		secret, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(setup.(map[string]any)["secret"].(string))
 		require.NoError(e.T, err)
 		e.secrets[email] = secret
 	}
 	e.Clock.Advance(30 * time.Second) // un código TOTP nuevo en cada ingreso
 	totp := security.TOTPCode(e.secrets[email], security.TOTPStep(e.Clock.Now()))
-	code, out = e.Do(Request{Method: "POST", Path: "/v1/auth/mfa/verify", Body: map[string]string{"challenge": ch, "code": totp}})
+	code, out = e.Do(Request{Method: "POST", Path: "/v1/auth/mfa/verify", IP: ip, Body: map[string]string{"challenge": ch, "code": totp}})
 	require.Equal(e.T, 200, code, out)
 	return out.(map[string]any)["access_token"].(string)
 }
@@ -166,6 +185,24 @@ func (e *Env) Actions() []string {
 		out = append(out, a)
 	}
 	return out
+}
+
+// UserID devuelve el id de una cuenta por su correo.
+func (e *Env) UserID(email string) string {
+	e.T.Helper()
+	var id string
+	require.NoError(e.T, e.Pool.QueryRow(context.Background(), `SELECT id FROM identity.users WHERE email = $1`, email).Scan(&id))
+	return id
+}
+
+// Patient registra un paciente ficticio con el token de admisiones dado.
+func (e *Env) Patient(admissions, document string) string {
+	e.T.Helper()
+	code, out := e.Do(Request{Method: "POST", Path: "/v1/patients", Token: admissions, Site: e.SiteID, Body: map[string]any{
+		"document_type": "CC", "document_number": document, "first_name": "Paciente", "first_surname": "Ficticio",
+		"birth_date": "1985-03-02", "sex": "F", "municipality_code": "05001"}})
+	require.Equal(e.T, http.StatusCreated, code, out)
+	return out.(map[string]any)["id"].(string)
 }
 
 // LastAction es la acción más reciente de la bitácora.

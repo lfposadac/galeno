@@ -318,3 +318,13 @@ func TestCreateUserValidates(t *testing.T) {
 	_, err := e.svc.CreateUser(ctx, identity.NewUser{Email: "Ana@Clinica.example", FullName: "Otra Ana", Password: password}, "")
 	assert.ErrorContains(t, err, "Ya existe")
 }
+
+func TestCredentialEndpointsAreRateLimitedPerIP(t *testing.T) {
+	e := newEnv(t)
+	for range 20 {
+		code, _ := e.login("nadie@clinica.example", "otra contraseña larga")
+		require.Equal(t, http.StatusUnauthorized, code)
+	}
+	code, out := e.login("nadie@clinica.example", "otra contraseña larga")
+	assert.Equal(t, http.StatusTooManyRequests, code, out)
+}

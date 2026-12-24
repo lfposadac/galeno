@@ -58,13 +58,17 @@ Los permisos de atención y operación (clínicos, enfermería, laboratorio, far
 
 Quien administra el sistema no lee la bitácora, y quien audita no administra usuarios: así nadie revisa su propio trabajo.
 
+## Relación de cuidado
+
+Tener `clinical.read` no basta para leer una historia. Además hay que estar en el **equipo tratante** de una atención del paciente en esa sede: abierta, o cerrada hace menos de 72 horas (resultados pendientes, epicrisis, seguimiento). Admisiones abre la atención con su profesional tratante, que debe tener un rol clínico vigente en la sede, y suma al resto del equipo. Solo el tratante cierra la atención.
+
 ## Acceso de emergencia
 
-Si un profesional necesita la historia de un paciente sin tener una atención activa con él (por ejemplo, en una urgencia que llega por otro servicio), puede abrir el **acceso de emergencia**:
+Si un profesional necesita la historia de un paciente sin estar en su equipo (por ejemplo, en una urgencia que llega por otro servicio), puede abrir el **acceso de emergencia**:
 
-- Escribe una justificación obligatoria.
-- El acceso dura un tiempo limitado.
-- Queda marcado en la bitácora y entra a una cola de revisión de auditoría interna.
+- Escribe una justificación obligatoria de 20 a 500 caracteres.
+- El acceso dura 2 horas y solo en su sede.
+- La justificación queda en la bitácora encadenada y el acceso entra a una cola de revisión de auditoría interna, que concluye si estuvo justificado. Nadie revisa su propio acceso.
 
 ## Reglas
 

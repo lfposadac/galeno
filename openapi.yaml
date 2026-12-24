@@ -40,6 +40,12 @@ tags:
       Índice maestro de pacientes. Tipos de documento de la tabla TipoIdPISIS y
       reglas del RIPS (Documento técnico 1, Res. 948 de 2026). Cada lectura,
       búsqueda y cambio queda en la bitácora. Requiere la cabecera `X-Site-ID`.
+  - name: Atenciones
+    description: |
+      Atenciones (consulta externa, urgencias, hospitalización), equipo tratante y
+      acceso de emergencia. Estar en el equipo de una atención del paciente
+      (abierta o cerrada hace menos de 72 horas) o tener un acceso de emergencia
+      vigente es la relación de cuidado que permite leer su historia clínica.
 paths:
   /healthz:
     get:
@@ -556,8 +562,217 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /v1/practitioners/{id}:
+    put:
+      tags: [Atenciones]
+      summary: Guarda los datos profesionales de una cuenta (staff.manage)
+      operationId: savePractitioner
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/PathID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PractitionerInput" }
+      responses:
+        "200":
+          description: Guardado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Practitioner" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/encounters:
+    get:
+      tags: [Atenciones]
+      summary: Atenciones abiertas de la sede (admissions.manage)
+      operationId: listEncounters
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      responses:
+        "200":
+          description: Atenciones
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Encounter" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Atenciones]
+      summary: Abre una atención con su tratante (admissions.manage)
+      operationId: openEncounter
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [patient_id, scope, service, attending_id]
+              properties:
+                patient_id: { type: string, format: uuid }
+                scope: { type: string, enum: [outpatient, emergency, inpatient] }
+                service: { type: string, minLength: 2, maxLength: 120, example: Medicina general }
+                attending_id: { type: string, format: uuid, description: Debe tener un rol clínico vigente en la sede }
+      responses:
+        "201":
+          description: Atención abierta
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Encounter" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/encounters/mine:
+    get:
+      tags: [Atenciones]
+      summary: Mis atenciones abiertas en la sede (patients.read)
+      operationId: myEncounters
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      responses:
+        "200":
+          description: Atenciones donde estoy en el equipo
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Encounter" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/encounters/{id}/care-team:
+    post:
+      tags: [Atenciones]
+      summary: Suma a alguien al equipo tratante (admissions.manage)
+      operationId: addCareTeamMember
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PathID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [user_id, role]
+              properties:
+                user_id: { type: string, format: uuid }
+                role: { type: string, enum: [attending, consultant, nursing, support] }
+      responses:
+        "204": { description: Agregado }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/encounters/{id}/care-team/{user}:
+    delete:
+      tags: [Atenciones]
+      summary: Retira a alguien del equipo (no al tratante) (admissions.manage)
+      operationId: removeCareTeamMember
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { $ref: "#/components/parameters/PathID" }
+        - { name: user, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Retirado }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/encounters/{id}/close:
+    post:
+      tags: [Atenciones]
+      summary: Cierra la atención (solo su tratante, clinical.write)
+      operationId: closeEncounter
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PathID" }]
+      responses:
+        "200":
+          description: Atención cerrada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Encounter" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/patients/{id}/emergency-access:
+    post:
+      tags: [Atenciones]
+      summary: Acceso de emergencia de 2 horas con justificación (clinical.read)
+      operationId: emergencyAccess
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PathID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 20, maxLength: 500 }
+      responses:
+        "201":
+          description: Acceso abierto; auditoría interna lo revisará
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmergencyAccess" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/emergency-access:
+    get:
+      tags: [Atenciones]
+      summary: Accesos de emergencia sin revisar (audit.read)
+      operationId: pendingEmergencyAccess
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: Pendientes, los más antiguos primero
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/EmergencyAccess" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/emergency-access/{id}/review:
+    post:
+      tags: [Atenciones]
+      summary: Revisa un acceso de emergencia (audit.read; nunca el propio)
+      operationId: reviewEmergencyAccess
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/PathID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [justified, note]
+              properties:
+                justified: { type: boolean }
+                note: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        "204": { description: Revisado }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
 components:
   parameters:
+    PathID:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     SiteID:
       name: X-Site-ID
       in: header
@@ -749,6 +964,55 @@ components:
         purpose: { type: string, enum: [care, interoperability, contact, research] }
         granted: { type: boolean }
         recorded_at: { type: string, format: date-time }
+    PractitionerInput:
+      type: object
+      additionalProperties: false
+      required: [profession]
+      properties:
+        profession: { type: string, enum: [medicine, nursing, nursing_assistant, bacteriology, pharmaceutical_chemistry, pharmacy_regent, other] }
+        rethus: { type: [string, "null"], description: Registro en ReTHUS }
+        specialty: { type: [string, "null"] }
+    Practitioner:
+      allOf:
+        - $ref: "#/components/schemas/PractitionerInput"
+        - type: object
+          required: [user_id]
+          properties:
+            user_id: { type: string, format: uuid }
+    CareTeamMember:
+      type: object
+      required: [user_id, full_name, role]
+      properties:
+        user_id: { type: string, format: uuid }
+        full_name: { type: string }
+        role: { type: string, enum: [attending, consultant, nursing, support] }
+    Encounter:
+      type: object
+      required: [id, patient_id, site_id, scope, service, status, opened_at, closed_at, care_team]
+      properties:
+        id: { type: string, format: uuid }
+        patient_id: { type: string, format: uuid }
+        site_id: { type: string, format: uuid }
+        scope: { type: string, enum: [outpatient, emergency, inpatient] }
+        service: { type: string }
+        status: { type: string, enum: [open, closed, cancelled] }
+        opened_at: { type: string, format: date-time }
+        closed_at: { type: [string, "null"], format: date-time }
+        care_team: { type: array, items: { $ref: "#/components/schemas/CareTeamMember" } }
+    EmergencyAccess:
+      type: object
+      required: [id, user_id, patient_id, site_id, reason, granted_at, expires_at, reviewed_at, justified, review_note]
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        patient_id: { type: string, format: uuid }
+        site_id: { type: string, format: uuid }
+        reason: { type: string }
+        granted_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        reviewed_at: { type: [string, "null"], format: date-time }
+        justified: { type: [boolean, "null"] }
+        review_note: { type: [string, "null"] }
     Problem:
       type: object
       required: [type, title, status]

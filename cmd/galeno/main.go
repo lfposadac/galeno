@@ -23,6 +23,7 @@ import (
 
 	"github.com/lfposadac/galeno"
 	"github.com/lfposadac/galeno/internal/modules/access"
+	"github.com/lfposadac/galeno/internal/modules/encounters"
 	"github.com/lfposadac/galeno/internal/modules/identity"
 	"github.com/lfposadac/galeno/internal/modules/patients"
 	"github.com/lfposadac/galeno/internal/platform/config"
@@ -121,9 +122,11 @@ func serve(log *slog.Logger) error {
 // modules arma los módulos de negocio en el orden en que se montan.
 func modules(pool *pgxpool.Pool, ids *identity.Service, log *slog.Logger) []server.Module {
 	id := identity.New(ids, log)
-	acc := access.New(access.NewService(pool, ids, nil), id, log)
+	accSvc := access.NewService(pool, ids, nil)
+	acc := access.New(accSvc, id, log)
 	pat := patients.New(patients.NewService(pool, nil), acc, log)
-	return []server.Module{id, acc, pat}
+	enc := encounters.New(encounters.NewService(pool, accSvc, nil), acc, log)
+	return []server.Module{id, acc, pat, enc}
 }
 
 func readPassword() (string, error) {
