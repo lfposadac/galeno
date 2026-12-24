@@ -8,12 +8,14 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [x] Plataforma: configuración, base de datos, migraciones, OpenAPI, errores
 - [x] Autenticación con segundo factor obligatorio y sesiones rotativas
 - [x] Roles por sede con vigencia, permisos y administración de usuarios y sedes
-- [ ] Relación de cuidado y acceso de emergencia (con la historia clínica)
+- [x] Relación de cuidado y acceso de emergencia revisado por auditoría interna
 - [x] Bitácora de accesos encadenada
 - [x] Pacientes: índice maestro con tipos de documento de SISPRO, historia de cambios y autorizaciones de datos
 - [ ] Aseguramiento del paciente (EPS y régimen), con la facturación
-- [ ] Profesionales, sedes, servicios habilitados y agendas
-- [ ] Admisiones y citas de consulta externa
+- [x] Profesionales (ReTHUS) y sedes
+- [ ] Servicios habilitados y agendas
+- [x] Atenciones por ámbito con equipo tratante
+- [ ] Citas de consulta externa
 - [ ] Historia clínica de consulta externa: anamnesis, examen, diagnósticos CIE-10, órdenes CUPS, fórmula, firma
 - [ ] Resumen Digital de Atención en FHIR R4 y envío por outbox
 - [ ] Consola web
