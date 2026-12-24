@@ -314,6 +314,21 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
   /v1/users/{id}:
+    get:
+      tags: [Acceso]
+      summary: Una cuenta (users.manage)
+      operationId: getUser
+      security: [{ bearer: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "200":
+          description: Cuenta
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserSummary" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
     patch:
       tags: [Acceso]
       summary: Activa o desactiva una cuenta (users.manage)
@@ -1003,7 +1018,7 @@ components:
       properties:
         topic: { type: string, example: encounters.closed }
         pending: { type: integer }
-        sent: { type: integer }
+        sent: { type: integer, description: Procesados por su manejador (en el RDA, armado, guardado y entregado si hay destino) }
         dead: { type: integer, description: Descartados tras un rechazo o el máximo de intentos }
     LoginResult:
       type: object

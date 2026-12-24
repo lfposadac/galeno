@@ -17,6 +17,9 @@ export function Shell() {
           {can('admissions.manage') && <NavLink to="/encounters">{t('Atenciones')}</NavLink>}
           {can('patients.read') && <NavLink to="/patients">{t('Pacientes')}</NavLink>}
           {can('audit.read') && <NavLink to="/emergency-access">{t('Accesos de emergencia')}</NavLink>}
+          {can('audit.read') && <NavLink to="/audit">{t('Bitácora')}</NavLink>}
+          {can('users.manage') && <NavLink to="/admin/users">{t('Personal')}</NavLink>}
+          {can('sites.manage') && <NavLink to="/admin/sites">{t('Sedes')}</NavLink>}
         </nav>
         <div className="session">
           {sites.length > 1 ? (
@@ -55,7 +58,7 @@ export function Home() {
   return (
     <section>
       <h1>{t('Hola, {name}', { name: user.full_name })}</h1>
-      {!can('patients.read') && !can('audit.read') && <p>{t('Tu rol en esta sede no da acceso a la consola clínica.')}</p>}
+      {!can('patients.read') && !can('audit.read') && !can('users.manage') && <p>{t('Tu rol en esta sede no da acceso a la consola clínica.')}</p>}
     </section>
   )
 }

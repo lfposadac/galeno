@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { cloneElement, isValidElement, useId, type ReactElement, type ReactNode } from 'react'
 import { ApiError } from '../api/client'
 import { t } from '../i18n'
 
@@ -12,13 +12,22 @@ export function ErrorBox({ error }: { error: unknown }) {
   )
 }
 
-export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+/**
+ * Campo con etiqueta. La ayuda queda fuera del nombre accesible del control y
+ * se asocia con aria-describedby: el lector de pantalla dice "Código" y luego
+ * la ayuda, en vez de leer todo junto como si fuera la etiqueta.
+ */
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactElement<{ 'aria-describedby'?: string }> }) {
+  const id = useId()
+  const control = hint && isValidElement(children) ? cloneElement(children, { 'aria-describedby': id }) : children
   return (
-    <label className="field">
-      <span>{label}</span>
-      {children}
-      {hint && <small>{hint}</small>}
-    </label>
+    <div className="field">
+      <label>
+        <span>{label}</span>
+        {control}
+      </label>
+      {hint && <small id={id}>{hint}</small>}
+    </div>
   )
 }
 

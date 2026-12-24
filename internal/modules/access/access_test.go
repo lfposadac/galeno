@@ -180,6 +180,11 @@ func TestAdminManagesStaffAndRoles(t *testing.T) {
 	require.Equal(t, 200, code)
 	assert.EqualValues(t, 2, out.(map[string]any)["total"])
 
+	code, out = e.do("GET", "/v1/users/"+doctorID, nil, admin)
+	require.Equal(t, 200, code, out)
+	assert.Equal(t, "medica@clinica.example", out.(map[string]any)["email"])
+	assert.Equal(t, true, out.(map[string]any)["mfa_enrolled"])
+
 	code, _ = e.do("POST", "/v1/users/"+doctorID+"/roles", map[string]string{"role": "doctor", "site_id": e.siteID}, admin)
 	assert.Equal(t, http.StatusConflict, code, "el mismo rol vigente no se repite")
 	code, _ = e.do("POST", "/v1/users/"+doctorID+"/roles", map[string]string{"role": "cirujano", "site_id": e.siteID}, admin)
@@ -203,6 +208,7 @@ func TestOtherRolesCannotAdminister(t *testing.T) {
 
 	for _, req := range []struct{ method, path string }{
 		{"GET", "/v1/users"},
+		{"GET", "/v1/users/" + e.adminID},
 		{"POST", "/v1/sites"},
 		{"GET", "/v1/audit/events"},
 		{"GET", "/v1/audit/verify"},
@@ -328,5 +334,7 @@ func TestUnknownIDsLookLikeMissingResources(t *testing.T) {
 	code, _ := e.do("GET", "/v1/users/no-es-uuid/roles", nil, admin)
 	assert.Equal(t, http.StatusNotFound, code)
 	code, _ = e.do("PATCH", "/v1/users/6f1c1a52-0000-4000-8000-000000000099", map[string]bool{"active": false}, admin)
+	assert.Equal(t, http.StatusNotFound, code)
+	code, _ = e.do("GET", "/v1/users/6f1c1a52-0000-4000-8000-000000000099", nil, admin)
 	assert.Equal(t, http.StatusNotFound, code)
 }

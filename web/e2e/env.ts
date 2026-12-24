@@ -10,4 +10,5 @@ export const CLINICAL = {
   nurse: { email: 'enfermero@clinica.example', password: 'frase larga del enfermero', name: 'Enfermero Ficticio', role: 'nurse' },
   other: { email: 'otro.medico@clinica.example', password: 'frase larga del otro medico', name: 'Otro Médico', role: 'doctor' },
   auditor: { email: 'auditoria@clinica.example', password: 'frase larga de auditoria', name: 'Auditoría Interna', role: 'internal_audit' },
+  sysadmin: { email: 'sistemas@clinica.example', password: 'frase larga de sistemas', name: 'Sistemas Ficticio', role: 'system_admin' },
 } as const
