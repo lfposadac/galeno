@@ -148,6 +148,9 @@ type PatientRef struct {
 	DocumentType   string `json:"document_type"`
 	DocumentNumber string `json:"document_number"`
 	FullName       string `json:"full_name"`
+	// Edad y sexo van en la banda del paciente: cambian decisiones clínicas.
+	BirthDate string `json:"birth_date"`
+	Sex       string `json:"sex"`
 }
 
 // Directory es lo que la atención necesita del módulo de pacientes.
@@ -248,7 +251,8 @@ func (s *Service) Get(ctx context.Context, id string) (Encounter, error) {
 	}
 	found, err := s.patients.Summaries(ctx, []string{e.PatientID})
 	if p, ok := found[e.PatientID]; ok {
-		e.Patient = PatientRef{DocumentType: p.DocumentType, DocumentNumber: p.DocumentNumber, FullName: p.FullName}
+		e.Patient = PatientRef{DocumentType: p.DocumentType, DocumentNumber: p.DocumentNumber, FullName: p.FullName,
+			BirthDate: p.BirthDate, Sex: p.Sex}
 	}
 	return e, err
 }

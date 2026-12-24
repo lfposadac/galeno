@@ -913,11 +913,15 @@ export interface components {
             id: string;
             /** Format: uuid */
             patient_id: string;
-            /** @description Lo justo para reconocer al paciente en una lista de trabajo */
+            /** @description Lo justo para reconocer al paciente en una lista de trabajo y en la banda del paciente */
             patient: {
                 document_type: string;
                 document_number: string;
                 full_name: string;
+                /** Format: date */
+                birth_date: string;
+                /** @enum {string} */
+                sex: "M" | "F" | "I";
             };
             /** Format: uuid */
             site_id: string;

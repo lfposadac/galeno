@@ -1,27 +1,53 @@
+import type React from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { setLang, t, useLang } from '../i18n'
 
+// Estructura de sistema clínico: navegación fija a la izquierda agrupada por
+// tarea, y arriba siempre visible en qué sede y con qué usuario se trabaja.
 export function Shell() {
   const { user, sites, site, chooseSite, can, signOut } = useAuth()
   const lang = useLang()
+  const care = [
+    (can('clinical.write') || can('nursing.write')) && <NavLink key="my" to="/my">{t('Mis atenciones')}</NavLink>,
+    can('admissions.manage') && <NavLink key="enc" to="/encounters">{t('Atenciones')}</NavLink>,
+    can('patients.read') && <NavLink key="pat" to="/patients">{t('Pacientes')}</NavLink>,
+  ].filter(Boolean)
+  const control = [
+    can('audit.read') && <NavLink key="em" to="/emergency-access">{t('Accesos de emergencia')}</NavLink>,
+    can('audit.read') && <NavLink key="audit" to="/audit">{t('Bitácora')}</NavLink>,
+  ].filter(Boolean)
+  const admin = [
+    can('users.manage') && <NavLink key="users" to="/admin/users">{t('Personal')}</NavLink>,
+    can('sites.manage') && <NavLink key="sites" to="/admin/sites">{t('Sedes')}</NavLink>,
+  ].filter(Boolean)
+  const group = (title: string, links: unknown[]) =>
+    links.length > 0 && (
+      <div className="nav-group">
+        <p className="nav-title">{title}</p>
+        {links as React.ReactNode[]}
+      </div>
+    )
+
   return (
     <div className="shell">
       <a className="skip" href="#main">
         {t('Ir al contenido')}
       </a>
-      <header className="top">
-        <span className="brand">Galeno</span>
+      <aside className="side">
+        <NavLink to="/" className="brand" end>
+          <span className="mark" aria-hidden="true">+</span> Galeno
+        </NavLink>
         <nav aria-label={t('Secciones')}>
-          {(can('clinical.write') || can('nursing.write')) && <NavLink to="/my">{t('Mis atenciones')}</NavLink>}
-          {can('admissions.manage') && <NavLink to="/encounters">{t('Atenciones')}</NavLink>}
-          {can('patients.read') && <NavLink to="/patients">{t('Pacientes')}</NavLink>}
-          {can('audit.read') && <NavLink to="/emergency-access">{t('Accesos de emergencia')}</NavLink>}
-          {can('audit.read') && <NavLink to="/audit">{t('Bitácora')}</NavLink>}
-          {can('users.manage') && <NavLink to="/admin/users">{t('Personal')}</NavLink>}
-          {can('sites.manage') && <NavLink to="/admin/sites">{t('Sedes')}</NavLink>}
+          {group(t('Atención'), care)}
+          {group(t('Control'), control)}
+          {group(t('Administración'), admin)}
         </nav>
-        <div className="session">
+        <p className="fiction">{t('Datos ficticios. Proyecto de portafolio.')}</p>
+      </aside>
+      <header className="top">
+        <div className="where">
+          <span className="label">{t('Sede')}</span>
           {sites.length > 1 ? (
             <label>
               <span className="sr-only">{t('Sede')}</span>
@@ -34,8 +60,10 @@ export function Shell() {
               </select>
             </label>
           ) : (
-            <span className="site">{sites[0]?.name ?? t('Sin sede asignada')}</span>
+            <strong className="site">{sites[0]?.name ?? t('Sin sede asignada')}</strong>
           )}
+        </div>
+        <div className="session">
           <span className="user">{user.full_name}</span>
           <button type="button" className="ghost" onClick={() => setLang(lang === 'es' ? 'en' : 'es')}
             aria-label={lang === 'es' ? 'Switch to English' : 'Cambiar a español'}>

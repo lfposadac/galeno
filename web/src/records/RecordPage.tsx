@@ -1,8 +1,10 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, ApiError, siteHeader, unwrap } from '../api/client'
+import { useAuth } from '../auth/AuthContext'
 import { useRecord } from '../encounters/api'
+import { PatientBanner } from '../ui/PatientBanner'
 import { t } from '../i18n'
 import { Empty, ErrorBox, Field, Loading, PageHead } from '../ui/ui'
 import { NoteView } from './NoteView'
@@ -11,11 +13,27 @@ import { NoteView } from './NoteView'
 export function RecordPage() {
   const { id = '' } = useParams()
   const record = useRecord(id)
+  const { site } = useAuth()
+  const patient = useQuery({
+    queryKey: ['patient', site, id],
+    queryFn: async () => unwrap(await api.GET('/v1/patients/{id}', { params: { header: siteHeader(), path: { id } } })),
+  })
+  const p = patient.data
   const noCare = record.error instanceof ApiError && record.error.status === 403
 
   return (
     <section>
-      <PageHead title={t('Historia clínica')} actions={<Link to={`/patients/${id}`}>{t('Datos del paciente')}</Link>} />
+      {p && (
+        <PatientBanner name={[p.first_name, p.middle_name, p.first_surname, p.second_surname].filter(Boolean).join(' ')}
+          documentType={p.document_type} documentNumber={p.document_number} birthDate={p.birth_date} sex={p.sex}>
+          <span>{t('Historia clínica')}</span>
+        </PatientBanner>
+      )}
+      {!p && <PageHead title={t('Historia clínica')} />}
+      <div className="actionbar">
+        <h2 className="flat">{t('Notas en la institución')}</h2>
+        <Link className="button" to={`/patients/${id}`}>{t('Datos del paciente')}</Link>
+      </div>
       {record.isPending && <Loading />}
       {noCare ? <EmergencyAccess patientId={id} /> : <ErrorBox error={record.error} />}
       {record.data && record.data.length === 0 && <Empty>{t('Aún no hay notas.')}</Empty>}

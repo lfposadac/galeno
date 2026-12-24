@@ -4,7 +4,8 @@ import { Link, useParams } from 'react-router'
 import { api, siteHeader, unwrap, type Schemas } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { formatDate, formatDateTime, t } from '../i18n'
-import { ErrorBox, Loading, PageHead } from '../ui/ui'
+import { PatientBanner } from '../ui/PatientBanner'
+import { ErrorBox, Loading } from '../ui/ui'
 import { purposes } from './api'
 import { OpenEncounter } from '../encounters/OpenEncounter'
 import { PatientForm } from './PatientForm'
@@ -54,13 +55,14 @@ export function PatientPage() {
 
   return (
     <section>
-      <PageHead title={fullName}
-        actions={
-          <>
-            {can('clinical.read') && <Link className="button" to={`/patients/${id}/record`}>{t('Historia clínica')}</Link>}
-            {can('patients.register') && !editing && <button type="button" onClick={() => setEditing(true)}>{t('Editar datos')}</button>}
-          </>
-        } />
+      <PatientBanner name={fullName} documentType={p.document_type} documentNumber={p.document_number} birthDate={p.birth_date} sex={p.sex} />
+      <div className="actionbar">
+        <span />
+        <div className="actions">
+          {can('clinical.read') && <Link className="button" to={`/patients/${id}/record`}>{t('Historia clínica')}</Link>}
+          {can('patients.register') && !editing && <button type="button" onClick={() => setEditing(true)}>{t('Editar datos')}</button>}
+        </div>
+      </div>
       {editing ? (
         <>
           <PatientForm initial={p} submitLabel={t('Guardar cambios')} pending={update.isPending} error={update.error}

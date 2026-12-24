@@ -213,6 +213,8 @@ func TestViewingAnEncounterNeedsCareOrAdmissions(t *testing.T) {
 	require.Equal(t, http.StatusOK, code, out)
 	patient := out.(map[string]any)["patient"].(map[string]any)
 	assert.Equal(t, "1000000002", patient["document_number"])
+	assert.Regexp(t, `^\d{4}-\d{2}-\d{2}$`, patient["birth_date"], "la banda del paciente muestra la edad")
+	assert.Contains(t, []any{"M", "F", "I"}, patient["sex"])
 	assert.NotEmpty(t, patient["full_name"])
 
 	code, _ = view(w.adm)
