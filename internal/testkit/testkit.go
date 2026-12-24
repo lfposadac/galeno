@@ -30,7 +30,7 @@ import (
 )
 
 // Password es la contraseña de todas las cuentas de prueba.
-const Password = "frase larga de prueba 2026"
+const Password = "frase larga de prueba 2026" // #nosec G101 -- contraseña ficticia de cuentas que solo existen en bases de prueba temporales
 
 // Clock es un reloj que la prueba adelanta a voluntad.
 type Clock struct {
