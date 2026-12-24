@@ -18,7 +18,8 @@ Galeno guarda datos de salud: la categoría más sensible de datos personales en
 
 | Amenaza | Ejemplo | Control |
 | --- | --- | --- |
-| **Suplantación** | Robo de la contraseña de un médico | MFA obligatorio para todo el personal; sesiones cortas con renovación; bloqueo por intentos; contraseñas con bcrypt |
+| **Suplantación** | Robo de la contraseña de un médico | Segundo factor TOTP obligatorio (RFC 6238, secreto cifrado con AES-256-GCM y atado al usuario, código de un solo uso); contraseñas con Argon2id; 5 intentos fallidos (contraseña o código) bloquean 15 minutos; límite de peticiones por IP; mismo error y mismo tiempo para un correo inexistente |
+| **Suplantación** | Robo de un refresh token | Solo se guarda su hash; rota en cada uso; reutilizar uno ya rotado revoca toda la familia; access tokens Ed25519 de 10 minutos; desactivar al usuario corta el acceso en la siguiente petición |
 | **Manipulación** | Cambiar una nota o una dosis ya firmada | Registros clínicos inmutables tras la firma; correcciones como versiones nuevas; transacciones con bloqueo en inventario y dispensación |
 | **Repudio** | "Yo no prescribí eso" | Cada registro guarda autor, fecha y sede; bitácora `audit.events` de solo inserción (triggers que rechazan UPDATE, DELETE y TRUNCATE) encadenada con SHA-256 y verificable con `audit.verify()`; el evento se escribe en la misma transacción que la operación |
 | **Manipulación** | Un administrador de la base desactiva los triggers y edita la bitácora | La cadena de hashes delata el primer evento alterado o borrado; la verificación se programa y su resultado se revisa fuera de la base |

@@ -70,7 +70,7 @@ Los datos de salud son datos sensibles. El detalle de amenazas y controles está
 
 - **Roles y relación de cuidado.** Un rol da permiso sobre un tipo de dato; además, para ver la historia de un paciente hay que tener una atención activa con él. Fuera de eso existe el acceso de emergencia, con justificación obligatoria y revisión posterior ([roles.md](roles.md)).
 - **Bitácora de accesos encadenada.** Cada lectura y cada cambio de la historia clínica queda en una bitácora de solo inserción, con un hash que encadena cada entrada con la anterior para detectar alteraciones.
-- **MFA** para todo el personal y sesiones cortas.
+- **Segundo factor obligatorio** (TOTP) para todo el personal, access tokens de 10 minutos y refresh tokens rotativos con detección de reutilización.
 - **Cifrado en tránsito y en reposo**; secretos solo por variables de entorno.
 - **Nada de datos clínicos en los logs** ni en las métricas: solo identificadores.
 

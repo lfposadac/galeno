@@ -17,6 +17,10 @@ type Config struct {
 	Production  bool
 	// ShutdownTimeout es cuánto se espera a que terminen las peticiones en curso.
 	ShutdownTimeout time.Duration
+	// JWTPrivateKey: semilla Ed25519 en base64 para firmar los access tokens.
+	JWTPrivateKey string
+	// MFAKey: clave AES-256 en base64 para cifrar los secretos TOTP en reposo.
+	MFAKey string
 }
 
 func Load() (Config, error) {
@@ -26,6 +30,8 @@ func Load() (Config, error) {
 		CORSOrigins:     split(env("CORS_ORIGINS", "http://localhost:5173")),
 		Production:      env("APP_ENV", "development") == "production",
 		ShutdownTimeout: 20 * time.Second,
+		JWTPrivateKey:   os.Getenv("JWT_PRIVATE_KEY"),
+		MFAKey:          os.Getenv("MFA_KEY"),
 	}
 	return c, c.Validate()
 }
@@ -40,6 +46,12 @@ func (c Config) Validate() error {
 	if c.Production {
 		if !strings.Contains(c.DatabaseURL, "sslmode=require") && !strings.Contains(c.DatabaseURL, "sslmode=verify") {
 			problems = append(problems, "DATABASE_URL debe usar sslmode=require o verify-full en producción")
+		}
+		if c.JWTPrivateKey == "" {
+			problems = append(problems, "JWT_PRIVATE_KEY es obligatoria en producción (openssl rand -base64 32)")
+		}
+		if c.MFAKey == "" {
+			problems = append(problems, "MFA_KEY es obligatoria en producción (openssl rand -base64 32)")
 		}
 		for _, o := range c.CORSOrigins {
 			if !strings.HasPrefix(o, "https://") {

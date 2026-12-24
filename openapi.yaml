@@ -18,6 +18,16 @@ servers:
 tags:
   - name: Operación
     description: Salud del servicio y contrato
+  - name: Autenticación
+    description: |
+      Inicio de sesión en dos pasos con segundo factor obligatorio (TOTP):
+      1. `POST /v1/auth/login` con correo y contraseña devuelve un `challenge`.
+      2. La primera vez, `POST /v1/auth/mfa/setup` entrega el secreto para la app de autenticación.
+      3. `POST /v1/auth/mfa/verify` con el código abre la sesión.
+
+      Cinco intentos fallidos (contraseña o código) bloquean la cuenta 15 minutos.
+      El refresh token rota en cada uso; reutilizar uno viejo cierra todas las
+      sesiones de esa familia.
 paths:
   /healthz:
     get:
@@ -54,8 +64,164 @@ paths:
           content:
             application/yaml:
               schema: { type: string }
+  /v1/auth/login:
+    post:
+      tags: [Autenticación]
+      summary: Paso 1, correo y contraseña
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200":
+          description: Contraseña correcta; falta el segundo factor
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginResult" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+  /v1/auth/mfa/setup:
+    post:
+      tags: [Autenticación]
+      summary: Configura la app de autenticación (primera vez)
+      operationId: setupMFA
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [challenge]
+              properties:
+                challenge: { type: string }
+      responses:
+        "200":
+          description: Secreto TOTP para escanear o escribir en la app
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MFASetup" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+  /v1/auth/mfa/verify:
+    post:
+      tags: [Autenticación]
+      summary: Paso 2, código de la app de autenticación
+      operationId: verifyMFA
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [challenge, code]
+              properties:
+                challenge: { type: string }
+                code: { type: string, pattern: "^[0-9]{6}$" }
+      responses:
+        "200":
+          description: Sesión abierta
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tokens" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+  /v1/auth/refresh:
+    post:
+      tags: [Autenticación]
+      summary: Renueva el access token (rota el refresh token)
+      operationId: refresh
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefreshRequest" }
+      responses:
+        "200":
+          description: Tokens nuevos
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tokens" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+  /v1/auth/logout:
+    post:
+      tags: [Autenticación]
+      summary: Cierra la sesión (revoca la familia del refresh token)
+      operationId: logout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefreshRequest" }
+      responses:
+        "204": { description: Sesión cerrada }
+        "429": { $ref: "#/components/responses/Problem" }
+  /v1/me:
+    get:
+      tags: [Autenticación]
+      summary: Usuario de la sesión
+      operationId: me
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: Usuario
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Problem" }
 components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT (EdDSA)
   schemas:
+    LoginResult:
+      type: object
+      required: [challenge, mfa_enrolled]
+      properties:
+        challenge: { type: string, description: Válido 5 minutos y un solo uso }
+        mfa_enrolled: { type: boolean, description: "false: configura la app con /v1/auth/mfa/setup" }
+    MFASetup:
+      type: object
+      required: [secret, otpauth_uri]
+      properties:
+        secret: { type: string, description: Secreto en base32 para escribir a mano }
+        otpauth_uri: { type: string, description: Contenido del código QR }
+    Tokens:
+      type: object
+      required: [access_token, token_type, expires_in, refresh_token]
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, enum: [Bearer] }
+        expires_in: { type: integer, description: Segundos }
+        refresh_token: { type: string }
+    RefreshRequest:
+      type: object
+      additionalProperties: false
+      required: [refresh_token]
+      properties:
+        refresh_token: { type: string }
+    User:
+      type: object
+      required: [id, email, full_name]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        full_name: { type: string }
     Status:
       type: object
       required: [status]

@@ -16,6 +16,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/lfposadac/galeno"
+	"github.com/lfposadac/galeno/internal/modules/identity"
 	"github.com/lfposadac/galeno/internal/platform/httpx"
 )
 
@@ -89,7 +90,8 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 		}
 	}
 	var routed []string
-	for _, r := range (&server{}).Routes() {
+	all := &server{modules: []Module{identity.New(nil, slog.New(slog.DiscardHandler))}}
+	for _, r := range all.Routes() {
 		routed = append(routed, r.Method+" "+r.Path)
 	}
 	slices.Sort(documented)
