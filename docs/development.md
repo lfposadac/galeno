@@ -1,6 +1,6 @@
 # Desarrollo
 
-Requisitos: Go 1.26+ y Docker (o un PostgreSQL 16+ propio).
+Requisitos: Go 1.26+, Node 22+ y Docker (o un PostgreSQL 16+ propio).
 
 ```bash
 make db        # PostgreSQL local
@@ -27,6 +27,21 @@ Después, esa cuenta crea al personal y le asigna roles por sede con `POST /v1/u
 
 El primer ingreso pide configurar la app de autenticación (Google Authenticator, Authy, 1Password…): `POST /v1/auth/login` → `POST /v1/auth/mfa/setup` → `POST /v1/auth/mfa/verify`.
 
+## Consola web
+
+La consola (`web/`) es React 19 + TypeScript + Vite. En desarrollo llama a la API por el mismo origen: Vite redirige `/v1` a `:8080`.
+
+```bash
+make web            # http://localhost:5173 (con la API corriendo)
+make web-check      # tipos generados al día, lint, pruebas unitarias y build
+make e2e            # Playwright contra una API real con base nueva (scripts/e2e-api.sh)
+```
+
+- **Contrato primero:** los tipos salen de `openapi.yaml` con `npm run api-types` (en `web/`); CI falla si `src/api/schema.d.ts` no está al día.
+- **Sesión:** los tokens viven solo en memoria y la sesión se cierra tras 15 minutos sin actividad; recargar la página pide entrar otra vez. Varias peticiones que reciben 401 a la vez comparten una sola renovación, porque el refresh token rota y reutilizarlo revoca la familia.
+- **Textos:** todo texto visible va en `t('texto en español')` con su traducción en `src/i18n/en.ts`; una prueba falla si falta o sobra alguna.
+- **Sin terceros:** ni analítica, ni fuentes ni CDN; la CSP de `index.html` solo permite el mismo origen. ESLint prohíbe `localStorage`/`sessionStorage` y el `fetch` directo fuera del cliente de la API.
+
 ## Estructura
 
 | Ruta | Contenido |
@@ -37,6 +52,7 @@ El primer ingreso pide configurar la app de autenticación (Google Authenticator
 | `internal/platform/audit` | Bitácora de accesos encadenada: registrar en la transacción y verificar |
 | `internal/platform/testdb` | Base propia y migrada para cada prueba de integración |
 | `internal/platform/security` | Argon2id, JWT Ed25519, AES-256-GCM y TOTP (probado con los vectores de la RFC 6238) |
+| `web/` | Consola: `src/api` (cliente tipado y sesión), `src/auth`, `src/patients`, `src/i18n`; pruebas e2e en `e2e/` |
 | `internal/modules/interop` | RDA en FHIR R4: armado puro (`Assemble`), copia inmutable en `interop.documents` y envío con reintentos |
 | `internal/platform/outbox` | Outbox transaccional: encolar en la transacción de origen y despachar con `FOR UPDATE SKIP LOCKED` y backoff |
 | `internal/modules/records` | Historia clínica: notas en borrador, firma, correcciones y diagnósticos CIE-10 |
