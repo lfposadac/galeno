@@ -440,3 +440,53 @@ func (s *Service) CreateUser(ctx context.Context, n NewUser, actorID string) (st
 	})
 	return id, err
 }
+
+// UserSummary es lo que ve la administración de una cuenta.
+type UserSummary struct {
+	ID          string `json:"id"`
+	Email       string `json:"email"`
+	FullName    string `json:"full_name"`
+	Active      bool   `json:"active"`
+	MFAEnrolled bool   `json:"mfa_enrolled"`
+	Locked      bool   `json:"locked"`
+}
+
+// ListUsers devuelve las cuentas ordenadas por nombre, de a una página.
+func (s *Service) ListUsers(ctx context.Context, limit, offset int) ([]UserSummary, int, error) {
+	var total int
+	if err := s.db.QueryRow(ctx, `SELECT count(*) FROM identity.users`).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	rows, err := s.db.Query(ctx, `SELECT id, email, full_name, active, mfa_enabled, coalesce(locked_until > $3, false)
+		FROM identity.users ORDER BY full_name, email LIMIT $1 OFFSET $2`, limit, offset, s.now())
+	if err != nil {
+		return nil, 0, err
+	}
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (UserSummary, error) {
+		var u UserSummary
+		err := r.Scan(&u.ID, &u.Email, &u.FullName, &u.Active, &u.MFAEnrolled, &u.Locked)
+		return u, err
+	})
+	return out, total, err
+}
+
+// SetActive activa o desactiva una cuenta. Desactivar cierra todas sus sesiones.
+func (s *Service) SetActive(ctx context.Context, actorID, userID string, active bool) error {
+	return s.withTx(ctx, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE identity.users SET active = $2 WHERE id = $1`, userID, active)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return httpx.Errf(http.StatusNotFound, "No encontrado", "")
+		}
+		action := "identity.user_activated"
+		if !active {
+			action = "identity.user_deactivated"
+			if _, err := tx.Exec(ctx, `UPDATE identity.sessions SET revoked_at = $2 WHERE user_id = $1 AND revoked_at IS NULL`, userID, s.now()); err != nil {
+				return err
+			}
+		}
+		return s.record(ctx, tx, audit.Event{ActorID: actorID, Action: action, ResourceType: "user", ResourceID: userID})
+	})
+}

@@ -16,9 +16,11 @@ type Route struct {
 	Handler      http.HandlerFunc
 }
 
-// Principal es quien hace la petición, ya autenticado.
+// Principal es quien hace la petición, ya autenticado. SiteID es la sede en
+// la que actúa (cabecera X-Site-ID) cuando la ruta trabaja por sede.
 type Principal struct {
 	UserID string
+	SiteID string
 }
 
 type principalKey struct{}

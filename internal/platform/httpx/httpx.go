@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"regexp"
 )
 
 // Problem es un error en formato RFC 9457 (application/problem+json).
@@ -91,4 +92,18 @@ func RequestID(ctx context.Context) string {
 // WithRequestID guarda el ID de la petición en el contexto.
 func WithRequestID(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, requestIDKey, id)
+}
+
+var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+// ValidUUID dice si s es un UUID en minúsculas (como los genera PostgreSQL).
+func ValidUUID(s string) bool { return uuidRe.MatchString(s) }
+
+// PathID lee un UUID de la ruta; si no es válido responde 404, como si no existiera.
+func PathID(r *http.Request, name string) (string, error) {
+	id := r.PathValue(name)
+	if !ValidUUID(id) {
+		return "", Errf(http.StatusNotFound, "No encontrado", "")
+	}
+	return id, nil
 }

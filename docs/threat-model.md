@@ -28,7 +28,8 @@ Galeno guarda datos de salud: la categoría más sensible de datos personales en
 | **Divulgación** | Exportaciones masivas | Exportación por paciente o por factura; las masivas requieren rol específico y quedan en la bitácora |
 | **Denegación de servicio** | Caída del Ministerio o de la DIAN bloqueando la atención | Outbox con reintentos: la atención nunca espera a un tercero |
 | **Denegación de servicio** | Fuerza bruta o abuso de la API | Límites de tasa por usuario e IP; tiempos máximos en el servidor HTTP |
-| **Elevación de privilegios** | Un usuario de admisiones leyendo notas clínicas | Permisos revisados en el servidor en cada petición; pruebas que intentan cada acceso cruzado entre roles |
+| **Elevación de privilegios** | Un usuario de admisiones leyendo notas clínicas | Permisos revisados en el servidor en cada petición, por sede y con vigencia; pruebas que intentan accesos cruzados entre roles y sedes; cada denegación queda en la bitácora |
+| **Elevación de privilegios** | Un administrador se asigna un rol clínico o se audita a sí mismo | Nadie cambia sus propios roles ni su cuenta (regla en el servicio y `CHECK` en la base); `system_admin` no tiene permisos clínicos ni de auditoría |
 | **Elevación de privilegios** | IDOR: pedir la historia de otro paciente cambiando el ID | Toda consulta verifica la relación de cuidado del usuario con ese paciente, no solo que el ID exista |
 
 ## Datos en la cadena de suministro
