@@ -1,14 +1,16 @@
 # Galeno
 
-Sistema de información hospitalaria (HIS) para clínicas y hospitales de Colombia: pacientes, historia clínica electrónica, admisiones, consulta externa, urgencias, hospitalización, laboratorio, farmacia, facturación electrónica en salud con RIPS, glosas, cartera, contabilidad, proveedores, talento humano y el área legal.
+Sistema de información hospitalaria (HIS) para clínicas y hospitales de Colombia. Hoy tiene pacientes, profesionales, sedes, atenciones e historia clínica con firma y correcciones, y envía el Resumen Digital de Atención al Ministerio. Urgencias, hospitalización, laboratorio, farmacia, facturación con RIPS, cartera y contabilidad vienen en las fases siguientes.
 
 > **Proyecto de portafolio.** Usa solo datos ficticios. No está habilitado ni certificado para atender pacientes reales; conectarlo a la historia clínica interoperable del Ministerio, a la DIAN o a un pagador real exige procesos que este repositorio no reemplaza.
 
-**In English:** Galeno is a hospital information system for Colombia, built as a portfolio project with fictitious data: a modular Go monolith on PostgreSQL with a React console, HL7 FHIR R4 for the national Digital Care Summary (RDA), RIPS-backed health e-invoicing, claim denials, receivables and accounting for both private clinics (IFRS) and public hospitals (CGN).
+**In English:** Galeno is a hospital information system for Colombia, built as a portfolio project with fictitious data: a modular Go monolith on PostgreSQL with a React console. Phase 1 covers patients, clinicians, encounters and a signed, append-only clinical record with two-factor sign-in, care-relationship access checks and a hash-chained access log, plus the national Digital Care Summary in HL7 FHIR R4. Billing with RIPS, receivables and accounting are planned for later phases.
+
+![Nota de consulta firmada y su corrección, con la franja del paciente arriba](docs/img/historia.png)
 
 ## Estado
 
-Fase 1 en curso: plataforma (usuarios, roles, auditoría de accesos), pacientes, profesionales, admisiones, consulta externa con historia clínica y envío del Resumen Digital de Atención. El plan completo por fases está en [docs/roadmap.md](docs/roadmap.md).
+Fase 1, casi completa. Hecho: segundo factor obligatorio, roles por sede, relación de cuidado, acceso de emergencia que revisa auditoría, bitácora encadenada, pacientes, profesionales, atenciones, historia clínica y el Resumen Digital de Atención (falta validarlo contra los perfiles de la IHCE). Falta: aseguramiento del paciente, servicios habilitados con agendas y citas, y órdenes CUPS con fórmula médica. Después vienen urgencias y hospitalización; el plan completo está en [docs/roadmap.md](docs/roadmap.md).
 
 ## Documentación
 
