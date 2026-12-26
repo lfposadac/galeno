@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest'
+import { DEMO_CODE, DEMO_PASSWORD, demoFetch } from './server'
+
+const base = 'https://demo.example'
+
+async function call<T = unknown>(method: string, path: string, opts: { body?: unknown; token?: string; site?: string } = {}) {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (opts.token) headers.Authorization = `Bearer ${opts.token}`
+  if (opts.site) headers['X-Site-ID'] = opts.site
+  const res = await demoFetch(new Request(base + path, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) }))
+  return { status: res.status, data: (res.status === 204 ? null : await res.json()) as T }
+}
+
+async function signIn(email: string) {
+  const step = await call<{ challenge: string }>('POST', '/v1/auth/login', { body: { email, password: DEMO_PASSWORD } })
+  expect(step.status).toBe(200)
+  expect((await call('POST', '/v1/auth/mfa/verify', { body: { challenge: step.data.challenge, code: '000000' } })).status).toBe(401)
+  const again = await call<{ challenge: string }>('POST', '/v1/auth/login', { body: { email, password: DEMO_PASSWORD } })
+  const tokens = await call<{ access_token: string }>('POST', '/v1/auth/mfa/verify', { body: { challenge: again.data.challenge, code: DEMO_CODE } })
+  const token = tokens.data.access_token
+  const roles = await call<{ site_id: string; site_name: string }[]>('GET', '/v1/me/roles', { token })
+  const site = roles.data.find((r) => r.site_name === 'Sede Centro')?.site_id ?? roles.data[0]!.site_id
+  return { token, site }
+}
+
+type Summary = { id: string; full_name: string }
+type Note = { id: string; status: string; kind: string; supersedes: string | null; superseded_by: string | null; diagnoses: { code: string; description: string }[] }
+
+describe('la API de la demo de Galeno', () => {
+  it('pide contraseña y segundo factor', async () => {
+    expect((await call('POST', '/v1/auth/login', { body: { email: 'medica@clinica.example', password: 'otra' } })).status).toBe(401)
+    expect((await call('GET', '/v1/me')).status).toBe(401)
+  })
+
+  it('la médica lee la historia de su paciente, con la corrección enlazada', async () => {
+    const s = await signIn('medica@clinica.example')
+    const found = await call<Summary[]>('GET', '/v1/patients?name=juli', s)
+    const julian = found.data[0]!
+    const record = await call<Note[]>('GET', `/v1/patients/${julian.id}/record`, s)
+    expect(record.status).toBe(200)
+    const amended = record.data.find((n) => n.supersedes)!
+    expect(amended.diagnoses[0]!.code).toBe('A09X')
+    expect(record.data.find((n) => n.id === amended.supersedes)!.superseded_by).toBe(amended.id)
+  })
+
+  it('sin relación de cuidado no hay historia, y el intento queda en la bitácora', async () => {
+    const s = await signIn('medica@clinica.example')
+    const marta = (await call<Summary[]>('GET', '/v1/patients?name=marta', s)).data[0]!
+    expect((await call('GET', `/v1/patients/${marta.id}/record`, s)).status).toBe(403)
+    // Acceso de emergencia: exige justificación y abre la historia por dos horas.
+    expect((await call('POST', `/v1/patients/${marta.id}/emergency-access`, { ...s, body: { reason: 'corto' } })).status).toBe(400)
+    const reason = 'Llega remitida en mal estado y necesito ver alergias y medicación'
+    expect((await call('POST', `/v1/patients/${marta.id}/emergency-access`, { ...s, body: { reason } })).status).toBe(201)
+    expect((await call('GET', `/v1/patients/${marta.id}/record`, s)).status).toBe(200)
+
+    const audit = await signIn('auditoria@clinica.example')
+    const events = await call<{ action: string; patient_id: string }[]>('GET', `/v1/audit/events?patient_id=${marta.id}`, audit)
+    const actions = events.data.map((e) => e.action)
+    expect(actions).toContain('records.read_denied')
+    expect(actions).toContain('records.read_emergency')
+    // Auditoría no lee historias: su rol no tiene clinical.read.
+    expect((await call('GET', `/v1/patients/${marta.id}/record`, audit)).status).toBe(403)
+  })
+
+  it('admisiones no ve la historia clínica; el enfermero no escribe notas médicas', async () => {
+    const adm = await signIn('admisiones@clinica.example')
+    const rosa = (await call<Summary[]>('GET', '/v1/patients?name=rosa', adm)).data[0]!
+    expect((await call('GET', `/v1/patients/${rosa.id}`, adm)).status).toBe(200)
+    expect((await call('GET', `/v1/patients/${rosa.id}/record`, adm)).status).toBe(403)
+
+    const nurse = await signIn('enfermero@clinica.example')
+    const [enc] = (await call<{ id: string }[]>('GET', '/v1/encounters/mine', nurse)).data
+    const medical = await call('POST', `/v1/encounters/${enc!.id}/notes`, { ...nurse, body: { kind: 'consultation', content: { reason: 'x' } } })
+    expect(medical.status).toBe(403)
+    const nursing = await call<Note>('POST', `/v1/encounters/${enc!.id}/notes`, { ...nurse, body: { kind: 'nursing', content: { nursing_note: 'Control de signos' } } })
+    expect(nursing.status).toBe(201)
+  })
+
+  it('una nota firmada no cambia: se corrige con otra', async () => {
+    const s = await signIn('medica@clinica.example')
+    const [enc] = (await call<{ id: string; patient: { full_name: string } }[]>('GET', '/v1/encounters/mine', s)).data
+    const draft = await call<Note>('POST', `/v1/encounters/${enc!.id}/notes`, { ...s, body: { kind: 'consultation', content: { reason: 'Control' } } })
+    // Sin diagnóstico principal no se firma una consulta.
+    expect((await call('POST', `/v1/notes/${draft.data.id}/sign`, s)).status).toBe(400)
+    await call('PUT', `/v1/notes/${draft.data.id}`, { ...s, body: { content: { reason: 'Control' }, diagnoses: [{ code: 'I10X', role: 'principal', type: 'confirmed_repeat' }] } })
+    expect((await call<Note>('POST', `/v1/notes/${draft.data.id}/sign`, s)).data.status).toBe('signed')
+    expect((await call('PUT', `/v1/notes/${draft.data.id}`, { ...s, body: { content: { reason: 'cambio' } } })).status).toBe(409)
+    const fix = await call<Note>('POST', `/v1/notes/${draft.data.id}/amend`, { ...s, body: { reason: 'Faltó el plan de manejo', content: { reason: 'Control', plan: 'Seguir igual' }, diagnoses: [{ code: 'I10X', role: 'principal', type: 'confirmed_repeat' }] } })
+    expect(fix.status).toBe(201)
+    expect(fix.data.supersedes).toBe(draft.data.id)
+  })
+
+  it('auditoría revisa accesos de emergencia, nunca los propios', async () => {
+    const s = await signIn('auditoria@clinica.example')
+    const pending = await call<{ id: string }[]>('GET', '/v1/emergency-access', s)
+    expect(pending.data.length).toBeGreaterThan(0)
+    const ok = await call('POST', `/v1/emergency-access/${pending.data[0]!.id}/review`, { ...s, body: { justified: true, note: 'Traslado documentado en la remisión' } })
+    expect(ok.status).toBe(204)
+  })
+})

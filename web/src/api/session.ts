@@ -8,6 +8,8 @@ export interface Tokens {
   expires_in: number
 }
 
+import { send as transport } from './transport'
+
 type Listener = () => void
 
 /** Minutos sin actividad tras los que se cierra la sesión. */
@@ -53,7 +55,7 @@ function emit() {
  * una sola renovación: el refresh token rota y un segundo uso cerraría la
  * sesión (detección de reutilización en el servidor).
  */
-export function refresh(send: typeof fetch = fetch): Promise<boolean> {
+export function refresh(send: typeof fetch = transport): Promise<boolean> {
   if (!tokens) return Promise.resolve(false)
   refreshing ??= (async () => {
     try {
@@ -84,7 +86,7 @@ function clear() {
 }
 
 /** Cierra la sesión en el servidor (revoca la familia) y en memoria. */
-export async function end(send: typeof fetch = fetch): Promise<void> {
+export async function end(send: typeof fetch = transport): Promise<void> {
   const current = tokens
   clear()
   if (!current) return

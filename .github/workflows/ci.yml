@@ -84,6 +84,8 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: build de la demo
+        run: VITE_DEMO=true BASE_PATH=/galeno/ npm run build
       - name: dependencias con vulnerabilidades conocidas
         run: npm audit --omit=dev --audit-level=high
 

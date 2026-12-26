@@ -1,6 +1,7 @@
 import createClient from 'openapi-fetch'
 import type { components, paths } from './schema'
 import { accessToken, refresh, touch } from './session'
+import { send } from './transport'
 
 export type Schemas = components['schemas']
 
@@ -26,10 +27,10 @@ const withToken = (req: Request) => {
 export async function authedFetch(input: Request): Promise<Response> {
   touch()
   const original = input.clone()
-  const res = await fetch(withToken(input))
+  const res = await send(withToken(input))
   if (res.status !== 401 || input.url.includes('/v1/auth/') || !accessToken()) return res
   if (!(await refresh())) return res
-  return fetch(withToken(original))
+  return send(withToken(original))
 }
 
 export const api = createClient<paths>({ baseUrl: '', fetch: authedFetch })

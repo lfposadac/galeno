@@ -6,6 +6,8 @@ Sistema de información hospitalaria (HIS) para clínicas y hospitales de Colomb
 
 **In English:** Galeno is a hospital information system for Colombia, built as a portfolio project with fictitious data: a modular Go monolith on PostgreSQL with a React console. Phase 1 covers patients, clinicians, encounters and a signed, append-only clinical record with two-factor sign-in, care-relationship access checks and a hash-chained access log, plus the national Digital Care Summary in HL7 FHIR R4. Billing with RIPS, receivables and accounting are planned for later phases.
 
+**Demo:** <https://lfposadac.github.io/galeno/>. Eliges a quién encarnar (médica, enfermero, admisiones, auditoría o administración) y el código del segundo factor aparece en pantalla. Corre en tu navegador con datos ficticios y las mismas reglas de acceso del servidor. Por ejemplo, la médica no puede abrir la historia de una paciente de otra sede sin un acceso de emergencia, y auditoría ve el intento.
+
 ![Nota de consulta firmada y su corrección, con la franja del paciente arriba](docs/img/historia.png)
 
 ## Estado

@@ -1,5 +1,9 @@
 // Traducciones al inglés. La clave es el texto en español tal como aparece en t().
 export const en: Record<string, string> = {
+  'Enfermero': 'Nurse',
+  'Médica': 'Physician',
+  'Código de la demo:': 'Demo code:',
+  'Demo: entra como': 'Demo: sign in as',
   'Acción': 'Action',
   'Atención en salud': 'Healthcare',
   'Autorizaciones de tratamiento de datos': 'Data processing consents',

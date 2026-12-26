@@ -19,7 +19,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/api/client.ts', 'src/api/session.ts', 'e2e/**', '**/*.test.ts'],
+    files: ['src/api/client.ts', 'src/api/session.ts', 'src/api/transport.ts', 'e2e/**', '**/*.test.ts'],
     rules: { 'no-restricted-syntax': 'off' },
   },
 )

@@ -1,0 +1,133 @@
+// Personal y pacientes ficticios de la demo (AGENTS.md, regla 1: ningún dato
+// real, ni anonimizado). Documentos inventados en rangos que no se asignan.
+import type { Assignment, DemoApi, Encounter, Note, Patient, Role, Store, User } from './server'
+
+const hour = 3600_000
+const ago = (h: number) => new Date(Date.now() - h * hour).toISOString()
+
+export const PERSONAS = [
+  { email: 'medica@clinica.example', name: 'Ana María Restrepo', role: 'doctor' },
+  { email: 'enfermero@clinica.example', name: 'Carlos Mejía', role: 'nurse' },
+  { email: 'admisiones@clinica.example', name: 'Laura Gómez', role: 'admissions' },
+  { email: 'auditoria@clinica.example', name: 'Jorge Ruiz', role: 'internal_audit' },
+  { email: 'admin@clinica.example', name: 'Administración del sistema', role: 'system_admin' },
+] as const
+
+export function seed(db: Store, api: DemoApi) {
+  const centro = { id: db.id(), code: 'CENTRO', name: 'Sede Centro', municipality_code: '05001', active: true }
+  const envigado = { id: db.id(), code: 'ENVIGADO', name: 'Sede Envigado', municipality_code: '05266', active: true }
+  db.sites.push(centro, envigado)
+
+  const user = (email: string, full_name: string): User => {
+    const u = { id: db.id(), email, full_name, active: true }
+    db.users.push(u)
+    return u
+  }
+  const grant = (u: User, role: Role, site: string) => {
+    const a: Assignment = { id: db.id(), user_id: u.id, site_id: site, role, starts_at: ago(24 * 200), ends_at: null }
+    db.assignments.push(a)
+  }
+  const [ana, carlos, laura, jorge, admin] = PERSONAS.map((p) => user(p.email, p.name)) as [User, User, User, User, User]
+  const pablo = user('medico.envigado@clinica.example', 'Pablo Henao')
+  grant(ana, 'doctor', centro.id)
+  grant(carlos, 'nurse', centro.id)
+  grant(laura, 'admissions', centro.id)
+  grant(laura, 'admissions', envigado.id)
+  grant(jorge, 'internal_audit', centro.id)
+  grant(admin, 'system_admin', centro.id)
+  grant(pablo, 'doctor', envigado.id)
+
+  const patient = (doc: string, first: string, surname: string, second: string | null, birth: string, sex: Patient['sex']): Patient => {
+    const p: Patient = {
+      id: db.id(), document_type: 'CC', document_number: doc, first_name: first, middle_name: null, first_surname: surname,
+      second_surname: second, birth_date: birth, sex, country_code: 'CO', municipality_code: '05001', address: null, phone: null,
+      email: null, updated_at: ago(24 * 30),
+    }
+    db.patients.push(p)
+    return p
+  }
+  const rosa = patient('90000101', 'Rosa', 'Cárdenas', 'Ospina', '1958-03-14', 'F')
+  const julian = patient('90000102', 'Julián', 'Arango', 'Vélez', '1991-11-02', 'M')
+  const marta = patient('90000103', 'Marta', 'Londoño', null, '1975-07-21', 'F')
+  const esteban = patient('90000104', 'Esteban', 'Quintero', 'Ríos', '1966-01-30', 'M')
+  patient('90000105', 'Valentina', 'Zapata', 'Mora', '2001-05-09', 'F')
+  for (const p of [rosa, julian, marta, esteban]) {
+    db.consents.push({ id: db.id(), patient_id: p.id, purpose: 'care', granted: true, recorded_at: ago(24 * 30) })
+  }
+
+  const encounter = (p: Patient, site: string, scope: Encounter['scope'], service: string, openedH: number, team: Encounter['team'], closedH?: number) => {
+    const e: Encounter = {
+      id: db.id(), patient_id: p.id, site_id: site, scope, service, status: closedH ? 'closed' : 'open', opened_at: ago(openedH),
+      closed_at: closedH ? ago(closedH) : null, team,
+    }
+    db.encounters.push(e)
+    return e
+  }
+  const consulta = encounter(rosa, centro.id, 'outpatient', 'Medicina general', 2, [
+    { user_id: ana.id, role: 'attending' },
+    { user_id: carlos.id, role: 'nursing' },
+  ])
+  const urgencias = encounter(julian, centro.id, 'emergency', 'Urgencias', 5, [{ user_id: ana.id, role: 'attending' }])
+  encounter(marta, envigado.id, 'inpatient', 'Medicina interna', 30, [{ user_id: pablo.id, role: 'attending' }])
+  const vieja = encounter(esteban, centro.id, 'outpatient', 'Medicina general', 24 * 6, [{ user_id: ana.id, role: 'attending' }], 24 * 6 - 1)
+
+  const note = (e: Encounter, author: User, kind: Note['kind'], content: Record<string, string>, createdH: number, extra: Partial<Note> = {}): Note => {
+    const n: Note = {
+      id: db.id(), encounter_id: e.id, patient_id: e.patient_id, author_id: author.id, kind, content, diagnoses: [], status: 'signed',
+      created_at: ago(createdH), signed_at: ago(createdH - 0.2), supersedes: null, amend_reason: null, ...extra,
+    }
+    db.notes.push(n)
+    return n
+  }
+  note(consulta, carlos, 'nursing', { vital_signs: 'PA 152/94 mmHg, FC 82 lpm, FR 16 rpm, T 36,6 °C, SatO2 97 %', nursing_note: 'Paciente alerta, orientada. Refiere cefalea occipital desde ayer.' }, 1.8)
+  note(
+    consulta,
+    ana,
+    'consultation',
+    {
+      reason: 'Control de presión arterial',
+      current_illness: 'Hipertensa desde hace 8 años, en manejo con losartán. Cefalea occipital leve desde ayer, sin otros síntomas.',
+      physical_exam: 'Buen estado general. Ruidos cardiacos rítmicos, sin soplos. Sin déficit neurológico.',
+      analysis: 'Hipertensión no controlada; cefalea sin signos de alarma.',
+      plan: 'Ajustar dosis de losartán. Control en 4 semanas con registro de presión en casa.',
+    },
+    1.5,
+    { diagnoses: [{ code: 'I10X', role: 'principal', type: 'confirmed_repeat' }, { code: 'R51X', role: 'related', type: 'presumptive' }] },
+  )
+  note(consulta, ana, 'evolution', { analysis: 'Pendiente revisar resultados de laboratorio.' }, 0.5, { status: 'draft', signed_at: null })
+
+  const original = note(
+    urgencias,
+    ana,
+    'consultation',
+    { reason: 'Dolor abdominal y deposiciones líquidas', current_illness: 'Cuadro de 2 días.', plan: 'Hidratación oral, signos de alarma.' },
+    4,
+    { diagnoses: [{ code: 'K297', role: 'principal', type: 'presumptive' }] },
+  )
+  note(
+    urgencias,
+    ana,
+    'consultation',
+    { reason: 'Dolor abdominal y deposiciones líquidas', current_illness: 'Cuadro de 2 días, con fiebre la primera noche.', plan: 'Hidratación oral, signos de alarma, control en 48 horas.' },
+    3,
+    { diagnoses: [{ code: 'A09X', role: 'principal', type: 'confirmed_new' }], supersedes: original.id, amend_reason: 'El cuadro corresponde a gastroenteritis, no a gastritis' },
+  )
+  note(vieja, ana, 'consultation', { reason: 'Control anual', plan: 'Exámenes de rutina.' }, 24 * 6 - 0.5, { diagnoses: [{ code: 'E119', role: 'principal', type: 'confirmed_repeat' }] })
+  db.outbox.sent = 3
+  db.outbox.pending = 1
+
+  // Acceso de emergencia de ayer, pendiente de revisión por auditoría.
+  db.emergencies.push({
+    id: db.id(), user_id: carlos.id, patient_id: marta.id, site_id: centro.id,
+    reason: 'Paciente trasladada desde Envigado llega descompensada; necesito ver medicación y alergias antes de la valoración.',
+    granted_at: ago(20), expires_at: ago(18), reviewed_at: null, justified: null, review_note: null,
+  })
+
+  const as = (u: User) => ({ user: u, site: centro.id })
+  api.record(as(laura), 'encounters.open', 'encounter', consulta.id, rosa.id)
+  api.record(as(carlos), 'records.sign', 'clinical_note', null, rosa.id)
+  api.record(as(ana), 'records.sign', 'clinical_note', null, rosa.id)
+  api.record(as(carlos), 'emergency_access.open', 'emergency_access', null, marta.id, 'Paciente trasladada desde Envigado')
+  api.record(as(carlos), 'records.read_emergency', 'clinical_note', null, marta.id)
+  api.record(as(ana), 'records.read_denied', 'clinical_note', null, marta.id)
+}

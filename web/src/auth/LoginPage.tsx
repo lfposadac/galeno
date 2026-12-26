@@ -5,6 +5,7 @@ import { api, unwrap } from '../api/client'
 import { start } from '../api/session'
 import { t } from '../i18n'
 import { ErrorBox, Field } from '../ui/ui'
+import { DEMO, DEMO_CODE, DEMO_PASSWORD, PERSONAS } from './demo'
 
 type Step =
   | { kind: 'credentials' }
@@ -59,6 +60,20 @@ export function LoginPage() {
         <h1 id="login-title">{t('Entrar')}</h1>
         {step.kind === 'credentials' && (
           <>
+            {DEMO && (
+              <fieldset className="personas">
+                <legend>{t('Demo: entra como')}</legend>
+                {PERSONAS.map((p) => (
+                  <button key={p.email} type="button" aria-pressed={email === p.email}
+                    onClick={() => {
+                      setEmail(p.email)
+                      setPassword(DEMO_PASSWORD)
+                    }}>
+                    <strong>{p.label()}</strong> <span>{p.name}</span>
+                  </button>
+                ))}
+              </fieldset>
+            )}
             <Field label={t('Correo')}>
               <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
             </Field>
@@ -82,6 +97,11 @@ export function LoginPage() {
                   {t('Si no puedes escanearlo, escribe esta clave en la app:')} <code className="secret">{step.secret}</code>
                 </p>
               </div>
+            )}
+            {DEMO && (
+              <p className="demo-code">
+                {t('Código de la demo:')} <code>{DEMO_CODE}</code>
+              </p>
             )}
             <Field label={t('Código de 6 dígitos')} hint={t('El que muestra ahora tu app de autenticación')}>
               <input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required autoFocus

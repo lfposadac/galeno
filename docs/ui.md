@@ -12,3 +12,13 @@ La consola la usan médicos, enfermería, admisiones y auditoría durante turnos
 | **Botón principal verde** solo para la acción que avanza el trabajo (guardar, firmar, abrir) | Una sola acción destacada por pantalla |
 
 Los colores están en variables al inicio de `web/src/styles.css`.
+
+## Demo pública
+
+`VITE_DEMO=true BASE_PATH=/galeno/ npm run build` compila la consola con una API en el navegador (`web/src/demo`), publicada en <https://lfposadac.github.io/galeno/>. Responde las rutas de `openapi.yaml` con personal y pacientes ficticios y aplica las mismas reglas que el servidor:
+
+- permisos por rol y sede (copia de `internal/modules/access/roles.go`);
+- relación de cuidado (`encounters.HasCare`: equipo de una atención abierta o cerrada hace menos de 72 horas, o acceso de emergencia vigente);
+- notas firmadas inmutables, correcciones que apuntan a la nota anterior y bitácora de cada lectura, incluidas las denegadas.
+
+`web/src/demo/demo.test.ts` prueba esas reglas: segundo factor, lectura denegada sin relación de cuidado, acceso de emergencia, admisiones sin historia, enfermería sin notas médicas y firma con diagnóstico principal. Las cuentas de la demo (`web/src/auth/demo.ts`) solo existen en ese build; las rutas van después de `#`, porque GitHub Pages no reescribe rutas dentro de una carpeta.

@@ -193,3 +193,10 @@ blockquote { margin: 0.5rem 0; padding-left: 0.75rem; border-left: 4px solid var
   .search { grid-template-columns: 1fr; }
   .facts, .note dl { grid-template-columns: 1fr; }
 }
+
+/* Demo pública: elegir a quién se encarna y el código del segundo factor. */
+.personas { display: grid; gap: 0.4rem; border: 0; padding: 0; margin: 0 0 1rem; }
+.personas legend { font-weight: 600; margin-bottom: 0.4rem; }
+.personas button { display: flex; justify-content: space-between; gap: 0.75rem; text-align: left; }
+.personas button[aria-pressed='true'] { outline: 2px solid currentColor; }
+.demo-code code { font-size: 1.1em; letter-spacing: 0.1em; }
