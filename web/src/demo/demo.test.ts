@@ -97,4 +97,19 @@ describe('la API de la demo de Galeno', () => {
     const ok = await call('POST', `/v1/emergency-access/${pending.data[0]!.id}/review`, { ...s, body: { justified: true, note: 'Traslado documentado en la remisión' } })
     expect(ok.status).toBe(204)
   })
+  it('admisiones registra un traslado de EPS y la afiliación anterior se cierra; facturación maneja los pagadores', async () => {
+    const adm = await signIn('admisiones@clinica.example')
+    const rosa = (await call<Summary[]>('GET', '/v1/patients?name=rosa', adm)).data[0]!
+    const payers = await call<{ id: string; code: string }[]>('GET', '/v1/payers', adm)
+    const caribe = payers.data.find((x) => x.code === 'EPSX02')!
+    expect((await call('POST', '/v1/payers', { ...adm, body: { code: 'EPSX09', name: 'Otra', kind: 'eps' } })).status).toBe(403)
+    expect((await call('POST', `/v1/patients/${rosa.id}/affiliations`, { ...adm, body: { user_type: '04', valid_from: '2026-01-01' } })).status).toBe(400)
+    const moved = await call('POST', `/v1/patients/${rosa.id}/affiliations`, { ...adm, body: { payer_id: caribe.id, user_type: '04', valid_from: '2026-01-01' } })
+    expect(moved.status).toBe(201)
+    const list = await call<{ valid_from: string; valid_to: string | null }[]>('GET', `/v1/patients/${rosa.id}/affiliations`, adm)
+    expect(list.data.map((a) => [a.valid_from, a.valid_to])).toEqual([['2026-01-01', null], ['2015-02-01', '2025-12-31']])
+
+    const bill = await call('POST', '/v1/payers', { ...(await signIn('facturacion@clinica.example')), body: { code: 'epsx09', name: 'EPS Norte (ficticia)', kind: 'eps' } })
+    expect(bill.status).toBe(201)
+  })
 })

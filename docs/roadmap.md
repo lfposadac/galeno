@@ -11,7 +11,7 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [x] Relación de cuidado y acceso de emergencia revisado por auditoría interna
 - [x] Bitácora de accesos encadenada
 - [x] Pacientes: índice maestro con tipos de documento de SISPRO, historia de cambios y autorizaciones de datos
-- [ ] Aseguramiento del paciente (EPS y régimen), con la facturación
+- [x] Aseguramiento del paciente: entidades responsables de pago y afiliación con vigencia y tipo de usuario del RIPS (la validación contra la factura llega en la fase 4)
 - [x] Profesionales (ReTHUS) y sedes
 - [ ] Servicios habilitados y agendas
 - [x] Atenciones por ámbito con equipo tratante

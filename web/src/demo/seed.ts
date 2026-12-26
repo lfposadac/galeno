@@ -1,6 +1,6 @@
 // Personal y pacientes ficticios de la demo (AGENTS.md, regla 1: ningún dato
 // real, ni anonimizado). Documentos inventados en rangos que no se asignan.
-import type { Assignment, DemoApi, Encounter, Note, Patient, Role, Store, User } from './server'
+import type { Assignment, DemoApi, Encounter, Note, Patient, Payer, Role, Store, User } from './server'
 
 const hour = 3600_000
 const ago = (h: number) => new Date(Date.now() - h * hour).toISOString()
@@ -10,6 +10,7 @@ export const PERSONAS = [
   { email: 'enfermero@clinica.example', name: 'Carlos Mejía', role: 'nurse' },
   { email: 'admisiones@clinica.example', name: 'Laura Gómez', role: 'admissions' },
   { email: 'auditoria@clinica.example', name: 'Jorge Ruiz', role: 'internal_audit' },
+  { email: 'facturacion@clinica.example', name: 'Sofía Vargas', role: 'billing' },
   { email: 'admin@clinica.example', name: 'Administración del sistema', role: 'system_admin' },
 ] as const
 
@@ -27,20 +28,21 @@ export function seed(db: Store, api: DemoApi) {
     const a: Assignment = { id: db.id(), user_id: u.id, site_id: site, role, starts_at: ago(24 * 200), ends_at: null }
     db.assignments.push(a)
   }
-  const [ana, carlos, laura, jorge, admin] = PERSONAS.map((p) => user(p.email, p.name)) as [User, User, User, User, User]
+  const [ana, carlos, laura, jorge, sofia, admin] = PERSONAS.map((p) => user(p.email, p.name)) as [User, User, User, User, User, User]
   const pablo = user('medico.envigado@clinica.example', 'Pablo Henao')
   grant(ana, 'doctor', centro.id)
   grant(carlos, 'nurse', centro.id)
   grant(laura, 'admissions', centro.id)
   grant(laura, 'admissions', envigado.id)
   grant(jorge, 'internal_audit', centro.id)
+  grant(sofia, 'billing', centro.id)
   grant(admin, 'system_admin', centro.id)
   grant(pablo, 'doctor', envigado.id)
 
   const patient = (doc: string, first: string, surname: string, second: string | null, birth: string, sex: Patient['sex']): Patient => {
     const p: Patient = {
       id: db.id(), document_type: 'CC', document_number: doc, first_name: first, middle_name: null, first_surname: surname,
-      second_surname: second, birth_date: birth, sex, country_code: 'CO', municipality_code: '05001', address: null, phone: null,
+      second_surname: second, birth_date: birth, sex, country_code: '170', municipality_code: '05001', address: null, phone: null,
       email: null, updated_at: ago(24 * 30),
     }
     db.patients.push(p)
@@ -54,6 +56,22 @@ export function seed(db: Store, api: DemoApi) {
   for (const p of [rosa, julian, marta, esteban]) {
     db.consents.push({ id: db.id(), patient_id: p.id, purpose: 'care', granted: true, recorded_at: ago(24 * 30) })
   }
+
+  // Pagadores inventados: el código tiene la forma del de Supersalud, pero no es de ninguna entidad.
+  const payer = (code: string, name: string, kind: Payer['kind']): Payer => {
+    const x: Payer = { id: db.id(), code, name, kind, active: true }
+    db.payers.push(x)
+    return x
+  }
+  const andina = payer('EPSX01', 'EPS Andina (ficticia)', 'eps')
+  const caribe = payer('EPSX02', 'EPS Caribe (ficticia)', 'eps')
+  payer('ARLX01', 'ARL Montaña (ficticia)', 'arl')
+  const affiliate = (pt: Patient, payerId: string | null, user_type: string, from: string, to: string | null = null) =>
+    db.affiliations.push({ id: db.id(), patient_id: pt.id, payer_id: payerId, user_type, valid_from: from, valid_to: to })
+  affiliate(rosa, andina.id, '01', '2015-02-01')
+  affiliate(julian, andina.id, '02', '2019-06-01', '2024-08-31')
+  affiliate(julian, caribe.id, '04', '2024-09-01')
+  affiliate(marta, null, '12', '2023-01-15')
 
   const encounter = (p: Patient, site: string, scope: Encounter['scope'], service: string, openedH: number, team: Encounter['team'], closedH?: number) => {
     const e: Encounter = {

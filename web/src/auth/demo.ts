@@ -8,11 +8,13 @@ import { t } from '../i18n'
 
 // Cada persona ve otra parte del sistema: la médica escribe y firma notas, el
 // enfermero solo notas de enfermería, admisiones no ve la historia clínica,
-// auditoría revisa accesos de emergencia y administración maneja cuentas.
+// auditoría revisa accesos de emergencia, facturación registra los pagadores
+// y administración maneja cuentas.
 export const PERSONAS = [
   { email: 'medica@clinica.example', name: 'Ana María Restrepo', label: () => t('Médica') },
   { email: 'enfermero@clinica.example', name: 'Carlos Mejía', label: () => t('Enfermero') },
   { email: 'admisiones@clinica.example', name: 'Laura Gómez', label: () => t('Admisiones') },
   { email: 'auditoria@clinica.example', name: 'Jorge Ruiz', label: () => t('Auditoría interna') },
+  { email: 'facturacion@clinica.example', name: 'Sofía Vargas', label: () => t('Facturación') },
   { email: 'admin@clinica.example', name: 'Administración del sistema', label: () => t('Administración') },
 ]

@@ -122,6 +122,8 @@ main#main:focus { outline: none; box-shadow: none; }
 .status.closed { background: #e2e6ea; color: #33414d; }
 
 .actionbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.6rem 1rem; margin-bottom: 1rem; }
+.section-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 2rem 0 0.75rem; }
+.section-head h2 { margin: 0; }
 dl.inline { display: flex; gap: 2rem; margin: 0; flex-wrap: wrap; }
 dl.inline dt { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 dl.inline dd { margin: 0; }

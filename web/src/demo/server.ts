@@ -141,6 +141,34 @@ interface AuditEntry {
   request_id: string | null
 }
 
+export interface Payer {
+  id: string
+  code: string
+  name: string
+  kind: 'eps' | 'adapted' | 'arl' | 'soat' | 'voluntary' | 'territorial' | 'other'
+  active: boolean
+}
+
+export interface Affiliation {
+  id: string
+  patient_id: string
+  payer_id: string | null
+  user_type: string
+  valid_from: string
+  valid_to: string | null
+}
+
+// Tabla RIPSTipoUsuarioVersion2, la misma de la migración 0009. El tercer
+// valor dice si el tipo de usuario lleva pagador.
+export const USER_TYPES: [string, string, boolean][] = [
+  ['01', 'Contributivo cotizante', true], ['02', 'Contributivo beneficiario', true], ['03', 'Contributivo adicional', true],
+  ['04', 'Subsidiado', true], ['05', 'No afiliado', false], ['06', 'Especial o excepción cotizante', true],
+  ['07', 'Especial o excepción beneficiario', true], ['08', 'Personas privadas de la libertad a cargo del Fondo Nacional de Salud', true],
+  ['09', 'Tomador / amparado ARL', true], ['10', 'Tomador / amparado SOAT', true],
+  ['11', 'Tomador / amparado planes voluntarios de salud', true], ['12', 'Particular', false],
+  ['13', 'Especial o excepción no cotizante Ley 352 de 1997', true],
+]
+
 export const DOCUMENT_TYPES = [
   ['CC', 'Cédula de ciudadanía', true], ['TI', 'Tarjeta de identidad', true], ['RC', 'Registro civil', false],
   ['CN', 'Certificado de nacido vivo', true], ['CE', 'Cédula de extranjería', false], ['PA', 'Pasaporte', false],
@@ -169,6 +197,8 @@ export class Store {
   assignments: Assignment[] = []
   patients: Patient[] = []
   consents: Consent[] = []
+  payers: Payer[] = []
+  affiliations: Affiliation[] = []
   encounters: Encounter[] = []
   notes: Note[] = []
   emergencies: Emergency[] = []
@@ -301,6 +331,15 @@ export class DemoApi {
 
   private assignmentOut(a: Assignment) {
     return { ...a, site_name: this.db.sites.find((s) => s.id === a.site_id)?.name ?? '', active: this.active(a) }
+  }
+
+  private affiliationOut(a: Affiliation) {
+    const payer = this.db.payers.find((x) => x.id === a.payer_id)
+    const type = USER_TYPES.find(([c]) => c === a.user_type)
+    return {
+      id: a.id, patient_id: a.patient_id, payer: payer ? { id: payer.id, code: payer.code, name: payer.name } : null,
+      user_type: a.user_type, user_type_name: type?.[1] ?? '', valid_from: a.valid_from, valid_to: a.valid_to,
+    }
   }
 
   private consentOut(c: Consent) {
@@ -538,6 +577,77 @@ export class DemoApi {
       this.need(p, 'patients.read')
       const term = q('q').toLowerCase()
       return json(200, ICD10.filter(([c, d]) => !term || c.toLowerCase().includes(term) || d.toLowerCase().includes(term)).map(([code, description]) => ({ code, description, role: 'principal', type: 'presumptive' })))
+    }
+
+    // Aseguramiento
+    if (is('GET', '/v1/reference/user-types')) {
+      this.need(p, 'patients.read')
+      return json(200, USER_TYPES.map(([code, name, needs_payer]) => ({
+        code, name, needs_payer, version: 'RIPSTipoUsuarioVersion2 2024-09-21', source: 'SISPRO; lineamientos FEV-RIPS de MinSalud',
+      })))
+    }
+    if (is('GET', '/v1/payers')) {
+      this.need(p, 'patients.read')
+      return json(200, [...db.payers].sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name)))
+    }
+    if (is('POST', '/v1/payers')) {
+      this.need(p, 'billing.manage')
+      const { code = '', name = '', kind = 'eps' } = await body<Partial<Payer>>()
+      const c = code.trim().toUpperCase()
+      if (!/^[A-Z0-9-]{3,12}$/.test(c)) throw bad('Dato inválido: código', 'El código de la entidad ante la Superintendencia de Salud: 3 a 12 letras, números o guiones')
+      if (name.trim().length < 3 || name.trim().length > 120) throw bad('Dato inválido: nombre', 'Entre 3 y 120 caracteres')
+      if (!['eps', 'adapted', 'arl', 'soat', 'voluntary', 'territorial', 'other'].includes(kind)) throw bad('Dato inválido: tipo')
+      if (db.payers.some((x) => x.code === c)) throw new HttpError(409, 'Ya existe un pagador con ese código')
+      const out: Payer = { id: db.id(), code: c, name: name.trim(), kind, active: true }
+      db.payers.push(out)
+      this.record(p, 'coverage.payer_create', 'payer', out.id, null)
+      return json(201, out)
+    }
+    if (is('PUT', '/v1/payers/:id')) {
+      this.need(p, 'billing.manage')
+      const payer = db.payers.find((x) => x.id === at(2))
+      if (!payer) throw notFound()
+      const { active } = await body<{ active?: boolean }>()
+      if (typeof active !== 'boolean') throw bad('Dato inválido: active', 'true para activarlo, false para desactivarlo')
+      payer.active = active
+      this.record(p, 'coverage.payer_update', 'payer', payer.id, null)
+      return json(200, payer)
+    }
+    if (is('GET', '/v1/patients/:id/affiliations')) {
+      this.need(p, 'patients.read')
+      if (!db.patients.some((x) => x.id === at(2))) throw notFound()
+      this.record(p, 'coverage.read', 'patient', at(2), at(2))
+      return json(200, db.affiliations.filter((a) => a.patient_id === at(2)).sort((a, b) => b.valid_from.localeCompare(a.valid_from)).map((a) => this.affiliationOut(a)))
+    }
+    if (is('POST', '/v1/patients/:id/affiliations')) {
+      this.need(p, 'patients.register')
+      const pt = db.patients.find((x) => x.id === at(2))
+      if (!pt) throw notFound()
+      const { payer_id = null, user_type = '', valid_from = '' } = await body<{ payer_id?: string | null; user_type?: string; valid_from?: string }>()
+      const type = USER_TYPES.find(([c]) => c === user_type)
+      if (!type) throw bad('Dato inválido: tipo de usuario', 'No está en la tabla RIPSTipoUsuarioVersion2')
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(valid_from) || Number.isNaN(Date.parse(valid_from))) throw bad('Dato inválido: vigente desde', 'Formato AAAA-MM-DD')
+      if (valid_from < pt.birth_date) throw bad('Dato inválido: vigente desde', 'No puede ser anterior al nacimiento')
+      if (type[2] && !payer_id) throw bad('Dato inválido: pagador', 'Este tipo de usuario lo paga una entidad: elige cuál')
+      if (!type[2] && payer_id) throw bad('Dato inválido: pagador', 'Un paciente particular o no afiliado no tiene pagador')
+      if (payer_id) {
+        const payer = db.payers.find((x) => x.id === payer_id)
+        if (!payer) throw bad('Dato inválido: pagador', 'No existe')
+        if (!payer.active) throw bad('Dato inválido: pagador', 'Está inactivo')
+      }
+      const mine = db.affiliations.filter((a) => a.patient_id === pt.id).sort((a, b) => b.valid_from.localeCompare(a.valid_from))
+      const last = mine[0]
+      if (last && valid_from <= last.valid_from)
+        throw new HttpError(409, 'Ya hay una afiliación desde esa fecha o una posterior', 'Una afiliación nueva empieza después de la última registrada')
+      if (last && (last.valid_to === null || last.valid_to >= valid_from)) {
+        const d = new Date(valid_from + 'T00:00:00Z')
+        d.setUTCDate(d.getUTCDate() - 1)
+        last.valid_to = d.toISOString().slice(0, 10)
+      }
+      const a: Affiliation = { id: db.id(), patient_id: pt.id, payer_id, user_type, valid_from, valid_to: null }
+      db.affiliations.push(a)
+      this.record(p, 'coverage.record', 'affiliation', a.id, pt.id)
+      return json(201, this.affiliationOut(a))
     }
 
     // Pacientes

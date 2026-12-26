@@ -36,6 +36,7 @@ Galeno guarda datos de salud: la categoría más sensible de datos personales en
 | **Elevación de privilegios** | Un usuario de admisiones leyendo notas clínicas | Permisos revisados en el servidor en cada petición, por sede y con vigencia; pruebas que intentan accesos cruzados entre roles y sedes; cada denegación queda en la bitácora |
 | **Elevación de privilegios** | Un administrador se asigna un rol clínico o se audita a sí mismo | Nadie cambia sus propios roles ni su cuenta (regla en el servicio y `CHECK` en la base); `system_admin` no tiene permisos clínicos ni de auditoría |
 | **Elevación de privilegios** | IDOR: pedir la historia de otro paciente cambiando el ID | Toda lectura clínica verifica rol y relación de cuidado con ese paciente en la sede; las lecturas denegadas quedan en la bitácora (`records.read_denied`); el acceso de emergencia permite leer, no escribir |
+| **Manipulación** | Cambiar la EPS de un paciente para facturar a otro pagador | Solo admisiones registra afiliaciones y solo facturación crea o desactiva pagadores; una afiliación nueva cierra la anterior sin borrarla, la base rechaza dos vigentes en la misma fecha (restricción de exclusión) y cada cambio y cada lectura quedan en la bitácora (`coverage.record`, `coverage.read`) |
 
 ## Datos en la cadena de suministro
 

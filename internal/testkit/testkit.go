@@ -24,6 +24,7 @@ import (
 
 	"github.com/lfposadac/galeno"
 	"github.com/lfposadac/galeno/internal/modules/access"
+	"github.com/lfposadac/galeno/internal/modules/coverage"
 	"github.com/lfposadac/galeno/internal/modules/encounters"
 	"github.com/lfposadac/galeno/internal/modules/identity"
 	"github.com/lfposadac/galeno/internal/modules/interop"
@@ -57,6 +58,7 @@ type Env struct {
 	Access     *access.Service
 	Encounters *encounters.Service
 	Patients   *patients.Service
+	Coverage   *coverage.Service
 	Records    *records.Service
 	Handler    http.Handler
 	SiteID     string
@@ -81,14 +83,17 @@ func New(t *testing.T) *Env {
 	acc := access.New(accSvc, idm, log)
 	patSvc := patients.NewService(pool, c.Now)
 	pat := patients.New(patSvc, acc, log)
+	covSvc := coverage.NewService(pool, patSvc, c.Now)
+	cov := coverage.New(covSvc, acc, log)
 	encSvc := encounters.NewService(pool, accSvc, patSvc, c.Now)
 	enc := encounters.New(encSvc, acc, log)
 	recSvc := records.NewService(pool, accSvc, encSvc, patSvc, c.Now)
 	rec := records.New(recSvc, acc, log)
 	e := &Env{T: t, Pool: pool, Clock: c, Access: accSvc, Encounters: encSvc, Records: recSvc, secrets: map[string][]byte{},
 		Handler: server.New(server.Deps{Log: log, DB: pool, Spec: galeno.Spec,
-			Modules: []server.Module{idm, acc, pat, enc, rec, interop.New(pool, acc, log)}})}
+			Modules: []server.Module{idm, acc, pat, cov, enc, rec, interop.New(pool, acc, log)}})}
 	e.Patients = patSvc
+	e.Coverage = covSvc
 
 	_, err = accSvc.Bootstrap(context.Background(),
 		access.Institution{Name: "Clínica de Prueba", NIT: "900123456", NITDV: 8, Kind: "private"},

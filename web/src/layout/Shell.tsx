@@ -13,6 +13,7 @@ export function Shell() {
     can('admissions.manage') && <NavLink key="enc" to="/encounters">{t('Atenciones')}</NavLink>,
     can('patients.read') && <NavLink key="pat" to="/patients">{t('Pacientes')}</NavLink>,
   ].filter(Boolean)
+  const billing = [can('billing.manage') && <NavLink key="payers" to="/payers">{t('Pagadores')}</NavLink>].filter(Boolean)
   const control = [
     can('audit.read') && <NavLink key="em" to="/emergency-access">{t('Accesos de emergencia')}</NavLink>,
     can('audit.read') && <NavLink key="audit" to="/audit">{t('Bitácora')}</NavLink>,
@@ -40,6 +41,7 @@ export function Shell() {
         </NavLink>
         <nav aria-label={t('Secciones')}>
           {group(t('Atención'), care)}
+          {group(t('Facturación'), billing)}
           {group(t('Control'), control)}
           {group(t('Administración'), admin)}
         </nav>

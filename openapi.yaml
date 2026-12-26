@@ -40,6 +40,8 @@ tags:
       Índice maestro de pacientes. Tipos de documento de la tabla TipoIdPISIS y
       reglas del RIPS (Documento técnico 1, Res. 948 de 2026). Cada lectura,
       búsqueda y cambio queda en la bitácora. Requiere la cabecera `X-Site-ID`.
+  - name: Aseguramiento
+    description: Entidades responsables de pago y afiliación del paciente con su tipo de usuario del RIPS.
   - name: Interoperabilidad
     description: >-
       Documentos que salen del hospital por el outbox transaccional. Al cerrar una
@@ -620,6 +622,136 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /v1/reference/user-types:
+    get:
+      tags: [Aseguramiento]
+      summary: Tipos de usuario del RIPS (tabla RIPSTipoUsuarioVersion2)
+      operationId: userTypes
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      responses:
+        "200":
+          description: Tipos de usuario
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/UserType" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/payers:
+    get:
+      tags: [Aseguramiento]
+      summary: Entidades responsables de pago (patients.read)
+      operationId: listPayers
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      responses:
+        "200":
+          description: Primero las activas
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Payer" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Aseguramiento]
+      summary: Registra una entidad responsable de pago (billing.manage)
+      operationId: createPayer
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, name, kind]
+              properties:
+                code: { type: string, pattern: "^[A-Za-z0-9-]{3,12}$", description: Código ante la Superintendencia de Salud }
+                name: { type: string, minLength: 3, maxLength: 120 }
+                kind: { $ref: "#/components/schemas/PayerKind" }
+      responses:
+        "201":
+          description: Registrada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payer" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/payers/{id}:
+    put:
+      tags: [Aseguramiento]
+      summary: Activa o desactiva una entidad (billing.manage)
+      operationId: updatePayer
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [active]
+              properties:
+                active: { type: boolean }
+      responses:
+        "200":
+          description: Actualizada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payer" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/patients/{id}/affiliations:
+    get:
+      tags: [Aseguramiento]
+      summary: Historia de afiliación del paciente, la más reciente primero (patients.read; queda en la bitácora)
+      operationId: patientAffiliations
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PatientID" }]
+      responses:
+        "200":
+          description: Afiliaciones
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Affiliation" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Aseguramiento]
+      summary: Registra una afiliación desde una fecha; cierra la anterior el día antes (patients.register)
+      operationId: recordAffiliation
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PatientID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [user_type, valid_from]
+              properties:
+                payer_id: { type: [string, "null"], format: uuid, description: Obligatorio salvo para particular (12) y no afiliado (05) }
+                user_type: { type: string, pattern: "^[0-9]{2}$" }
+                valid_from: { type: string, format: date }
+      responses:
+        "201":
+          description: Registrada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Affiliation" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /v1/practitioners/{id}:
     put:
       tags: [Atenciones]
@@ -1181,6 +1313,47 @@ components:
         full_name: { type: string }
         birth_date: { type: string, format: date }
         sex: { type: string }
+    UserType:
+      type: object
+      required: [code, name, needs_payer, version, source]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        needs_payer: { type: boolean, description: false para particular y no afiliado }
+        version: { type: string }
+        source: { type: string }
+    PayerKind:
+      type: string
+      enum: [eps, adapted, arl, soat, voluntary, territorial, other]
+      description: EPS, entidad adaptada, ARL, aseguradora SOAT, plan voluntario, entidad territorial u otra
+    Payer:
+      type: object
+      required: [id, code, name, kind, active]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/PayerKind" }
+        active: { type: boolean }
+    Affiliation:
+      type: object
+      required: [id, patient_id, payer, user_type, user_type_name, valid_from, valid_to]
+      properties:
+        id: { type: string, format: uuid }
+        patient_id: { type: string, format: uuid }
+        payer:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [id, code, name]
+              properties:
+                id: { type: string, format: uuid }
+                code: { type: string }
+                name: { type: string }
+        user_type: { type: string }
+        user_type_name: { type: string }
+        valid_from: { type: string, format: date }
+        valid_to: { type: [string, "null"], format: date, description: null mientras siga vigente }
     Consent:
       type: object
       required: [id, purpose, granted, recorded_at]

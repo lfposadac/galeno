@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router'
+import { PayersPage } from './admin/PayersPage'
 import { SitesPage } from './admin/SitesPage'
 import { UserPage } from './admin/UserPage'
 import { UsersPage } from './admin/UsersPage'
@@ -37,6 +38,7 @@ export function App() {
           <Route path="admin/users" element={<UsersPage />} />
           <Route path="admin/users/:id" element={<UserPage />} />
           <Route path="admin/sites" element={<SitesPage />} />
+          <Route path="payers" element={<PayersPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

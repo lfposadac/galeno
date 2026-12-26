@@ -38,7 +38,8 @@ Separar en servicios queda como opción para el día en que un módulo tenga una
 | Módulo | Responsabilidad | Fase |
 | --- | --- | --- |
 | `platform` | Configuración, base de datos y migraciones, autenticación con MFA, roles y permisos, auditoría, errores, OpenAPI | 1 |
-| `patients` | Índice maestro de pacientes: tipos de documento colombianos, datos demográficos, aseguramiento, contactos, consentimientos y autorizaciones de datos | 1 |
+| `patients` | Índice maestro de pacientes: tipos de documento colombianos, datos demográficos, contactos y autorizaciones de datos | 1 |
+| `coverage` | Aseguramiento: entidades responsables de pago y afiliación del paciente con vigencia y tipo de usuario del RIPS; responde quién pagaba en una fecha | 1 |
 | `practitioners` | Profesionales y su registro (ReTHUS), especialidades, sedes, agendas | 1 |
 | `admissions` | Citas, admisiones por ámbito (consulta externa, urgencias, hospitalización), episodios de atención | 1 |
 | `records` | Historia clínica: anamnesis, examen, diagnósticos CIE-10, plan, órdenes CUPS, fórmula, notas, adjuntos; correcciones sin borrar | 1 |

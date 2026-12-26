@@ -23,6 +23,7 @@ import (
 
 	"github.com/lfposadac/galeno"
 	"github.com/lfposadac/galeno/internal/modules/access"
+	"github.com/lfposadac/galeno/internal/modules/coverage"
 	"github.com/lfposadac/galeno/internal/modules/encounters"
 	"github.com/lfposadac/galeno/internal/modules/identity"
 	"github.com/lfposadac/galeno/internal/modules/interop"
@@ -132,6 +133,7 @@ func modules(cfg config.Config, pool *pgxpool.Pool, ids *identity.Service, log *
 	acc := access.New(accSvc, id, log)
 	patSvc := patients.NewService(pool, nil)
 	pat := patients.New(patSvc, acc, log)
+	cov := coverage.New(coverage.NewService(pool, patSvc, nil), acc, log)
 	encSvc := encounters.NewService(pool, accSvc, patSvc, nil)
 	enc := encounters.New(encSvc, acc, log)
 	recSvc := records.NewService(pool, accSvc, encSvc, patSvc, nil)
@@ -145,7 +147,7 @@ func modules(cfg config.Config, pool *pgxpool.Pool, ids *identity.Service, log *
 	}
 	dispatch := outbox.NewDispatcher(pool, log, nil)
 	interop.NewService(pool, encSvc, patSvc, recSvc, accSvc, sender, nil).Register(dispatch)
-	return []server.Module{id, acc, pat, enc, rec, interop.New(pool, acc, log)}, dispatch
+	return []server.Module{id, acc, pat, cov, enc, rec, interop.New(pool, acc, log)}, dispatch
 }
 
 func readPassword() (string, error) {
