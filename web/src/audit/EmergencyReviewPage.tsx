@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api, ok, unwrap } from '../api/client'
 import { formatDateTime, t } from '../i18n'
-import { Empty, ErrorBox, Field, Loading, PageHead } from '../ui/ui'
+import { Empty, ErrorBox, Field, Loading, PageHead, ShortId } from '../ui/ui'
 
 /** Auditoría interna revisa cada acceso de emergencia (nunca el propio). */
 export function EmergencyReviewPage() {
@@ -32,7 +32,7 @@ function Review({ access }: { access: { id: string; user_id: string; patient_id:
   return (
     <article className="panel">
       <p>
-        <strong>{t('Usuario')}</strong> {access.user_id} · <strong>{t('Paciente')}</strong> {access.patient_id}
+        <strong>{t('Usuario')}</strong> <ShortId id={access.user_id} /> · <strong>{t('Paciente')}</strong> <ShortId id={access.patient_id} />
       </p>
       <p className="hint">
         {formatDateTime(access.granted_at)} → {formatDateTime(access.expires_at)}

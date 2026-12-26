@@ -51,3 +51,13 @@ export function Loading() {
     </p>
   )
 }
+
+/** Un identificador largo (UUID) en corto, con el completo al pasar el cursor
+ * y para lectores de pantalla. La bitácora solo guarda identificadores. */
+export function ShortId({ id }: { id: string }) {
+  return (
+    <code className="short-id" title={id} aria-label={id}>
+      {id.slice(0, 8)}
+    </code>
+  )
+}

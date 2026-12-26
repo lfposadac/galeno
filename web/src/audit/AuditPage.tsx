@@ -2,7 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api, unwrap } from '../api/client'
 import { formatDateTime, t } from '../i18n'
-import { Empty, ErrorBox, Field, Loading, PageHead } from '../ui/ui'
+import { Empty, ErrorBox, Field, Loading, PageHead, ShortId } from '../ui/ui'
 
 type Filter = { action?: string; actor_id?: string; patient_id?: string }
 
@@ -91,10 +91,10 @@ export function AuditPage() {
                 </td>
                 <td>
                   {e.resource_type}
-                  {e.resource_id && <div className="hint">{e.resource_id}</div>}
+                  {e.resource_id && <div className="hint"><ShortId id={e.resource_id} /></div>}
                 </td>
-                <td className="id">{e.actor_id ?? t('sistema')}</td>
-                <td className="id">{e.patient_id ?? '—'}</td>
+                <td className="id">{e.actor_id ? <ShortId id={e.actor_id} /> : t('sistema')}</td>
+                <td className="id">{e.patient_id ? <ShortId id={e.patient_id} /> : '—'}</td>
                 <td>{e.reason ?? ''}</td>
               </tr>
             ))}

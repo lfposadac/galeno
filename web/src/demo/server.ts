@@ -164,7 +164,6 @@ const CARE_WINDOW_MS = 72 * 3600_000
 const EMERGENCY_MS = 2 * 3600_000
 
 export class Store {
-  private n = 0
   users: User[] = []
   sites: Site[] = []
   assignments: Assignment[] = []
@@ -177,8 +176,7 @@ export class Store {
   outbox = { pending: 0, sent: 0, dead: 0 }
 
   id(): string {
-    this.n++
-    return `00000000-0000-4000-9000-${this.n.toString(16).padStart(12, '0')}`
+    return crypto.randomUUID()
   }
 }
 

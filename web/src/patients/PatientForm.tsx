@@ -28,8 +28,8 @@ export function PatientForm(props: { initial?: Input; submitLabel: string; pendi
   const today = new Date().toISOString().slice(0, 10)
 
   return (
-    <form className="form" onSubmit={submit}>
-      <fieldset>
+    <form className="form patient-form" onSubmit={submit}>
+      <fieldset className="cols-4">
         <legend>{t('Identificación')}</legend>
         <Field label={t('Tipo de documento')}>
           <select value={v.document_type} onChange={(e) => set('document_type', e.target.value)}>
@@ -44,7 +44,7 @@ export function PatientForm(props: { initial?: Input; submitLabel: string; pendi
           <input required pattern="[A-Za-z0-9\-]{4,20}" value={v.document_number} onChange={(e) => set('document_number', e.target.value)} />
         </Field>
       </fieldset>
-      <fieldset>
+      <fieldset className="cols-4">
         <legend>{t('Nombre')}</legend>
         <Field label={t('Primer nombre')}>
           <input required maxLength={60} value={v.first_name} onChange={(e) => set('first_name', e.target.value)} />
@@ -59,7 +59,7 @@ export function PatientForm(props: { initial?: Input; submitLabel: string; pendi
           <input maxLength={60} {...opt('second_surname')} />
         </Field>
       </fieldset>
-      <fieldset>
+      <fieldset className="cols-4">
         <legend>{t('Datos para RIPS')}</legend>
         <Field label={t('Fecha de nacimiento')}>
           <input type="date" required min="1900-01-01" max={today} value={v.birth_date} onChange={(e) => set('birth_date', e.target.value)} />
@@ -78,7 +78,7 @@ export function PatientForm(props: { initial?: Input; submitLabel: string; pendi
           <input pattern="[0-9]{5}" required={v.country_code === '170'} {...opt('municipality_code')} />
         </Field>
       </fieldset>
-      <fieldset>
+      <fieldset className="cols-3">
         <legend>{t('Contacto')}</legend>
         <Field label={t('Dirección')}>
           <input maxLength={200} {...opt('address')} />
@@ -90,10 +90,12 @@ export function PatientForm(props: { initial?: Input; submitLabel: string; pendi
           <input type="email" {...opt('email')} />
         </Field>
       </fieldset>
-      <ErrorBox error={props.error} />
-      <button type="submit" className="primary" disabled={props.pending}>
-        {props.submitLabel}
-      </button>
+      <div className="form-actions">
+        <ErrorBox error={props.error} />
+        <button type="submit" className="primary" disabled={props.pending}>
+          {props.submitLabel}
+        </button>
+      </div>
     </form>
   )
 }
