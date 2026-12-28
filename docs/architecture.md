@@ -80,8 +80,8 @@ Los datos de salud son datos sensibles. El detalle de amenazas y controles está
 | Destino | Estándar | Cómo |
 | --- | --- | --- |
 | IHCE del Ministerio de Salud | HL7 FHIR R4, `Bundle` de tipo documento con `Composition` (RDA) | Se genera al cerrar la atención y sale por el outbox; ver [ADR 0003](adr/0003-fhir-hacia-afuera.md) |
-| Mecanismo Único de Validación | RIPS en JSON como soporte de la FEV | Fase 4 |
-| DIAN | Factura electrónica UBL 2.1 con el anexo del sector salud, firmada por un proveedor tecnológico | Interfaz `Provider` como en Órbita; fase 4 |
+| Mecanismo Único de Validación | RIPS en JSON como soporte de la FEV | Fase 5 |
+| DIAN | Factura electrónica UBL 2.1 con el anexo del sector salud, firmada por un proveedor tecnológico | Interfaz `Provider` como en Órbita; fase 5 |
 | Laboratorio / LIS | HL7 v2 (ORM/ORU) sobre MLLP | Fase 3 |
 | MIPRES | Servicios web del Ministerio | Fase 3 |
 

@@ -1,8 +1,8 @@
 # Plan por fases
 
-Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentación.
+Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentación. Toda norma que aparezca en una fase se verifica en la fuente oficial antes de construir sobre ella y queda en [normativa.md](normativa.md) con su enlace y la fecha.
 
-## Fase 1: núcleo y historia clínica
+## Fase 1: núcleo, admisiones e historia clínica
 
 - [x] Arquitectura, normativa, roles y modelo de amenazas
 - [x] Plataforma: configuración, base de datos, migraciones, OpenAPI, errores
@@ -11,44 +11,80 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [x] Relación de cuidado y acceso de emergencia revisado por auditoría interna
 - [x] Bitácora de accesos encadenada
 - [x] Pacientes: índice maestro con tipos de documento de SISPRO, historia de cambios y autorizaciones de datos
-- [x] Aseguramiento del paciente: entidades responsables de pago y afiliación con vigencia y tipo de usuario del RIPS (la validación contra la factura llega en la fase 4)
+- [x] Aseguramiento del paciente: entidades responsables de pago y afiliación con vigencia y tipo de usuario del RIPS (la validación contra la factura llega en la fase 5)
 - [x] Profesionales (ReTHUS) y sedes
-- [ ] Servicios habilitados y agendas
 - [x] Atenciones por ámbito con equipo tratante
-- [ ] Citas de consulta externa
 - [x] Historia clínica: notas de consulta, evolución y enfermería; diagnósticos CIE-10; firma inmutable y correcciones
-- [ ] Órdenes CUPS y fórmula médica (con la tabla CUPS de la Res. 2706 de 2025)
 - [x] Resumen Digital de Atención en FHIR R4 y envío por outbox (pendiente: validar contra los perfiles de la IHCE y usar sus sistemas de codificación)
-- [x] Consola web: entrada con segundo factor, sedes, pacientes, atenciones, historia clínica (borrador, firma y corrección), acceso de emergencia y su revisión
-- [x] Consola de administración: personal, roles por sede con vigencia, sedes, bitácora con verificación de la cadena y envíos a terceros
+- [x] Consola web y de administración
+- [ ] Servicios habilitados, consultorios y agendas por profesional
+- [ ] Citas: asignación por canal, cumplimiento, cancelación, reprogramación, demanda insatisfecha e indicadores de oportunidad
+- [ ] Admisión: consecutivo único de ingreso, foto del paciente y manilla de identificación con código de barras
+- [ ] Órdenes CUPS y fórmula médica (con la tabla CUPS de la Res. 2706 de 2025)
+- [ ] Modelos de historia por especialidad: campos obligatorios, listas y fórmulas, versionados
 
 ## Fase 2: urgencias y hospitalización
 
-- [ ] Triage y atención de urgencias, observación, remisión
-- [ ] Camas, censo, traslados
-- [ ] Órdenes médicas, evolución, kárdex y notas de enfermería
-- [ ] Epicrisis y egreso
+- [ ] Triage con su escala y tiempos de atención
+- [ ] Escalas de riesgo (SOFA, APACHE II y las que se parametricen) calculadas desde datos registrados
+- [ ] Camas por grupos, subgrupos y complejidad; estados (disponible, ocupada, mantenimiento, desinfección) y mapa visual
+- [ ] Censo diario en línea, traslados con histórico y cobro sin duplicidades
+- [ ] Órdenes médicas, administración de medicamentos y notas de enfermería
+- [ ] Epicrisis y egreso; indicadores de ocupación, giro de cama y estancia promedio
+- [ ] Accidentes de tránsito y eventos catastróficos: formularios de reclamación ante la ADRES y aseguradoras SOAT
 
-## Fase 3: laboratorio, farmacia e inventario
+## Fase 3: cirugía
 
-- [ ] Órdenes de laboratorio, muestras, resultados y validación; HL7 v2 con el LIS
-- [ ] Dispensación, devoluciones, medicamentos de control especial
+- [ ] Salas, programación quirúrgica y equipo (cirujano, anestesiólogo, ayudantes, instrumentación)
+- [ ] Estados de la cirugía: programada, cancelada con motivo, cumplida
+- [ ] Carro quirúrgico con plantillas de insumos por procedimiento
+- [ ] Hoja de gastos con descargue al kárdex y cargo a la cuenta del paciente
+- [ ] Registro de anestesia, productividad y ocupación de salas
+
+## Fase 4: laboratorio, imágenes, farmacia e inventario
+
+- [ ] Catálogo de exámenes por área y complejidad, con notificación obligatoria y consentimiento cuando aplique
+- [ ] Tipos de muestra, técnicas, tubos y condiciones de toma
+- [ ] Resultados con parámetros, valores de referencia por edad y sexo, plantillas de descripción y validación; HL7 v2 con el LIS
+- [ ] Imágenes diagnósticas: órdenes, informe y visor DICOMweb conectado al PACS
+- [ ] Bodegas, lotes, vencimientos, mínimos y máximos; kárdex con costo promedio ponderado
+- [ ] Dispensación con código de barras, entregas parciales y pendientes, devoluciones, medicamentos de control especial
+- [ ] Trazabilidad con CUM y registro INVIMA; reporte de precios de medicamentos al SISMED
 - [ ] MIPRES
-- [ ] Bodegas, lotes, vencimientos y kárdex
-- [ ] Proveedores, órdenes de compra y recepción
+- [ ] Proveedores, órdenes de compra, recepción y legalización con cuentas por pagar
 
-## Fase 4: facturación, cartera y contabilidad
+## Fase 5: contratación, facturación y cartera
 
-- [ ] Contratos y tarifas por pagador
-- [ ] Factura electrónica en salud con RIPS y validación
+- [ ] Contratos por pagador con vigencia, topes y alertas
+- [ ] Manuales tarifarios (ISS, SOAT y propios) con ajustes por contrato
+- [ ] Modalidades de pago: por evento, capitación, pago global prospectivo y paquetes
+- [ ] Liquidación quirúrgica por grupos y por puntos
+- [ ] Cargue en línea de servicios e insumos desde cada servicio; prefactura, factura parcial y global
+- [ ] Cuotas moderadoras, copagos y distribución de la cuenta entre pagadores (SOAT, ADRES, EPS)
+- [ ] Factura electrónica en salud con RIPS (Res. 948 de 2026) y validación en el mecanismo del Ministerio
 - [ ] Radicación, devoluciones, glosas y respuestas
-- [ ] Cartera por pagador y edades
-- [ ] Contabilidad NIIF y CGN, presupuesto público, reportes SIHO
+- [ ] Cartera por pagador y edades, extractos, acuerdos de pago y cartera de difícil recaudo
+- [ ] Deterioro de cartera bajo NIIF
 
-## Fase 5: área legal y administrativa
+## Fase 6: contabilidad, tesorería y nómina
 
+- [ ] Contabilidad configurable: NIIF para IPS privada y régimen de contabilidad pública para ESE, con presupuesto público y reportes SIHO
+- [ ] Varios periodos abiertos, causación automática desde facturación, inventario, nómina y activos
+- [ ] Terceros, centros de costo, IVA, ICA y retenciones; información exógena
+- [ ] Estados financieros comparativos, conciliación bancaria y cierres mensual y anual
+- [ ] Activos fijos
+- [ ] Tesorería: cajas generales y menores, bancos, recibos de caja, comprobantes de egreso, notas bancarias, dispersión de pagos y boletín diario
+- [ ] Nómina: devengados y deducciones por fórmula, periodos semanal, quincenal y mensual
+- [ ] Novedades: incapacidades, licencias, vacaciones, horas extra, préstamos y embargos
+- [ ] Seguridad social con planilla de autoliquidación, y nómina electrónica ante la DIAN
+- [ ] Portal de autogestión para empleados
+
+## Fase 7: pacientes, área legal y gerencia
+
+- [ ] Portal del paciente: autogestión de citas, recordatorios por correo y teleconsulta
 - [ ] Consentimientos informados
 - [ ] PQRS, requerimientos y tutelas
+- [ ] Reportes de alto costo y gestión del riesgo
 - [ ] Seguimiento de estándares de habilitación
 - [ ] Talento humano y turnos
 - [ ] Tableros de gerencia con indicadores agregados
