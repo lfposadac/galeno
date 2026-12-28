@@ -17,8 +17,8 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [x] Historia clínica: notas de consulta, evolución y enfermería; diagnósticos CIE-10; firma inmutable y correcciones
 - [x] Resumen Digital de Atención en FHIR R4 y envío por outbox (pendiente: validar contra los perfiles de la IHCE y usar sus sistemas de codificación)
 - [x] Consola web y de administración
-- [ ] Servicios habilitados, consultorios y agendas por profesional
-- [ ] Citas: asignación por canal, cumplimiento, cancelación, reprogramación, demanda insatisfecha e indicadores de oportunidad
+- [x] Servicios, consultorios y agendas por profesional
+- [x] Citas: asignación por canal, cumplimiento, cancelación, reprogramación, demanda insatisfecha e indicadores de oportunidad (Res. 1552 de 2013)
 - [ ] Admisión: consecutivo único de ingreso, foto del paciente y manilla de identificación con código de barras
 - [ ] Órdenes CUPS y fórmula médica (con la tabla CUPS de la Res. 2706 de 2025)
 - [ ] Modelos de historia por especialidad: campos obligatorios, listas y fórmulas, versionados

@@ -40,6 +40,8 @@ tags:
       Índice maestro de pacientes. Tipos de documento de la tabla TipoIdPISIS y
       reglas del RIPS (Documento técnico 1, Res. 948 de 2026). Cada lectura,
       búsqueda y cambio queda en la bitácora. Requiere la cabecera `X-Site-ID`.
+  - name: Citas
+    description: Servicios, consultorios, agendas, citas, demanda insatisfecha e indicadores de oportunidad.
   - name: Aseguramiento
     description: Entidades responsables de pago y afiliación del paciente con su tipo de usuario del RIPS.
   - name: Interoperabilidad
@@ -752,6 +754,361 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /v1/services:
+    get:
+      tags: [Citas]
+      summary: Servicios de consulta externa de la sede
+      operationId: listClinicServices
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ClinicService" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Citas]
+      summary: Crea un servicio (admissions.manage)
+      operationId: createClinicService
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 120 }
+                reps_code: { type: [string, "null"], pattern: "^[0-9]{3,4}$", description: Código del servicio habilitado en el REPS }
+      responses:
+        "201":
+          description: Creado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClinicService" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/rooms:
+    get:
+      tags: [Citas]
+      summary: Consultorios de la sede
+      operationId: listRooms
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Room" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Citas]
+      summary: Crea un consultorio (admissions.manage)
+      operationId: createRoom
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, name]
+              properties:
+                code: { type: string, pattern: "^[A-Za-z0-9-]{1,12}$" }
+                name: { type: string, minLength: 2, maxLength: 80 }
+      responses:
+        "201":
+          description: Creado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Room" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/schedule/blocks:
+    get:
+      tags: [Citas]
+      summary: Franjas de agenda de la sede entre dos fechas
+      operationId: listBlocks
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { name: from, in: query, required: true, schema: { type: string, format: date } }, { name: to, in: query, required: true, schema: { type: string, format: date } }, { name: practitioner_id, in: query, required: false, schema: { type: string, format: uuid } }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Block" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Citas]
+      summary: Abre la agenda de un profesional en un rango de fechas (admissions.manage)
+      operationId: openAgenda
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [service_id, room_id, practitioner_id, from, to, weekdays, start, end, slot_minutes]
+              properties:
+                service_id: { type: string, format: uuid }
+                room_id: { type: string, format: uuid }
+                practitioner_id: { type: string, format: uuid }
+                from: { type: string, format: date }
+                to: { type: string, format: date, description: Hasta 92 días después de from }
+                weekdays: { type: array, minItems: 1, items: { type: integer, minimum: 1, maximum: 7 }, description: 1 lunes … 7 domingo }
+                start: { type: string, pattern: "^[0-2][0-9]:[0-5][0-9]$", description: Hora de Colombia }
+                end: { type: string, pattern: "^[0-2][0-9]:[0-5][0-9]$" }
+                slot_minutes: { type: integer, minimum: 5, maximum: 240 }
+      responses:
+        "201":
+          description: Franjas creadas; si alguna se cruza no se crea ninguna
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Block" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/schedule/blocks/{id}/cancel:
+    post:
+      tags: [Citas]
+      summary: Retira una franja sin citas asignadas (admissions.manage)
+      operationId: cancelBlock
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "204":
+          description: Retirada
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/schedule/slots:
+    get:
+      tags: [Citas]
+      summary: Cupos libres de un servicio desde ahora
+      operationId: listSlots
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { name: service_id, in: query, required: true, schema: { type: string, format: uuid } }, { name: from, in: query, required: true, schema: { type: string, format: date } }, { name: to, in: query, required: true, schema: { type: string, format: date } }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Slot" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/appointments:
+    get:
+      tags: [Citas]
+      summary: Citas de la sede en un día (queda en la bitácora)
+      operationId: dayAgenda
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { name: date, in: query, required: true, schema: { type: string, format: date } }, { name: practitioner_id, in: query, required: false, schema: { type: string, format: uuid } }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Appointment" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Citas]
+      summary: Asigna un cupo (admissions.manage)
+      operationId: bookAppointment
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [patient_id, block_id, starts_at, channel, desired_date]
+              properties:
+                patient_id: { type: string, format: uuid }
+                block_id: { type: string, format: uuid }
+                starts_at: { type: string, format: date-time }
+                channel: { $ref: "#/components/schemas/AppointmentChannel" }
+                desired_date: { type: string, format: date, description: "Fecha que el paciente pidió (Res. 1552 de 2013, art. 2)" }
+      responses:
+        "201":
+          description: Asignada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Appointment" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/appointments/{id}/cancel:
+    post:
+      tags: [Citas]
+      summary: Cancela una cita (admissions.manage)
+      operationId: cancelAppointment
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, by]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 300 }
+                by: { $ref: "#/components/schemas/CancelParty" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Appointment" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/appointments/{id}/reschedule:
+    post:
+      tags: [Citas]
+      summary: Mueve una cita a otro cupo; si la pide el paciente cuenta como solicitud nueva (admissions.manage)
+      operationId: rescheduleAppointment
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [block_id, starts_at, by]
+              properties:
+                block_id: { type: string, format: uuid }
+                starts_at: { type: string, format: date-time }
+                by: { $ref: "#/components/schemas/CancelParty" }
+      responses:
+        "201":
+          description: La cita nueva
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Appointment" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/appointments/{id}/attendance:
+    post:
+      tags: [Citas]
+      summary: Marca si el paciente asistió, desde media hora antes (admissions.manage)
+      operationId: markAttendance
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status: { type: string, enum: [attended, no_show] }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Appointment" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/patients/{id}/appointments:
+    get:
+      tags: [Citas]
+      summary: Citas del paciente en la sede (queda en la bitácora)
+      operationId: patientAppointments
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PatientID" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Appointment" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/unmet-demand:
+    post:
+      tags: [Citas]
+      summary: Registra un pedido que no se pudo agendar (admissions.manage)
+      operationId: recordUnmetDemand
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [patient_id, service_id, channel, desired_date]
+              properties:
+                patient_id: { type: string, format: uuid }
+                service_id: { type: string, format: uuid }
+                channel: { $ref: "#/components/schemas/AppointmentChannel" }
+                desired_date: { type: string, format: date }
+      responses:
+        "204":
+          description: Registrado
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/reports/appointment-opportunity:
+    get:
+      tags: [Citas]
+      summary: Indicadores de oportunidad y cumplimiento del mes, por servicio (Res. 1552 de 2013, art. 3)
+      operationId: appointmentOpportunity
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { name: month, in: query, required: true, schema: { type: string }, description: "AAAA-MM" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/OpportunityRow" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /v1/practitioners/{id}:
     put:
       tags: [Atenciones]
@@ -1313,6 +1670,104 @@ components:
         full_name: { type: string }
         birth_date: { type: string, format: date }
         sex: { type: string }
+    ClinicService:
+      type: object
+      required: [id, name, reps_code, active]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        reps_code: { type: [string, "null"] }
+        active: { type: boolean }
+    Room:
+      type: object
+      required: [id, code, name, active]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        active: { type: boolean }
+    PersonRef:
+      type: object
+      required: [id, full_name]
+      properties:
+        id: { type: string, format: uuid }
+        full_name: { type: string }
+    Block:
+      type: object
+      required: [id, service_id, service_name, room_code, practitioner, starts_at, ends_at, slot_minutes, booked, capacity]
+      properties:
+        id: { type: string, format: uuid }
+        service_id: { type: string, format: uuid }
+        service_name: { type: string }
+        room_code: { type: string }
+        practitioner: { $ref: "#/components/schemas/PersonRef" }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        slot_minutes: { type: integer }
+        booked: { type: integer, description: Citas activas }
+        capacity: { type: integer, description: Cupos de la franja }
+    Slot:
+      type: object
+      required: [block_id, starts_at, ends_at, service_name, room_code, practitioner]
+      properties:
+        block_id: { type: string, format: uuid }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        service_name: { type: string }
+        room_code: { type: string }
+        practitioner: { $ref: "#/components/schemas/PersonRef" }
+    AppointmentChannel:
+      type: string
+      enum: [in_person, phone, web]
+    CancelParty:
+      type: string
+      enum: [patient, institution]
+    Appointment:
+      type: object
+      required: [id, patient, block_id, service_id, service_name, room_code, practitioner, starts_at, ends_at, channel, requested_at, desired_date, status, cancel_reason, cancelled_by, rescheduled_from]
+      properties:
+        id: { type: string, format: uuid }
+        patient:
+          type: object
+          required: [id, document_type, document_number, full_name]
+          properties:
+            id: { type: string, format: uuid }
+            document_type: { type: string }
+            document_number: { type: string }
+            full_name: { type: string }
+        block_id: { type: string, format: uuid }
+        service_id: { type: string, format: uuid }
+        service_name: { type: string }
+        room_code: { type: string }
+        practitioner: { $ref: "#/components/schemas/PersonRef" }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        channel: { $ref: "#/components/schemas/AppointmentChannel" }
+        requested_at: { type: string, format: date-time }
+        desired_date: { type: string, format: date }
+        status: { type: string, enum: [booked, attended, no_show, cancelled] }
+        cancel_reason: { type: [string, "null"] }
+        cancelled_by: { oneOf: [{ type: "null" }, { $ref: "#/components/schemas/CancelParty" }] }
+        rescheduled_from: { type: [string, "null"], format: uuid }
+    OpportunityRow:
+      type: object
+      required: [service_id, service_name, assigned, days_from_request, days_from_desired, avg_days_from_request, avg_days_from_desired, min_days, max_days, hours_offered, attended, no_show, cancelled_by_patient, cancelled_by_institution, unmet]
+      properties:
+        service_id: { type: string, format: uuid }
+        service_name: { type: string }
+        assigned: { type: integer, description: Citas asignadas en el mes }
+        days_from_request: { type: integer, description: Suma de días entre la solicitud y la fecha asignada }
+        days_from_desired: { type: integer, description: Suma de días entre la fecha deseada y la asignada }
+        avg_days_from_request: { type: [number, "null"] }
+        avg_days_from_desired: { type: [number, "null"] }
+        min_days: { type: [integer, "null"] }
+        max_days: { type: [integer, "null"] }
+        hours_offered: { type: number, description: Horas de agenda abiertas en el mes }
+        attended: { type: integer }
+        no_show: { type: integer }
+        cancelled_by_patient: { type: integer }
+        cancelled_by_institution: { type: integer }
+        unmet: { type: integer, description: Demanda insatisfecha registrada en el mes }
     UserType:
       type: object
       required: [code, name, needs_payer, version, source]
