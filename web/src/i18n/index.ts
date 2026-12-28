@@ -42,6 +42,16 @@ export function formatDate(iso: string): string {
   return d.toLocaleDateString(lang === 'en' ? 'en-US' : 'es-CO', { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
+// Las agendas son en hora de Colombia, se abran desde donde se abran.
+export function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString(lang === 'en' ? 'en-US' : 'es-CO', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' })
+}
+
+/** Fecha civil de Colombia (AAAA-MM-DD) de un instante. */
+export function bogotaDate(d: Date = new Date()): string {
+  return d.toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
+}
+
 export function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString(lang === 'en' ? 'en-US' : 'es-CO', { dateStyle: 'medium', timeStyle: 'short' })
 }

@@ -1,5 +1,8 @@
 import { Navigate, Route, Routes } from 'react-router'
 import { PayersPage } from './admin/PayersPage'
+import { AgendasPage } from './scheduling/AgendasPage'
+import { AppointmentsPage } from './scheduling/AppointmentsPage'
+import { OpportunityPage } from './scheduling/OpportunityPage'
 import { SitesPage } from './admin/SitesPage'
 import { UserPage } from './admin/UserPage'
 import { UsersPage } from './admin/UsersPage'
@@ -39,6 +42,9 @@ export function App() {
           <Route path="admin/users/:id" element={<UserPage />} />
           <Route path="admin/sites" element={<SitesPage />} />
           <Route path="payers" element={<PayersPage />} />
+          <Route path="appointments" element={<AppointmentsPage />} />
+          <Route path="agendas" element={<AgendasPage />} />
+          <Route path="reports/opportunity" element={<OpportunityPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

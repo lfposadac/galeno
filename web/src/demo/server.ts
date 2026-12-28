@@ -4,6 +4,7 @@
 // (internal/modules/access/roles.go), relación de cuidado
 // (encounters.HasCare), notas firmadas inmutables y bitácora de cada lectura.
 // Nada sale del navegador.
+import { scheduling, type Appointment, type Block, type ClinicService, type Room, type Unmet } from './scheduling'
 import { seed } from './seed'
 
 export type Role =
@@ -199,6 +200,11 @@ export class Store {
   consents: Consent[] = []
   payers: Payer[] = []
   affiliations: Affiliation[] = []
+  services: ClinicService[] = []
+  rooms: Room[] = []
+  blocks: Block[] = []
+  appointments: Appointment[] = []
+  unmet: Unmet[] = []
   encounters: Encounter[] = []
   notes: Note[] = []
   emergencies: Emergency[] = []
@@ -578,6 +584,23 @@ export class DemoApi {
       const term = q('q').toLowerCase()
       return json(200, ICD10.filter(([c, d]) => !term || c.toLowerCase().includes(term) || d.toLowerCase().includes(term)).map(([code, description]) => ({ code, description, role: 'principal', type: 'presumptive' })))
     }
+
+    // Citas
+    const sched = await scheduling({
+      db, site: p.site, is, at, q, body,
+      need: (perm) => this.need(p, perm),
+      record: (action, type, id, patient) => this.record(p, action, type, id, patient),
+      name: (id) => this.name(id),
+      patient: (id) => {
+        const x = db.patients.find((y) => y.id === id)
+        return x && { id: x.id, document_type: x.document_type, document_number: x.document_number, full_name: this.fullName(x) }
+      },
+      clinicians: () => db.assignments
+        .filter((a) => a.site_id === p.site && this.active(a) && (GRANTS[a.role].includes('clinical.write') || GRANTS[a.role].includes('nursing.write')))
+        .map((a) => a.user_id),
+      error: (status, title, detail) => new HttpError(status, title, detail),
+    })
+    if (sched) return json(sched.status, sched.body)
 
     // Aseguramiento
     if (is('GET', '/v1/reference/user-types')) {

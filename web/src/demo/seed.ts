@@ -1,5 +1,6 @@
 // Personal y pacientes ficticios de la demo (AGENTS.md, regla 1: ningún dato
 // real, ni anonimizado). Documentos inventados en rangos que no se asignan.
+import { addDays, bogota, bogotaDay, type Appointment, type Block, type ClinicService, type Room } from './scheduling'
 import type { Assignment, DemoApi, Encounter, Note, Patient, Payer, Role, Store, User } from './server'
 
 const hour = 3600_000
@@ -72,6 +73,49 @@ export function seed(db: Store, api: DemoApi) {
   affiliate(julian, andina.id, '02', '2019-06-01', '2024-08-31')
   affiliate(julian, caribe.id, '04', '2024-09-01')
   affiliate(marta, null, '12', '2023-01-15')
+
+  // Consulta externa: la médica atiende medicina general en las mañanas de
+  // lunes a viernes y pediatría los martes y jueves en la tarde, desde dos
+  // semanas atrás hasta tres semanas adelante.
+  const today = bogotaDay(new Date())
+  const general: ClinicService = { id: db.id(), site_id: centro.id, name: 'Medicina general', reps_code: null, active: true }
+  const pedia: ClinicService = { id: db.id(), site_id: centro.id, name: 'Pediatría', reps_code: null, active: true }
+  const c101: Room = { id: db.id(), site_id: centro.id, code: 'C-101', name: 'Consultorio 101', active: true }
+  const c102: Room = { id: db.id(), site_id: centro.id, code: 'C-102', name: 'Consultorio 102', active: true }
+  db.services.push(general, pedia)
+  db.rooms.push(c101, c102)
+  const blockOn = new Map<string, Block>()
+  for (let d = addDays(today, -14); d <= addDays(today, 21); d = addDays(d, 1)) {
+    const wd = new Date(`${d}T12:00:00Z`).getUTCDay()
+    if (wd === 0 || wd === 6) continue
+    const morning: Block = { id: db.id(), site_id: centro.id, service_id: general.id, room_id: c101.id, practitioner_id: ana.id,
+      starts_at: bogota(d, '08:00').toISOString(), ends_at: bogota(d, '12:00').toISOString(), slot_minutes: 20, cancelled: false }
+    db.blocks.push(morning)
+    blockOn.set(d, morning)
+    if (wd === 2 || wd === 4)
+      db.blocks.push({ id: db.id(), site_id: centro.id, service_id: pedia.id, room_id: c102.id, practitioner_id: ana.id,
+        starts_at: bogota(d, '14:00').toISOString(), ends_at: bogota(d, '17:00').toISOString(), slot_minutes: 30, cancelled: false })
+  }
+  const weekday = (from: string, step: number) => {
+    let d = from
+    while (!blockOn.has(d)) d = addDays(d, step)
+    return d
+  }
+  const appt = (pt: Patient, day: string, time: string, status: Appointment['status'], requestedDaysBefore: number, extra: Partial<Appointment> = {}) => {
+    const start = bogota(day, time)
+    const requested = bogota(addDays(day, -requestedDaysBefore), '09:15').toISOString()
+    db.appointments.push({ id: db.id(), block_id: blockOn.get(day)!.id, patient_id: pt.id, starts_at: start.toISOString(),
+      ends_at: new Date(start.getTime() + 20 * 60000).toISOString(), channel: 'phone', requested_at: requested,
+      desired_date: addDays(day, -1), status, cancel_reason: null, cancelled_by: null, rescheduled_from: null, booked_at: requested, ...extra })
+  }
+  const lastWeek = weekday(addDays(today, -7), 1)
+  appt(rosa, lastWeek, '08:00', 'attended', 2)
+  appt(julian, lastWeek, '08:20', 'no_show', 3)
+  appt(esteban, lastWeek, '09:00', 'cancelled', 1, { cancel_reason: 'Viaje', cancelled_by: 'patient' })
+  const next = weekday(addDays(today, 1), 1)
+  appt(marta, next, '08:40', 'booked', 1, { channel: 'web' })
+  appt(rosa, weekday(addDays(today, 7), 1), '10:00', 'booked', 7, { channel: 'in_person' })
+  db.unmet.push({ id: db.id(), site_id: centro.id, service_id: pedia.id, patient_id: julian.id, channel: 'phone', desired_date: today, recorded_at: new Date().toISOString() })
 
   const encounter = (p: Patient, site: string, scope: Encounter['scope'], service: string, openedH: number, team: Encounter['team'], closedH?: number) => {
     const e: Encounter = {

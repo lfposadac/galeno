@@ -8,6 +8,7 @@ import { PatientBanner } from '../ui/PatientBanner'
 import { ErrorBox, Loading } from '../ui/ui'
 import { purposes } from './api'
 import { OpenEncounter } from '../encounters/OpenEncounter'
+import { PatientAppointments } from '../scheduling/PatientAppointments'
 import { Coverage } from './Coverage'
 import { PatientForm } from './PatientForm'
 
@@ -92,6 +93,8 @@ export function PatientPage() {
       {can('admissions.manage') && !editing && <OpenEncounter patientId={id} />}
 
       <Coverage patientId={id} />
+
+      <PatientAppointments patientId={id} />
 
       <h2>{t('Autorizaciones de tratamiento de datos')}</h2>
       <p className="hint">{t('Ley 1581 de 2012: cada decisión queda registrada con su fecha; revocar no borra el historial.')}</p>

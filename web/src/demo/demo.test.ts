@@ -112,4 +112,33 @@ describe('la API de la demo de Galeno', () => {
     const bill = await call('POST', '/v1/payers', { ...(await signIn('facturacion@clinica.example')), body: { code: 'epsx09', name: 'EPS Norte (ficticia)', kind: 'eps' } })
     expect(bill.status).toBe(201)
   })
+  it('admisiones asigna, reprograma y cancela citas sin cruces; la médica ve su agenda', async () => {
+    const adm = await signIn('admisiones@clinica.example')
+    const services = await call<{ id: string; name: string }[]>('GET', '/v1/services', adm)
+    const general = services.data.find((x) => x.name === 'Medicina general')!
+    const from = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
+    const to = new Date(Date.now() + 13 * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
+    const slots = await call<{ block_id: string; starts_at: string }[]>('GET', `/v1/schedule/slots?service_id=${general.id}&from=${from}&to=${to}`, adm)
+    expect(slots.data.length).toBeGreaterThan(10)
+    const esteban = (await call<Summary[]>('GET', '/v1/patients?name=esteban', adm)).data[0]!
+    const [first, second] = slots.data
+    const body = { patient_id: esteban.id, block_id: first!.block_id, starts_at: first!.starts_at, channel: 'phone', desired_date: from }
+    const booked = await call<{ id: string }>('POST', '/v1/appointments', { ...adm, body })
+    expect(booked.status).toBe(201)
+    expect((await call('POST', '/v1/appointments', { ...adm, body })).status).toBe(409)
+    const doctor = await signIn('medica@clinica.example')
+    expect((await call('POST', '/v1/appointments', { ...doctor, body: { ...body, starts_at: second!.starts_at } })).status).toBe(403)
+
+    const moved = await call<{ id: string; rescheduled_from: string }>('POST', `/v1/appointments/${booked.data.id}/reschedule`, {
+      ...adm, body: { block_id: second!.block_id, starts_at: second!.starts_at, by: 'institution' },
+    })
+    expect(moved.status).toBe(201)
+    expect(moved.data.rescheduled_from).toBe(booked.data.id)
+    expect((await call('POST', `/v1/appointments/${moved.data.id}/cancel`, { ...adm, body: { reason: 'Prueba', by: 'patient' } })).status).toBe(200)
+
+    const month = from.slice(0, 7)
+    const report = await call<{ service_name: string; assigned: number }[]>('GET', `/v1/reports/appointment-opportunity?month=${month}`, adm)
+    expect(report.status).toBe(200)
+    expect(report.data.find((r) => r.service_name === 'Medicina general')!.assigned).toBeGreaterThanOrEqual(2)
+  })
 })
