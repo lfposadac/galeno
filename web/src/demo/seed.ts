@@ -59,6 +59,7 @@ export function seed(db: Store, api: DemoApi) {
   const valentina = patient('90000105', 'Valentina', 'Zapata', 'Mora', '2001-05-09', 'F')
   const luisa = patient('90000106', 'Luisa Fernanda', 'Ortiz', 'Bedoya', '1984-09-17', 'F')
   const tomas = patient('90000107', 'Tomás', 'Henao', null, '1949-12-03', 'M')
+  const gloria = patient('90000108', 'Gloria', 'Patiño', 'Uribe', '1962-04-27', 'F')
   for (const p of [rosa, julian, marta, esteban]) {
     db.consents.push({ id: db.id(), patient_id: p.id, purpose: 'care', granted: true, recorded_at: ago(24 * 30) })
   }
@@ -144,7 +145,9 @@ export function seed(db: Store, api: DemoApi) {
     encounter(tomas, centro.id, 'emergency', 'Urgencias', 0.75, [{ user_id: ana.id, role: 'attending' }, { user_id: carlos.id, role: 'triage' }]),
     encounter(luisa, centro.id, 'emergency', 'Urgencias', 1, [{ user_id: ana.id, role: 'attending' }, { user_id: carlos.id, role: 'triage' }]),
   ]
-  encounter(marta, envigado.id, 'inpatient', 'Medicina interna', 30, [{ user_id: pablo.id, role: 'attending' }])
+  const hospMarta = encounter(marta, envigado.id, 'inpatient', 'Medicina interna', 30, [{ user_id: pablo.id, role: 'attending' }])
+  const hospEsteban = encounter(esteban, centro.id, 'inpatient', 'Medicina interna', 50, [{ user_id: ana.id, role: 'attending' }])
+  const hospGloria = encounter(gloria, centro.id, 'inpatient', 'Medicina interna', 6, [{ user_id: ana.id, role: 'attending' }])
   const vieja = encounter(esteban, centro.id, 'outpatient', 'Medicina general', 24 * 6, [{ user_id: ana.id, role: 'attending' }], 24 * 6 - 1)
   // Números de ingreso en el orden en que se abrieron, como los asigna el servidor.
   for (const e of [...db.encounters].sort((a, b) => a.opened_at.localeCompare(b.opened_at))) e.admission_number = db.nextAdmission(e.site_id, e.opened_at)
@@ -210,6 +213,37 @@ export function seed(db: Store, api: DemoApi) {
   triage(urgencias, 3, 'Dolor abdominal y deposiciones líquidas de 2 días', 4.8, { heart_rate: 96, temperature_c: 37.9, pain: 6 }, ana)
   triage(espera[1]!, 2, 'Dificultad respiratoria de inicio súbito', 0.6, { heart_rate: 118, resp_rate: 28, spo2: 88, systolic_mmhg: 160, diastolic_mmhg: 90 })
   triage(espera[2]!, 4, 'Esguince de tobillo derecho al bajar escaleras', 0.8, { heart_rate: 84, pain: 5 })
+
+  // Camas: un piso de hospitalización, la UCI y la observación de urgencias
+  // en Centro, y un piso en Envigado.
+  const ward = (site: string, code: string, name: string, care_type: string, complexity: 'low' | 'medium' | 'high') => {
+    const w = { id: db.id(), site_id: site, code, name, care_type, complexity, active: true }
+    db.wards.push(w)
+    return w
+  }
+  const beds = new Map<string, string>()
+  const bed = (w: { id: string; site_id: string }, code: string, room: string | null, state: 'available' | 'cleaning' | 'maintenance' = 'available', h = 24 * 30) => {
+    const b = { id: db.id(), site_id: w.site_id, ward_id: w.id, code, room, state, state_changed_at: ago(h), active: true }
+    db.beds.push(b)
+    beds.set(code, b.id)
+  }
+  const piso3 = ward(centro.id, 'HOSP-3', 'Hospitalización adultos, piso 3', 'adult', 'medium')
+  for (const r of ['301', '302', '303']) for (const x of ['A', 'B']) bed(piso3, `${r}-${x}`, r, r === '301' && x === 'B' ? 'cleaning' : r === '303' && x === 'B' ? 'maintenance' : 'available', r === '301' ? 1.5 : 24 * 3)
+  const uci = ward(centro.id, 'UCI-A', 'Cuidado intensivo adultos', 'intensive_adult', 'high')
+  for (const n of [1, 2, 3, 4]) bed(uci, `UCI-${n}`, null)
+  const obs = ward(centro.id, 'OBS-URG', 'Observación de urgencias', 'emergency_observation', 'medium')
+  for (const n of [1, 2, 3]) bed(obs, `OBS-${n}`, null)
+  const envPiso = ward(envigado.id, 'HOSP-1', 'Hospitalización piso 1', 'adult', 'low')
+  for (const n of ['101', '102', '103']) bed(envPiso, n, n)
+  const stay = (e: Encounter, code: string, startH: number, by: User, reason: string | null = null, endH: number | null = null) =>
+    db.stays.push({ id: db.id(), encounter_id: e.id, patient_id: e.patient_id, site_id: e.site_id, bed_id: beds.get(code)!, started_at: ago(startH),
+      started_by: by.id, transfer_reason: reason, ended_at: endH === null ? null : ago(endH), ended_by: endH === null ? null : laura.id,
+      end_reason: endH === null ? null : 'transfer' })
+  stay(hospEsteban, 'UCI-2', 49.5, laura, null, 20)
+  stay(hospEsteban, '302-A', 20, laura, 'Estable, sale de cuidado intensivo a piso')
+  stay(hospGloria, '301-A', 5.5, laura)
+  stay(urgencias, 'OBS-1', 4.3, laura)
+  stay(hospMarta, '101', 29.5, laura)
 
   const as = (u: User) => ({ user: u, site: centro.id })
   api.record(as(laura), 'encounters.open', 'encounter', consulta.id, rosa.id)

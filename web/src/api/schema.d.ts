@@ -708,6 +708,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/wards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unidades de la sede (patients.read) */
+        get: operations["wards"];
+        put?: never;
+        /** Crea una unidad (admissions.manage) */
+        post: operations["createWard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/beds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mapa de camas de la sede con quién ocupa cada una (patients.read; queda en la bitácora) */
+        get: operations["beds"];
+        put?: never;
+        /** Crea una cama en una unidad de la sede (admissions.manage) */
+        post: operations["createBed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/beds/{id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cambia el estado de una cama libre (admissions.manage) */
+        post: operations["setBedState"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/encounters/{id}/bed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Ubica al paciente en una cama o lo traslada (admissions.manage)
+         * @description Solo hospitalización y urgencias. Si el paciente ya tiene cama es un traslado: pide el motivo, cierra la estancia anterior y esa cama pasa a desinfección.
+         */
+        put: operations["assignBed"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/encounters/{id}/stays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Historia de camas de una atención (a quien puede ver la atención) */
+        get: operations["encounterStays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/census": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Censo diario por unidad (admissions.manage)
+         * @description Ingresos a cama, traslados, egresos y pacientes en cama al cierre del día de Colombia (o ahora, si el día es hoy). La ocupación es pacientes en cama sobre camas activas.
+         */
+        get: operations["census"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/appointment-opportunity": {
         parameters: {
             query?: never;
@@ -1663,6 +1773,80 @@ export interface components {
             user_id: string;
             full_name: string;
             roles: components["schemas"]["Role"][];
+        };
+        /** @enum {string} */
+        CareType: "adult" | "pediatric" | "obstetric" | "neonatal_basic" | "intermediate_adult" | "intensive_adult" | "intermediate_pediatric" | "intensive_pediatric" | "intermediate_neonatal" | "intensive_neonatal" | "mental_health" | "emergency_observation";
+        Ward: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            care_type: components["schemas"]["CareType"];
+            /** @enum {string} */
+            complexity: "low" | "medium" | "high";
+            active: boolean;
+        };
+        Bed: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            ward_id: string;
+            code: string;
+            room: string | null;
+            /** @enum {string} */
+            state: "available" | "cleaning" | "maintenance" | "occupied";
+            /** Format: date-time */
+            state_changed_at: string;
+            active: boolean;
+            /** @description Quién la ocupa, para ubicarlo; nada clínico */
+            occupant: null | {
+                /** Format: uuid */
+                encounter_id: string;
+                admission_number: string;
+                /** Format: uuid */
+                patient_id: string;
+                full_name: string;
+                document_type: string;
+                document_number: string;
+                /** Format: date-time */
+                since: string;
+            };
+        };
+        Stay: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            bed_id: string;
+            bed_code: string;
+            room: string | null;
+            ward_name: string;
+            /** Format: date-time */
+            started_at: string;
+            started_by_name: string;
+            /** @description Motivo */
+            transfer_reason: string | null;
+            /** Format: date-time */
+            ended_at: string | null;
+            /** @enum {string|null} */
+            end_reason: "transfer" | "discharge" | null;
+        };
+        CensusRow: {
+            /** Format: uuid */
+            ward_id: string;
+            ward_code: string;
+            ward_name: string;
+            care_type: components["schemas"]["CareType"];
+            /** @description Camas activas */
+            beds: number;
+            /** @description Primera cama de la atención en el día */
+            admissions: number;
+            transfers_in: number;
+            transfers_out: number;
+            discharges: number;
+            /** @description Pacientes en cama al cierre del día (o ahora) */
+            census: number;
+            /** @description census / beds */
+            occupancy: number | null;
         };
         Encounter: {
             /** Format: uuid */
@@ -3641,6 +3825,262 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    wards: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unidades */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ward"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    createWard: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    name: string;
+                    care_type: components["schemas"]["CareType"];
+                    /** @enum {string} */
+                    complexity: "low" | "medium" | "high";
+                };
+            };
+        };
+        responses: {
+            /** @description Unidad creada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ward"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    beds: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Camas por unidad y código */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bed"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    createBed: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    ward_id: string;
+                    code: string;
+                    room?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Cama creada, disponible */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bed"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    setBedState: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: components["parameters"]["PathID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    state: "available" | "cleaning" | "maintenance";
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Cama con su nuevo estado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bed"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    assignBed: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: components["parameters"]["PathID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    bed_id: string;
+                    /** @description Motivo del traslado; obligatorio si ya tiene cama */
+                    reason?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Historia de camas de la atención, la actual primero */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stay"][];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    encounterStays: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: components["parameters"]["PathID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estancias, la más reciente primero */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stay"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    census: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Una fila por unidad activa */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CensusRow"][];
+                };
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];

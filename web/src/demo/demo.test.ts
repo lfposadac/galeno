@@ -278,4 +278,42 @@ describe('la API de la demo de Galeno', () => {
     expect(times.data.reduce((n, r) => n + r.count, 0)).toBeGreaterThan(0)
     expect((await call('GET', `/v1/emergency/times?site_id=${nurse.site}&from=${day}&to=${day}`, nurse)).status).toBe(403)
   })
+
+  it('camas: mapa, traslado con motivo, desinfección, egreso al cerrar y censo', async () => {
+    type Bed = { id: string; code: string; state: string; occupant: { encounter_id: string; full_name: string } | null }
+    const adm = await signIn('admisiones@clinica.example')
+    const map = await call<Bed[]>('GET', '/v1/beds', adm)
+    expect(map.status).toBe(200)
+    const by = (code: string) => map.data.find((b) => b.code === code)!
+    expect(by('301-A').occupant?.full_name).toContain('Gloria')
+    expect(by('301-B').state).toBe('cleaning')
+    expect(map.data.some((b) => b.code === '101')).toBe(false)
+    const enc = by('301-A').occupant!.encounter_id
+
+    expect((await call('PUT', `/v1/encounters/${enc}/bed`, { ...adm, body: { bed_id: by('303-A').id } })).status).toBe(400)
+    expect((await call('PUT', `/v1/encounters/${enc}/bed`, { ...adm, body: { bed_id: by('301-B').id, reason: 'Ventana' } })).status).toBe(409)
+    const nurse = await signIn('enfermero@clinica.example')
+    expect((await call('PUT', `/v1/encounters/${enc}/bed`, { ...nurse, body: { bed_id: by('303-A').id, reason: 'Ventana' } })).status).toBe(403)
+    type Stay = { bed_code: string; transfer_reason: string | null; end_reason: string | null }
+    const moved = await call<Stay[]>('PUT', `/v1/encounters/${enc}/bed`, { ...adm, body: { bed_id: by('303-A').id, reason: 'Habitación individual por aislamiento' } })
+    expect(moved.status).toBe(200)
+    expect(moved.data.map((x) => x.bed_code)).toEqual(['303-A', '301-A'])
+    expect(moved.data[1]!.end_reason).toBe('transfer')
+    expect((await call<Bed[]>('GET', '/v1/beds', adm)).data.find((b) => b.code === '301-A')!.state).toBe('cleaning')
+    expect((await call('POST', `/v1/beds/${by('301-A').id}/state`, { ...adm, body: { state: 'available' } })).status).toBe(200)
+
+    const doctor = await signIn('medica@clinica.example')
+    expect((await call('POST', `/v1/encounters/${enc}/close`, doctor)).status).toBe(200)
+    const after = await call<Stay[]>('GET', `/v1/encounters/${enc}/stays`, doctor)
+    expect(after.data[0]!.end_reason).toBe('discharge')
+    expect((await call<Bed[]>('GET', '/v1/beds', adm)).data.find((b) => b.code === '303-A')!.state).toBe('cleaning')
+
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())
+    type Row = { ward_code: string; beds: number; transfers_in: number; transfers_out: number; discharges: number; census: number }
+    const census = await call<Row[]>('GET', `/v1/reports/census?date=${day}`, adm)
+    const floor = census.data.find((r) => r.ward_code === 'HOSP-3')!
+    expect(floor).toMatchObject({ beds: 6, transfers_out: 1, discharges: 1 })
+    expect(floor.transfers_in).toBeGreaterThanOrEqual(1) // el traslado de la UCI de anoche puede caer hoy
+    expect((await call('GET', `/v1/reports/census?date=${day}`, nurse)).status).toBe(403)
+  })
 })

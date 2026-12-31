@@ -61,6 +61,12 @@ tags:
       Triage de cinco categorías (Resolución 5596 de 2015): la I es inmediata y la II
       hasta 30 minutos; la III, IV y V tienen los tiempos promedio que fija cada sede.
       Se miden el ingreso, el triage y el inicio de la consulta médica (Resolución 373 de 2026).
+  - name: Camas
+    description: |
+      Unidades de la sede con su tipo de cuidado y complejidad, camas con su estado
+      (disponible, en desinfección, en mantenimiento u ocupada), asignación y traslados
+      con su historia, y censo diario. Admisiones asigna y traslada; cerrar la atención
+      es el egreso: cierra la estancia y deja la cama en desinfección.
   - name: Historia clínica
     description: |
       Notas por atención con diagnósticos CIE-10. Una nota se escribe en
@@ -1155,6 +1161,189 @@ paths:
       responses:
         "204":
           description: Registrado
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/wards:
+    get:
+      tags: [Camas]
+      summary: Unidades de la sede (patients.read)
+      operationId: wards
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      responses:
+        "200":
+          description: Unidades
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Ward" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Camas]
+      summary: Crea una unidad (admissions.manage)
+      operationId: createWard
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, name, care_type, complexity]
+              properties:
+                code: { type: string, pattern: "^[A-Za-z0-9-]{1,20}$" }
+                name: { type: string, minLength: 2, maxLength: 120 }
+                care_type: { $ref: "#/components/schemas/CareType" }
+                complexity: { type: string, enum: [low, medium, high] }
+      responses:
+        "201":
+          description: Unidad creada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ward" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/beds:
+    get:
+      tags: [Camas]
+      summary: Mapa de camas de la sede con quién ocupa cada una (patients.read; queda en la bitácora)
+      operationId: beds
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      responses:
+        "200":
+          description: Camas por unidad y código
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Bed" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Camas]
+      summary: Crea una cama en una unidad de la sede (admissions.manage)
+      operationId: createBed
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ward_id, code]
+              properties:
+                ward_id: { type: string, format: uuid }
+                code: { type: string, pattern: "^[A-Za-z0-9-]{1,20}$" }
+                room: { type: [string, "null"], maxLength: 40 }
+      responses:
+        "201":
+          description: Cama creada, disponible
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Bed" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/beds/{id}/state:
+    post:
+      tags: [Camas]
+      summary: Cambia el estado de una cama libre (admissions.manage)
+      operationId: setBedState
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PathID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [state]
+              properties:
+                state: { type: string, enum: [available, cleaning, maintenance] }
+                note: { type: [string, "null"], maxLength: 300 }
+      responses:
+        "200":
+          description: Cama con su nuevo estado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Bed" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/encounters/{id}/bed:
+    put:
+      tags: [Camas]
+      summary: Ubica al paciente en una cama o lo traslada (admissions.manage)
+      description: >-
+        Solo hospitalización y urgencias. Si el paciente ya tiene cama es un traslado: pide
+        el motivo, cierra la estancia anterior y esa cama pasa a desinfección.
+      operationId: assignBed
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PathID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [bed_id]
+              properties:
+                bed_id: { type: string, format: uuid }
+                reason: { type: [string, "null"], maxLength: 300, description: Motivo del traslado; obligatorio si ya tiene cama }
+      responses:
+        "200":
+          description: Historia de camas de la atención, la actual primero
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Stay" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/encounters/{id}/stays:
+    get:
+      tags: [Camas]
+      summary: Historia de camas de una atención (a quien puede ver la atención)
+      operationId: encounterStays
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PathID" }]
+      responses:
+        "200":
+          description: Estancias, la más reciente primero
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Stay" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/reports/census:
+    get:
+      tags: [Camas]
+      summary: Censo diario por unidad (admissions.manage)
+      description: >-
+        Ingresos a cama, traslados, egresos y pacientes en cama al cierre del día de Colombia
+        (o ahora, si el día es hoy). La ocupación es pacientes en cama sobre camas activas.
+      operationId: census
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { name: date, in: query, required: true, schema: { type: string, format: date } }]
+      responses:
+        "200":
+          description: Una fila por unidad activa
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CensusRow" } }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
@@ -2291,6 +2480,74 @@ components:
         user_id: { type: string, format: uuid }
         full_name: { type: string }
         roles: { type: array, items: { $ref: "#/components/schemas/Role" } }
+    CareType:
+      type: string
+      enum: [adult, pediatric, obstetric, neonatal_basic, intermediate_adult, intensive_adult, intermediate_pediatric,
+        intensive_pediatric, intermediate_neonatal, intensive_neonatal, mental_health, emergency_observation]
+    Ward:
+      type: object
+      required: [id, code, name, care_type, complexity, active]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        care_type: { $ref: "#/components/schemas/CareType" }
+        complexity: { type: string, enum: [low, medium, high] }
+        active: { type: boolean }
+    Bed:
+      type: object
+      required: [id, ward_id, code, room, state, state_changed_at, active, occupant]
+      properties:
+        id: { type: string, format: uuid }
+        ward_id: { type: string, format: uuid }
+        code: { type: string }
+        room: { type: [string, "null"] }
+        state: { type: string, enum: [available, cleaning, maintenance, occupied] }
+        state_changed_at: { type: string, format: date-time }
+        active: { type: boolean }
+        occupant:
+          description: Quién la ocupa, para ubicarlo; nada clínico
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [encounter_id, admission_number, patient_id, full_name, document_type, document_number, since]
+              properties:
+                encounter_id: { type: string, format: uuid }
+                admission_number: { type: string }
+                patient_id: { type: string, format: uuid }
+                full_name: { type: string }
+                document_type: { type: string }
+                document_number: { type: string }
+                since: { type: string, format: date-time }
+    Stay:
+      type: object
+      required: [id, bed_id, bed_code, room, ward_name, started_at, started_by_name, transfer_reason, ended_at, end_reason]
+      properties:
+        id: { type: string, format: uuid }
+        bed_id: { type: string, format: uuid }
+        bed_code: { type: string }
+        room: { type: [string, "null"] }
+        ward_name: { type: string }
+        started_at: { type: string, format: date-time }
+        started_by_name: { type: string }
+        transfer_reason: { type: [string, "null"], description: Motivo, si llegó a esta cama por traslado }
+        ended_at: { type: [string, "null"], format: date-time }
+        end_reason: { type: [string, "null"], enum: [transfer, discharge, null] }
+    CensusRow:
+      type: object
+      required: [ward_id, ward_code, ward_name, care_type, beds, admissions, transfers_in, transfers_out, discharges, census, occupancy]
+      properties:
+        ward_id: { type: string, format: uuid }
+        ward_code: { type: string }
+        ward_name: { type: string }
+        care_type: { $ref: "#/components/schemas/CareType" }
+        beds: { type: integer, description: Camas activas }
+        admissions: { type: integer, description: Primera cama de la atención en el día }
+        transfers_in: { type: integer }
+        transfers_out: { type: integer }
+        discharges: { type: integer }
+        census: { type: integer, description: Pacientes en cama al cierre del día (o ahora) }
+        occupancy: { type: [number, "null"], description: census / beds, de 0 a 1 }
     Encounter:
       type: object
       required: [id, admission_number, patient_id, patient, site_id, scope, service, status, opened_at, closed_at, attended_at, care_team]

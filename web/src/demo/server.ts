@@ -6,6 +6,7 @@
 // Nada sale del navegador.
 import { scheduling, type Appointment, type Block, type ClinicService, type Room, type Unmet } from './scheduling'
 import { emergency, type DemoTargets, type DemoTriage } from './emergency'
+import { discharge, inpatient, type DemoBed, type DemoStay, type DemoWard } from './inpatient'
 import { orders, type DemoOrder, type DemoPrescription } from './orders'
 import { seed } from './seed'
 import { fillTemplate, TEMPLATES } from './templates'
@@ -226,6 +227,9 @@ export class Store {
   /** Registro profesional (ReTHUS) de los profesionales de la demo. */
   rethus = new Map<string, string>()
   triage: DemoTriage[] = []
+  wards: DemoWard[] = []
+  beds: DemoBed[] = []
+  stays: DemoStay[] = []
   /** Tiempos de atención de la sede para triage III, IV y V. */
   triageTargets = new Map<string, DemoTargets>()
 
@@ -678,6 +682,25 @@ export class DemoApi {
     })
     if (em) return json(em.status, em.body)
 
+    // Camas y censo
+    const inp = await inpatient({
+      db, site: p.site, me: me.id, is, at, q, body,
+      need: (perm) => this.need(p, perm),
+      view: (id) => {
+        const e = db.encounters.find((x) => x.id === id && x.site_id === p.site)
+        if (!e || (!this.can(me.id, 'admissions.manage', p.site) && !this.care(me.id, e.patient_id, p.site))) throw notFound()
+        return e
+      },
+      record: (action, type, id, patient) => this.record(p, action, type, id, patient),
+      name: (id) => this.name(id),
+      patient: (id) => {
+        const x = db.patients.find((y) => y.id === id)!
+        return { full_name: this.fullName(x), document_type: x.document_type, document_number: x.document_number }
+      },
+      error: (status, title, detail) => new HttpError(status, title, detail),
+    })
+    if (inp) return json(inp.status, inp.body)
+
     // Órdenes y fórmula médica
     const ord = await orders({
       db, site: p.site, siteName: db.sites.find((x) => x.id === p.site)?.name ?? '', me: me.id, is, at, q, body,
@@ -960,6 +983,7 @@ export class DemoApi {
       if (!e.team.some((m) => m.user_id === me.id && m.role === 'attending')) throw new HttpError(403, 'Solo el tratante cierra la atención')
       if (e.status !== 'open') throw new HttpError(409, 'La atención ya está cerrada')
       Object.assign(e, { status: 'closed', closed_at: now() })
+      discharge(db, e.id, e.closed_at!, me.id)
       this.record(p, 'encounters.close', 'encounter', e.id, e.patient_id)
       return json(200, this.encounterOut(e))
     }

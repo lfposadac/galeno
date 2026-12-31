@@ -45,8 +45,8 @@ Separar en servicios queda como opción para el día en que un módulo tenga una
 | `admissions` | Citas, admisiones por ámbito (consulta externa, urgencias, hospitalización), episodios de atención; número único de ingreso (`SEDE-AAAA-NNNNNN`, consecutivo por sede y año de Bogotá) y manilla con Code 128. Hoy vive en el paquete `encounters` | 1 |
 | `records` | Historia clínica: anamnesis, examen, diagnósticos CIE-10, plan, notas, adjuntos; órdenes CUPS y fórmula médica firmadas, con anulación motivada; correcciones sin borrar. Usa el aseguramiento por su interfaz para el tipo de usuario de la fórmula | 1 |
 | `interop` | RDA en FHIR R4 hacia la IHCE, terminologías, conversión y validación de recursos | 1 |
-| `emergency` | Triage, atención inicial, observación, remisión | 2 |
-| `inpatient` | Camas y censo, órdenes médicas, evolución, kárdex y notas de enfermería, epicrisis | 2 |
+| `emergency` | Triage, atención inicial, observación, remisión. El triage vive hoy en el paquete `encounters` | 2 |
+| `inpatient` | Camas y censo (hecho: unidades, estados de cama, estancias con traslados, egreso por trigger al cerrar la atención), órdenes médicas, evolución, kárdex y notas de enfermería, epicrisis | 2 |
 | `lab` | Órdenes de laboratorio, toma de muestras, resultados y validación, HL7 v2 con el LIS | 3 |
 | `pharmacy` | Dispensación, devoluciones, medicamentos de control especial, MIPRES | 3 |
 | `inventory` | Bodegas, lotes, vencimientos, movimientos y kárdex | 3 |

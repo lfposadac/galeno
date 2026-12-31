@@ -349,3 +349,31 @@ table.board tr.expand > td { background: var(--wash); }
 .targets-form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-end; }
 .targets-form .field { margin: 0; }
 .targets-form input { width: 5.5rem; }
+
+/* Mapa de camas. El estado va escrito en cada cama; el color de la franja lo refuerza. */
+.ward { margin: 1.5rem 0; }
+.ward-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; margin-bottom: 0.6rem; }
+.ward-head p { margin: 0; color: var(--muted); }
+.bed-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.6rem; }
+.bed { display: flex; flex-direction: column; gap: 0.1rem; background: var(--paper); border: 1px solid var(--line); border-left: 8px solid var(--line); border-radius: var(--radius); padding: 0.6rem 0.75rem; min-height: 6.5rem; }
+.bed .sub { color: var(--muted); font-size: 0.85rem; }
+.bed .link { align-self: flex-start; padding: 0.2rem 0; }
+.bed-top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.bed-code { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.bed-state { font-size: 0.85rem; font-weight: 700; }
+.bed-patient { font-weight: 600; }
+.bed.available { border-left-color: var(--ok); }
+.bed.available .bed-state { color: var(--ok); }
+.bed.occupied { border-left-color: var(--brand); background: #f3f8fd; }
+.bed.occupied .bed-state { color: var(--brand-dark); }
+.bed.cleaning { border-left-color: #e0c000; background: #fffbe0; }
+.bed.cleaning .bed-state { color: var(--warn); }
+.bed.maintenance { border-left-color: var(--muted); background: repeating-linear-gradient(135deg, #fff, #fff 8px, #f0f2f3 8px, #f0f2f3 16px); }
+.bed.maintenance .bed-state { color: #33414d; }
+.stays { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+.stays li { display: flex; flex-direction: column; padding: 0.5rem 0; border-top: 1px solid var(--line); }
+.stays li.past { color: var(--muted); }
+.stays .sub { font-size: 0.9rem; }
+table.numbers tbody th[scope="row"] { text-transform: none; letter-spacing: normal; font-size: 0.95rem; }
+table.numbers th[scope="row"] .sub { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); text-transform: none; letter-spacing: normal; }
+table.numbers tfoot th, table.numbers tfoot td { font-weight: 700; border-top: 2px solid var(--ink); }

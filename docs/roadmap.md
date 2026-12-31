@@ -29,8 +29,8 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 
 - [x] Triage con las cinco categorías de la Res. 5596 de 2015, reclasificación, tiempos de la sede, sala de espera e informe de tiempos (pendiente: archivo TGE195URGE de la Res. 373 de 2026 y pantalla pública de tiempos)
 - [ ] Escalas de riesgo (SOFA, APACHE II y las que se parametricen) calculadas desde datos registrados
-- [ ] Camas por grupos, subgrupos y complejidad; estados (disponible, ocupada, mantenimiento, desinfección) y mapa visual
-- [ ] Censo diario en línea, traslados con histórico y cobro sin duplicidades
+- [x] Camas por unidad, tipo de cuidado y complejidad; estados (disponible, ocupada, en desinfección, en mantenimiento) y mapa visual (pendiente: mapear los tipos de cuidado a la capacidad instalada que se declara en el REPS)
+- [x] Censo diario, asignación y traslados con histórico; el egreso al cerrar la atención libera la cama (pendiente: cobro de la estancia, que llega con facturación)
 - [ ] Órdenes médicas, administración de medicamentos y notas de enfermería
 - [ ] Epicrisis y egreso; indicadores de ocupación, giro de cama y estancia promedio
 - [ ] Accidentes de tránsito y eventos catastróficos: formularios de reclamación ante la ADRES y aseguradoras SOAT
