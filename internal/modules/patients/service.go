@@ -51,6 +51,7 @@ type Patient struct {
 	Phone            *string   `json:"phone"`
 	Email            *string   `json:"email"`
 	UpdatedAt        time.Time `json:"updated_at"`
+	HasPhoto         bool      `json:"has_photo"`
 }
 
 // Input es lo que se registra o actualiza.
@@ -168,12 +169,13 @@ func checkDocumentType(ctx context.Context, tx pgx.Tx, in Input) error {
 }
 
 const cols = `id, document_type, document_number, first_name, middle_name, first_surname, second_surname,
-	to_char(birth_date, 'YYYY-MM-DD'), sex, country_code, municipality_code, address, phone, email, updated_at`
+	to_char(birth_date, 'YYYY-MM-DD'), sex, country_code, municipality_code, address, phone, email, updated_at,
+	EXISTS (SELECT 1 FROM patients.photos ph WHERE ph.patient_id = patients.id)`
 
 func scan(r pgx.Row) (Patient, error) {
 	var p Patient
 	err := r.Scan(&p.ID, &p.DocumentType, &p.DocumentNumber, &p.FirstName, &p.MiddleName, &p.FirstSurname, &p.SecondSurname,
-		&p.BirthDate, &p.Sex, &p.CountryCode, &p.MunicipalityCode, &p.Address, &p.Phone, &p.Email, &p.UpdatedAt)
+		&p.BirthDate, &p.Sex, &p.CountryCode, &p.MunicipalityCode, &p.Address, &p.Phone, &p.Email, &p.UpdatedAt, &p.HasPhoto)
 	return p, err
 }
 
@@ -279,6 +281,7 @@ type Summary struct {
 	FullName       string `json:"full_name"`
 	BirthDate      string `json:"birth_date"`
 	Sex            string `json:"sex"`
+	HasPhoto       bool   `json:"has_photo"`
 }
 
 // Search busca por documento exacto o por nombre (sin tildes, desde el
@@ -302,14 +305,15 @@ func (s *Service) Search(ctx context.Context, actor, docType, docNumber, name st
 	var out []Summary
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT id, document_type, document_number,
-			concat_ws(' ', first_name, middle_name, first_surname, second_surname), to_char(birth_date, 'YYYY-MM-DD'), sex
+			concat_ws(' ', first_name, middle_name, first_surname, second_surname), to_char(birth_date, 'YYYY-MM-DD'), sex,
+			EXISTS (SELECT 1 FROM patients.photos ph WHERE ph.patient_id = patients.id)
 			FROM patients.patients WHERE `+where+` ORDER BY first_surname, first_name LIMIT 20`, arg...)
 		if err != nil {
 			return err
 		}
 		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Summary, error) {
 			var p Summary
-			err := r.Scan(&p.ID, &p.DocumentType, &p.DocumentNumber, &p.FullName, &p.BirthDate, &p.Sex)
+			err := r.Scan(&p.ID, &p.DocumentType, &p.DocumentNumber, &p.FullName, &p.BirthDate, &p.Sex, &p.HasPhoto)
 			return p, err
 		})
 		if err != nil {
@@ -330,11 +334,11 @@ type Consent struct {
 	RecordedAt time.Time `json:"recorded_at"`
 }
 
-var purposes = map[string]bool{"care": true, "interoperability": true, "contact": true, "research": true}
+var purposes = map[string]bool{"care": true, "interoperability": true, "contact": true, "research": true, "photo": true}
 
 func (s *Service) RecordConsent(ctx context.Context, actor, patientID, purpose string, granted bool) (Consent, error) {
 	if !purposes[purpose] {
-		return Consent{}, bad("finalidad", "care, interoperability, contact o research")
+		return Consent{}, bad("finalidad", "care, interoperability, contact, research o photo")
 	}
 	out := Consent{Purpose: purpose, Granted: granted}
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
@@ -346,6 +350,18 @@ func (s *Service) RecordConsent(ctx context.Context, actor, patientID, purpose s
 		}
 		if err != nil {
 			return err
+		}
+		if purpose == "photo" && !granted {
+			// Sin autorización no se guarda la foto: revocarla la borra.
+			tag, err := tx.Exec(ctx, `DELETE FROM patients.photos WHERE patient_id = $1`, patientID)
+			if err != nil {
+				return err
+			}
+			if tag.RowsAffected() > 0 {
+				if err := record(ctx, tx, actor, "patients.photo_delete", patientID); err != nil {
+					return err
+				}
+			}
 		}
 		return record(ctx, tx, actor, "patients.consent", patientID)
 	})
@@ -384,14 +400,15 @@ func (s *Service) Summaries(ctx context.Context, ids []string) (map[string]Summa
 		return out, nil
 	}
 	rows, err := s.db.Query(ctx, `SELECT id, document_type, document_number,
-		concat_ws(' ', first_name, middle_name, first_surname, second_surname), to_char(birth_date, 'YYYY-MM-DD'), sex
+		concat_ws(' ', first_name, middle_name, first_surname, second_surname), to_char(birth_date, 'YYYY-MM-DD'), sex,
+			EXISTS (SELECT 1 FROM patients.photos ph WHERE ph.patient_id = patients.id)
 		FROM patients.patients WHERE id = ANY($1::uuid[])`, ids)
 	if err != nil {
 		return nil, err
 	}
 	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Summary, error) {
 		var p Summary
-		err := r.Scan(&p.ID, &p.DocumentType, &p.DocumentNumber, &p.FullName, &p.BirthDate, &p.Sex)
+		err := r.Scan(&p.ID, &p.DocumentType, &p.DocumentNumber, &p.FullName, &p.BirthDate, &p.Sex, &p.HasPhoto)
 		return p, err
 	})
 	for _, p := range list {

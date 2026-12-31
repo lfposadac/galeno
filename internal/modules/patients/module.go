@@ -2,7 +2,9 @@ package patients
 
 import (
 	"log/slog"
+	"mime"
 	"net/http"
+	"strconv"
 
 	"github.com/jackc/pgx/v5"
 
@@ -32,6 +34,9 @@ func (m *Module) Routes() []httpx.Route {
 		{Method: "POST", Path: "/v1/patients", Handler: m.guard.Require(access.PatientsRegister, m.register)},
 		{Method: "GET", Path: "/v1/patients/{id}", Handler: m.guard.Require(access.PatientsRead, m.get)},
 		{Method: "PUT", Path: "/v1/patients/{id}", Handler: m.guard.Require(access.PatientsRegister, m.update)},
+		{Method: "GET", Path: "/v1/patients/{id}/photo", Handler: m.guard.Require(access.PatientsRead, m.photo)},
+		{Method: "PUT", Path: "/v1/patients/{id}/photo", Handler: m.guard.Require(access.PatientsRegister, m.savePhoto)},
+		{Method: "DELETE", Path: "/v1/patients/{id}/photo", Handler: m.guard.Require(access.PatientsRegister, m.deletePhoto)},
 		{Method: "GET", Path: "/v1/patients/{id}/consents", Handler: m.guard.Require(access.PatientsRead, m.consents)},
 		{Method: "POST", Path: "/v1/patients/{id}/consents", Handler: m.guard.Require(access.PatientsRegister, m.recordConsent)},
 	}
@@ -159,4 +164,49 @@ func (m *Module) recordConsent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusCreated, out)
+}
+
+func (m *Module) photo(w http.ResponseWriter, r *http.Request) {
+	id, err := httpx.PathID(r, "id")
+	if err == nil {
+		var img []byte
+		if img, err = m.svc.Photo(r.Context(), actor(r), id); err == nil {
+			w.Header().Set("Content-Type", "image/jpeg")
+			// Es un dato personal: que no quede en cachés compartidas ni en el disco del navegador.
+			w.Header().Set("Cache-Control", "private, no-store")
+			w.Header().Set("Content-Length", strconv.Itoa(len(img)))
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(img)
+			return
+		}
+	}
+	httpx.Fail(w, r, m.log, err)
+}
+
+func (m *Module) savePhoto(w http.ResponseWriter, r *http.Request) {
+	id, err := httpx.PathID(r, "id")
+	if err == nil {
+		switch ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); ct {
+		case "image/jpeg", "image/png":
+			body := http.MaxBytesReader(w, r.Body, MaxPhotoUpload)
+			if err = m.svc.SavePhoto(r.Context(), actor(r), id, body); err == nil {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+		default:
+			err = errPhotoType
+		}
+	}
+	httpx.Fail(w, r, m.log, err)
+}
+
+func (m *Module) deletePhoto(w http.ResponseWriter, r *http.Request) {
+	id, err := httpx.PathID(r, "id")
+	if err == nil {
+		if err = m.svc.DeletePhoto(r.Context(), actor(r), id); err == nil {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+	}
+	httpx.Fail(w, r, m.log, err)
 }

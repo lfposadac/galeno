@@ -407,6 +407,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/patients/{id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Foto del paciente (patients.read). Queda en la bitácora */
+        get: operations["getPatientPhoto"];
+        /**
+         * Toma o reemplaza la foto (patients.register)
+         * @description Exige la autorización vigente del paciente para la finalidad `photo` (la foto es opcional y se trata como dato sensible); revocarla borra la foto. Acepta JPEG o PNG de hasta 5 MB y entre 64 y 8 000 px por lado. El servidor revisa el contenido (no solo el Content-Type), aplica la orientación EXIF, la reduce a 480 px por lado y la guarda como un JPEG nuevo, sin metadatos.
+         */
+        put: operations["putPatientPhoto"];
+        post?: never;
+        /** Quita la foto (patients.register) */
+        delete: operations["deletePatientPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/patients/{id}/consents": {
         parameters: {
             query?: never;
@@ -1159,6 +1181,8 @@ export interface components {
             id: string;
             /** Format: date-time */
             updated_at: string;
+            /** @description Si tiene foto en /v1/patients/{id}/photo */
+            has_photo: boolean;
         };
         PatientSummary: {
             /** Format: uuid */
@@ -1169,6 +1193,7 @@ export interface components {
             /** Format: date */
             birth_date: string;
             sex: string;
+            has_photo: boolean;
         };
         ClinicService: {
             /** Format: uuid */
@@ -1324,7 +1349,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            purpose: "care" | "interoperability" | "contact" | "research";
+            purpose: "care" | "interoperability" | "contact" | "research" | "photo";
             granted: boolean;
             /** Format: date-time */
             recorded_at: string;
@@ -1372,6 +1397,7 @@ export interface components {
                 birth_date: string;
                 /** @enum {string} */
                 sex: "M" | "F" | "I";
+                has_photo: boolean;
             };
             /** Format: uuid */
             site_id: string;
@@ -2256,6 +2282,95 @@ export interface operations {
             409: components["responses"]["Problem"];
         };
     };
+    getPatientPhoto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description JPEG de máximo 480 px por lado, sin metadatos. Se sirve con Cache-Control private, no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    putPatientPhoto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+                "image/png": string;
+            };
+        };
+        responses: {
+            /** @description Guardada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            415: components["responses"]["Problem"];
+        };
+    };
+    deletePatientPhoto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Quitada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
     patientConsents: {
         parameters: {
             query?: never;
@@ -2300,7 +2415,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    purpose: "care" | "interoperability" | "contact" | "research";
+                    purpose: "care" | "interoperability" | "contact" | "research" | "photo";
                     granted: boolean;
                 };
             };

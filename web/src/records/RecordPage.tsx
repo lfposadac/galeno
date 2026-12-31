@@ -25,7 +25,8 @@ export function RecordPage() {
     <section>
       {p && (
         <PatientBanner name={[p.first_name, p.middle_name, p.first_surname, p.second_surname].filter(Boolean).join(' ')}
-          documentType={p.document_type} documentNumber={p.document_number} birthDate={p.birth_date} sex={p.sex}>
+          documentType={p.document_type} documentNumber={p.document_number} birthDate={p.birth_date} sex={p.sex}
+          patientId={p.id} hasPhoto={p.has_photo}>
           <span>{t('Historia clínica')}</span>
         </PatientBanner>
       )}

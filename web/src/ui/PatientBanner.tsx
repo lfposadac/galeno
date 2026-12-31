@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { PatientPhoto } from '../patients/PatientPhoto'
 import { formatDate, t } from '../i18n'
 
 /** Años cumplidos a una fecha civil (AAAA-MM-DD). */
@@ -22,10 +23,14 @@ export function PatientBanner(props: {
   documentNumber: string
   birthDate?: string
   sex?: string
+  /** Con el id, la banda muestra la foto para reconocer al paciente. */
+  patientId?: string
+  hasPhoto?: boolean
   children?: ReactNode
 }) {
   return (
     <section className="patient-banner" aria-label={t('Paciente')}>
+      {props.patientId && <PatientPhoto patientId={props.patientId} hasPhoto={!!props.hasPhoto} size={56} />}
       <div className="who">
         <h1>{props.name}</h1>
         <dl>

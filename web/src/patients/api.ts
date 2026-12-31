@@ -11,4 +11,4 @@ export function useDocumentTypes() {
   })
 }
 
-export const purposes = ['care', 'interoperability', 'contact', 'research'] as const
+export const purposes = ['care', 'interoperability', 'contact', 'research', 'photo'] as const

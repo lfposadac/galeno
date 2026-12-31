@@ -11,6 +11,7 @@ import { OpenEncounter } from '../encounters/OpenEncounter'
 import { PatientAppointments } from '../scheduling/PatientAppointments'
 import { Coverage } from './Coverage'
 import { PatientForm } from './PatientForm'
+import { PhotoControls } from './PatientPhoto'
 
 const purposeLabel = (p: (typeof purposes)[number]) =>
   ({
@@ -18,6 +19,7 @@ const purposeLabel = (p: (typeof purposes)[number]) =>
     interoperability: t('Intercambio con otros prestadores (IHCE)'),
     contact: t('Contacto y recordatorios'),
     research: t('Investigación'),
+    photo: t('Foto para identificarlo (opcional)'),
   })[p]
 
 export function PatientPage() {
@@ -46,7 +48,14 @@ export function PatientPage() {
   const consent = useMutation({
     mutationFn: async (body: { purpose: (typeof purposes)[number]; granted: boolean }) =>
       unwrap(await api.POST('/v1/patients/{id}/consents', { params: path, body })),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['patient', site, id, 'consents'] }),
+    onSuccess: (_, v) => {
+      void client.invalidateQueries({ queryKey: ['patient', site, id, 'consents'] })
+      // Revocar la autorización de la foto la borra en el servidor.
+      if (v.purpose === 'photo' && !v.granted) {
+        void client.invalidateQueries({ queryKey: ['patient', site, id] })
+        void client.invalidateQueries({ queryKey: ['photo', site, id] })
+      }
+    },
   })
 
   if (patient.isPending) return <Loading />
@@ -57,9 +66,14 @@ export function PatientPage() {
 
   return (
     <section>
-      <PatientBanner name={fullName} documentType={p.document_type} documentNumber={p.document_number} birthDate={p.birth_date} sex={p.sex} />
+      <PatientBanner name={fullName} documentType={p.document_type} documentNumber={p.document_number} birthDate={p.birth_date} sex={p.sex}
+        patientId={id} hasPhoto={p.has_photo} />
       <div className="actionbar">
-        <span />
+        {can('patients.register') ? (
+          <PhotoControls patientId={id} hasPhoto={p.has_photo} allowed={decision('photo')?.granted === true} />
+        ) : (
+          <span />
+        )}
         <div className="actions">
           {can('clinical.read') && <Link className="button" to={`/patients/${id}/record`}>{t('Historia clínica')}</Link>}
           {can('patients.register') && !editing && <button type="button" onClick={() => setEditing(true)}>{t('Editar datos')}</button>}

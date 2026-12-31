@@ -45,7 +45,7 @@ export function EncounterPage() {
   return (
     <section>
       <PatientBanner name={e.patient.full_name} documentType={e.patient.document_type} documentNumber={e.patient.document_number}
-        birthDate={e.patient.birth_date} sex={e.patient.sex}>
+        birthDate={e.patient.birth_date} sex={e.patient.sex} patientId={e.patient_id} hasPhoto={e.patient.has_photo}>
         <span className={`status ${open ? 'open' : 'closed'}`}>{open ? t('Atención abierta') : t('Atención cerrada')}</span>
         <span>
           {e.service} · {scopeLabel(e.scope)}

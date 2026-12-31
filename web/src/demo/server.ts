@@ -126,7 +126,7 @@ export interface Emergency {
 export interface Consent {
   id: string
   patient_id: string
-  purpose: 'care' | 'interoperability' | 'contact' | 'research'
+  purpose: 'care' | 'interoperability' | 'contact' | 'research' | 'photo'
   granted: boolean
   recorded_at: string
 }
@@ -212,6 +212,8 @@ export class Store {
   audit: AuditEntry[] = []
   outbox = { pending: 0, sent: 0, dead: 0 }
   admissionCounters = new Map<string, number>()
+  /** Fotos de pacientes: solo en la memoria de esta pestaña. */
+  photos = new Map<string, ArrayBuffer>()
 
   /** Número de ingreso CODIGO-SEDE-AAAA-NNNNNN, consecutivo por sede y año de Bogotá (como el servidor). */
   nextAdmission(siteId: string, at: string): string {
@@ -244,6 +246,22 @@ const bad = (title: string, detail = '') => new HttpError(400, title, detail)
 function json(status: number, body?: unknown): Response {
   if (status === 204) return new Response(null, { status })
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+/**
+ * Como el servidor: gira según EXIF, reduce a 480 px por lado y vuelve a
+ * codificar en JPEG, lo que borra los metadatos. Donde no hay canvas (pruebas
+ * en Node) se guarda tal cual.
+ */
+async function reencodePhoto(bytes: Uint8Array, type: string): Promise<ArrayBuffer> {
+  const copy = bytes.slice().buffer
+  if (typeof createImageBitmap !== 'function' || typeof OffscreenCanvas === 'undefined') return copy
+  const bitmap = await createImageBitmap(new Blob([copy], { type }), { imageOrientation: 'from-image' })
+  const scale = Math.min(1, 480 / Math.max(bitmap.width, bitmap.height))
+  const canvas = new OffscreenCanvas(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale))
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  bitmap.close()
+  return (await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.85 })).arrayBuffer()
 }
 
 export const DEMO_PASSWORD = 'demo-galeno-2026'
@@ -324,7 +342,11 @@ export class DemoApi {
   }
 
   private summary(p: Patient) {
-    return { id: p.id, document_type: p.document_type, document_number: p.document_number, full_name: this.fullName(p), birth_date: p.birth_date, sex: p.sex }
+    return { id: p.id, document_type: p.document_type, document_number: p.document_number, full_name: this.fullName(p), birth_date: p.birth_date, sex: p.sex, has_photo: this.db.photos.has(p.id) }
+  }
+
+  private patientOut(p: Patient) {
+    return { ...p, has_photo: this.db.photos.has(p.id) }
   }
 
   private encounterOut(e: Encounter) {
@@ -332,7 +354,7 @@ export class DemoApi {
     const { team, ...rest } = e
     return {
       ...rest,
-      patient: { document_type: p.document_type, document_number: p.document_number, full_name: this.fullName(p), birth_date: p.birth_date, sex: p.sex },
+      patient: { document_type: p.document_type, document_number: p.document_number, full_name: this.fullName(p), birth_date: p.birth_date, sex: p.sex, has_photo: this.db.photos.has(p.id) },
       care_team: team.map((m) => ({ user_id: m.user_id, full_name: this.name(m.user_id), role: m.role })),
     }
   }
@@ -703,14 +725,42 @@ export class DemoApi {
       const full: Patient = { ...pt, id: db.id(), updated_at: now() }
       db.patients.push(full)
       this.record(p, 'patients.create', 'patient', full.id, full.id)
-      return json(201, full)
+      return json(201, this.patientOut(full))
     }
     if (is('GET', '/v1/patients/:id')) {
       this.need(p, 'patients.read')
       const pt = db.patients.find((x) => x.id === at(2))
       if (!pt) throw notFound()
       this.record(p, 'patients.read', 'patient', pt.id, pt.id)
-      return json(200, pt)
+      return json(200, this.patientOut(pt))
+    }
+    if (is('GET', '/v1/patients/:id/photo')) {
+      this.need(p, 'patients.read')
+      const photo = db.photos.get(at(2))
+      if (!photo) throw new HttpError(404, 'Sin foto')
+      this.record(p, 'patients.photo_read', 'patient', at(2), at(2))
+      return new Response(photo, { status: 200, headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' } })
+    }
+    if (is('PUT', '/v1/patients/:id/photo')) {
+      this.need(p, 'patients.register')
+      if (!db.patients.some((x) => x.id === at(2))) throw notFound()
+      const photoConsent = db.consents.filter((c) => c.patient_id === at(2) && c.purpose === 'photo').at(-1)
+      if (!photoConsent?.granted) throw new HttpError(409, 'El paciente no ha autorizado la foto', 'Registra primero su autorización para la foto: es un dato sensible y es opcional')
+      const type = (req.headers.get('Content-Type') ?? '').split(';')[0]!.trim()
+      const bytes = new Uint8Array(await req.arrayBuffer())
+      if (bytes.length > 5 * 1024 * 1024) throw new HttpError(413, 'La foto es muy pesada', 'Máximo 5 MB')
+      const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8
+      const isPng = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
+      if (!((type === 'image/jpeg' && isJpeg) || (type === 'image/png' && isPng))) throw new HttpError(415, 'Formato de imagen no admitido', 'Sube una foto JPEG o PNG')
+      db.photos.set(at(2), await reencodePhoto(bytes, type))
+      this.record(p, 'patients.photo_set', 'patient', at(2), at(2))
+      return json(204)
+    }
+    if (is('DELETE', '/v1/patients/:id/photo')) {
+      this.need(p, 'patients.register')
+      if (!db.photos.delete(at(2))) throw new HttpError(404, 'Sin foto')
+      this.record(p, 'patients.photo_delete', 'patient', at(2), at(2))
+      return json(204)
     }
     if (is('PUT', '/v1/patients/:id')) {
       this.need(p, 'patients.register')
@@ -718,7 +768,7 @@ export class DemoApi {
       if (!pt) throw notFound()
       Object.assign(pt, this.validPatient(await body<Partial<Patient>>()), { updated_at: now() })
       this.record(p, 'patients.update', 'patient', pt.id, pt.id)
-      return json(200, pt)
+      return json(200, this.patientOut(pt))
     }
     if (is('GET', '/v1/patients/:id/consents')) {
       this.need(p, 'patients.read')
@@ -730,7 +780,8 @@ export class DemoApi {
       this.need(p, 'patients.register')
       if (!db.patients.some((x) => x.id === at(2))) throw notFound()
       const { purpose, granted } = await body<{ purpose: Consent['purpose']; granted: boolean }>()
-      if (!['care', 'interoperability', 'contact', 'research'].includes(purpose)) throw bad('Finalidad inválida')
+      if (!['care', 'interoperability', 'contact', 'research', 'photo'].includes(purpose)) throw bad('Finalidad inválida')
+      if (purpose === 'photo' && !granted && db.photos.delete(at(2))) this.record(p, 'patients.photo_delete', 'patient', at(2), at(2))
       const c: Consent = { id: db.id(), patient_id: at(2), purpose, granted: Boolean(granted), recorded_at: now() }
       db.consents.push(c)
       this.record(p, 'patients.consent', 'consent', c.id, c.patient_id)

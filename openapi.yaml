@@ -581,6 +581,66 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /v1/patients/{id}/photo:
+    get:
+      tags: [Pacientes]
+      summary: Foto del paciente (patients.read). Queda en la bitácora
+      operationId: getPatientPhoto
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: JPEG de máximo 480 px por lado, sin metadatos. Se sirve con Cache-Control private, no-store
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [Pacientes]
+      summary: Toma o reemplaza la foto (patients.register)
+      description: >
+        Exige la autorización vigente del paciente para la finalidad `photo` (la foto es opcional y se trata como
+        dato sensible); revocarla borra la foto. Acepta JPEG o PNG de hasta 5 MB y entre 64 y 8 000 px por lado. El servidor revisa el contenido (no solo el
+        Content-Type), aplica la orientación EXIF, la reduce a 480 px por lado y la guarda como un JPEG nuevo, sin
+        metadatos.
+      operationId: putPatientPhoto
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+      responses:
+        "204": { description: Guardada }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+        "415": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [Pacientes]
+      summary: Quita la foto (patients.register)
+      operationId: deletePatientPhoto
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Quitada }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /v1/patients/{id}/consents:
     get:
       tags: [Pacientes]
@@ -612,7 +672,7 @@ paths:
               additionalProperties: false
               required: [purpose, granted]
               properties:
-                purpose: { type: string, enum: [care, interoperability, contact, research] }
+                purpose: { type: string, enum: [care, interoperability, contact, research, photo] }
                 granted: { type: boolean }
       responses:
         "201":
@@ -1679,13 +1739,14 @@ components:
       allOf:
         - $ref: "#/components/schemas/PatientInput"
         - type: object
-          required: [id, updated_at]
+          required: [id, updated_at, has_photo]
           properties:
             id: { type: string, format: uuid }
             updated_at: { type: string, format: date-time }
+            has_photo: { type: boolean, description: "Si tiene foto en /v1/patients/{id}/photo" }
     PatientSummary:
       type: object
-      required: [id, document_type, document_number, full_name, birth_date, sex]
+      required: [id, document_type, document_number, full_name, birth_date, sex, has_photo]
       properties:
         id: { type: string, format: uuid }
         document_type: { type: string }
@@ -1693,6 +1754,7 @@ components:
         full_name: { type: string }
         birth_date: { type: string, format: date }
         sex: { type: string }
+        has_photo: { type: boolean }
     ClinicService:
       type: object
       required: [id, name, reps_code, active]
@@ -1837,7 +1899,7 @@ components:
       required: [id, purpose, granted, recorded_at]
       properties:
         id: { type: string, format: uuid }
-        purpose: { type: string, enum: [care, interoperability, contact, research] }
+        purpose: { type: string, enum: [care, interoperability, contact, research, photo] }
         granted: { type: boolean }
         recorded_at: { type: string, format: date-time }
     PractitionerInput:
@@ -1882,13 +1944,14 @@ components:
         patient:
           type: object
           description: Lo justo para reconocer al paciente en una lista de trabajo y en la banda del paciente
-          required: [document_type, document_number, full_name, birth_date, sex]
+          required: [document_type, document_number, full_name, birth_date, sex, has_photo]
           properties:
             document_type: { type: string }
             document_number: { type: string }
             full_name: { type: string }
             birth_date: { type: string, format: date }
             sex: { type: string, enum: [M, F, I] }
+            has_photo: { type: boolean }
         site_id: { type: string, format: uuid }
         scope: { type: string, enum: [outpatient, emergency, inpatient] }
         service: { type: string }

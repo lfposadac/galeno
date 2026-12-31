@@ -170,4 +170,38 @@ describe('la API de la demo de Galeno', () => {
     const last = Math.max(...sorted.filter((e) => e.admission_number.startsWith(next.data.admission_number.slice(0, -6))).map((e) => Number(e.admission_number.slice(-6))))
     expect(Number(next.data.admission_number.slice(-6))).toBe(last + 1)
   })
+
+  it('admisiones toma la foto del paciente; se revisa el contenido, no solo el tipo declarado', async () => {
+    const adm = await signIn('admisiones@clinica.example')
+    const doctor = await signIn('medica@clinica.example')
+    const rosa = (await call<(Summary & { has_photo: boolean })[]>('GET', '/v1/patients?name=rosa', adm)).data[0]!
+    expect(rosa.has_photo).toBe(false)
+    const put = (s: { token: string; site: string }, type: string, bytes: Uint8Array) =>
+      demoFetch(new Request(`${base}/v1/patients/${rosa.id}/photo`, {
+        method: 'PUT', body: bytes.slice().buffer,
+        headers: { Authorization: `Bearer ${s.token}`, 'X-Site-ID': s.site, 'Content-Type': type },
+      }))
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46])
+    expect((await put(doctor, 'image/jpeg', jpeg)).status).toBe(403)
+    expect((await put(adm, 'image/jpeg', jpeg)).status).toBe(409)
+    const consent = (granted: boolean) => call('POST', `/v1/patients/${rosa.id}/consents`, { ...adm, body: { purpose: 'photo', granted } })
+    expect((await consent(true)).status).toBe(201)
+    expect((await put(adm, 'image/svg+xml', new TextEncoder().encode('<svg onload=alert(1)>'))).status).toBe(415)
+    expect((await put(adm, 'image/jpeg', new TextEncoder().encode('<svg onload=alert(1)>'))).status).toBe(415)
+    expect((await put(adm, 'image/jpeg', jpeg)).status).toBe(204)
+
+    const encounter = (await call<{ patient: { has_photo: boolean } }[]>('GET', '/v1/encounters/mine', doctor)).data
+    expect(encounter.some((e) => e.patient.has_photo)).toBe(true)
+    const photo = await demoFetch(new Request(`${base}/v1/patients/${rosa.id}/photo`, {
+      headers: { Authorization: `Bearer ${doctor.token}`, 'X-Site-ID': doctor.site },
+    }))
+    expect(photo.status).toBe(200)
+    expect(photo.headers.get('Cache-Control')).toBe('private, no-store')
+    expect(new Uint8Array(await photo.arrayBuffer()).slice(0, 2)).toEqual(new Uint8Array([0xff, 0xd8]))
+
+    expect((await consent(false)).status).toBe(201)
+    const after = (await call<{ has_photo: boolean }>('GET', `/v1/patients/${rosa.id}`, adm)).data
+    expect(after.has_photo).toBe(false)
+  })
 })
+
