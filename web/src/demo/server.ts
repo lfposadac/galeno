@@ -7,6 +7,7 @@
 import { scheduling, type Appointment, type Block, type ClinicService, type Room, type Unmet } from './scheduling'
 import { orders, type DemoOrder, type DemoPrescription } from './orders'
 import { seed } from './seed'
+import { fillTemplate, TEMPLATES } from './templates'
 
 export type Role =
   | 'doctor' | 'nurse' | 'nursing_assistant' | 'lab_scientist' | 'pharmacist' | 'admissions' | 'billing'
@@ -111,6 +112,8 @@ export interface Note {
   signed_at: string | null
   supersedes: string | null
   amend_reason: string | null
+  template?: { code: string; version: number } | null
+  fields?: Record<string, string> | null
 }
 export interface Emergency {
   id: string
@@ -371,6 +374,8 @@ export class DemoApi {
       author_name: this.name(n.author_id),
       diagnoses: n.diagnoses.map((d) => ({ ...d, description: desc(d.code) })),
       superseded_by: this.db.notes.find((x) => x.supersedes === n.id)?.id ?? null,
+      template: n.template ?? null,
+      fields: n.fields ?? null,
     }
   }
 
@@ -397,7 +402,7 @@ export class DemoApi {
 
   // ---------- notas ----------
 
-  private noteInput(body: { content?: Record<string, unknown>; diagnoses?: Diagnosis[] }) {
+  private noteInput(body: { content?: Record<string, unknown>; diagnoses?: Diagnosis[]; template?: { code: string; version: number } | null; fields?: Record<string, unknown> }, kind: Note['kind']) {
     const content: Record<string, string> = {}
     for (const [k, v] of Object.entries(body.content ?? {})) {
       if (!SECTIONS.has(k)) throw bad('Sección desconocida', k)
@@ -409,7 +414,16 @@ export class DemoApi {
       return { code: d.code, role: d.role, type: d.type }
     })
     if (diagnoses.filter((d) => d.role === 'principal').length > 1) throw bad('Solo un diagnóstico principal')
-    return { content, diagnoses }
+    if (!body.template) {
+      if (body.fields && Object.keys(body.fields).length) throw bad('Campos sin modelo', 'Elige el modelo de historia que los define')
+      return { content, diagnoses, template: null, fields: null }
+    }
+    const tpl = TEMPLATES.find((x) => x.code === body.template!.code && x.version === body.template!.version)
+    if (!tpl) throw bad('Modelo de historia no encontrado')
+    if (!tpl.active) throw bad('Ese modelo de historia fue retirado', 'Usa la versión vigente')
+    if (tpl.kind !== kind) throw bad('El modelo no corresponde a este tipo de nota')
+    const fields = fillTemplate(tpl, body.fields ?? {}, (title, detail) => bad(title, detail))
+    return { content, diagnoses, template: { code: tpl.code, version: tpl.version }, fields }
   }
 
   private writePermission(kind: Note['kind']) {
@@ -617,6 +631,17 @@ export class DemoApi {
     // Referencias
     if (is('GET', '/v1/reference/document-types')) {
       return json(200, DOCUMENT_TYPES.map(([code, name, numeric]) => ({ code, name, numeric, source: 'TipoIdPISIS; Circular 24 de 2019' })))
+    }
+    if (is('GET', '/v1/templates')) {
+      this.need(p, 'patients.read')
+      const kind = q('kind')
+      return json(200, TEMPLATES.filter((x) => x.active && (!kind || x.kind === kind)))
+    }
+    if (is('GET', '/v1/templates/:code/versions/:version')) {
+      this.need(p, 'patients.read')
+      const tpl = TEMPLATES.find((x) => x.code === at(2) && x.version === Number(at(4)))
+      if (!tpl) throw notFound()
+      return json(200, tpl)
     }
     if (is('GET', '/v1/reference/icd10')) {
       this.need(p, 'patients.read')
@@ -918,7 +943,7 @@ export class DemoApi {
       this.need(p, this.writePermission(input.kind))
       if (e.status !== 'open') throw new HttpError(409, 'La atención está cerrada')
       if (!e.team.some((m) => m.user_id === me.id)) throw new HttpError(403, 'Solo el equipo tratante escribe en esta atención')
-      const n: Note = { id: db.id(), encounter_id: e.id, patient_id: e.patient_id, author_id: me.id, kind: input.kind, ...this.noteInput(input), status: 'draft', created_at: now(), signed_at: null, supersedes: null, amend_reason: null }
+      const n: Note = { id: db.id(), encounter_id: e.id, patient_id: e.patient_id, author_id: me.id, kind: input.kind, ...this.noteInput(input, input.kind), status: 'draft', created_at: now(), signed_at: null, supersedes: null, amend_reason: null }
       db.notes.push(n)
       this.record(p, 'records.draft', 'clinical_note', n.id, n.patient_id)
       return json(201, this.noteOut(n))
@@ -938,7 +963,7 @@ export class DemoApi {
       const n = note(at(2))
       if (n.author_id !== me.id) throw new HttpError(403, 'Solo el autor modifica o firma su borrador')
       if (n.status !== 'draft') throw new HttpError(409, 'Una nota firmada no se modifica', 'Corrígela con una nota nueva que la reemplace')
-      Object.assign(n, this.noteInput(await body()))
+      Object.assign(n, this.noteInput(await body(), n.kind))
       this.record(p, 'records.draft_update', 'clinical_note', n.id, n.patient_id)
       return json(200, this.noteOut(n))
     }
@@ -963,7 +988,7 @@ export class DemoApi {
       const input = await body<{ reason?: string; content?: Record<string, unknown>; diagnoses?: Diagnosis[] }>()
       const reason = (input.reason ?? '').trim()
       if (reason.length < 10 || reason.length > 500) throw bad('Explica la corrección', 'Entre 10 y 500 caracteres')
-      const amended: Note = { ...n, id: db.id(), ...this.noteInput(input), status: 'draft', created_at: now(), signed_at: null, supersedes: n.id, amend_reason: reason }
+      const amended: Note = { ...n, id: db.id(), ...this.noteInput(input, n.kind), status: 'draft', created_at: now(), signed_at: null, supersedes: n.id, amend_reason: reason }
       db.notes.push(amended)
       this.record(p, 'records.amend', 'clinical_note', amended.id, n.patient_id, reason)
       return json(201, this.noteOut(amended))

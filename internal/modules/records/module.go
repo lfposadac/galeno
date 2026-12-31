@@ -3,6 +3,7 @@ package records
 import (
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"github.com/lfposadac/galeno/internal/modules/access"
 	"github.com/lfposadac/galeno/internal/platform/httpx"
@@ -35,6 +36,8 @@ func (m *Module) Routes() []httpx.Route {
 		{Method: "POST", Path: "/v1/notes/{id}/sign", Handler: g(access.PatientsRead, m.sign)},
 		{Method: "POST", Path: "/v1/notes/{id}/amend", Handler: g(access.PatientsRead, m.amend)},
 		{Method: "GET", Path: "/v1/patients/{id}/record", Handler: g(access.ClinicalRead, m.record)},
+		{Method: "GET", Path: "/v1/templates", Handler: g(access.PatientsRead, m.templates)},
+		{Method: "GET", Path: "/v1/templates/{code}/versions/{version}", Handler: g(access.PatientsRead, m.templateVersion)},
 		{Method: "GET", Path: "/v1/reference/cups", Handler: g(access.ClinicalRead, m.cups)},
 		{Method: "GET", Path: "/v1/reference/medications", Handler: g(access.ClinicalRead, m.medications)},
 		{Method: "POST", Path: "/v1/encounters/{id}/orders", Handler: g(access.ClinicalOrder, m.createOrder)},
@@ -203,4 +206,20 @@ func (m *Module) cancel(kind string) http.HandlerFunc {
 		}
 		m.reply(w, r, http.StatusNoContent, nil, err)
 	}
+}
+
+func (m *Module) templates(w http.ResponseWriter, r *http.Request) {
+	out, err := m.svc.Templates(r.Context(), r.URL.Query().Get("kind"))
+	m.reply(w, r, http.StatusOK, out, err)
+}
+
+func (m *Module) templateVersion(w http.ResponseWriter, r *http.Request) {
+	v, err := strconv.Atoi(r.PathValue("version"))
+	var out Template
+	if err != nil || v < 1 {
+		err = errNotFound
+	} else {
+		out, err = m.svc.TemplateVersion(r.Context(), r.PathValue("code"), v)
+	}
+	m.reply(w, r, http.StatusOK, out, err)
 }

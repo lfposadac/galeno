@@ -1539,6 +1539,42 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /v1/templates:
+    get:
+      tags: [Historia clínica]
+      summary: Modelos de historia por especialidad, en su última versión activa (patients.read)
+      operationId: listTemplates
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: kind, in: query, schema: { type: string, enum: [consultation, evolution, nursing] } }
+      responses:
+        "200":
+          description: Modelos
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Template" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/templates/{code}/versions/{version}:
+    get:
+      tags: [Historia clínica]
+      summary: Una versión exacta de un modelo (también retirada), para leer notas escritas con ella (patients.read)
+      operationId: getTemplateVersion
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: code, in: path, required: true, schema: { type: string } }
+        - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: Versión del modelo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Template" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /v1/reference/cups:
     get:
       tags: [Historia clínica]
@@ -2168,6 +2204,42 @@ components:
             nursing_note: { type: string }
         diagnoses: { type: array, items: { $ref: "#/components/schemas/Diagnosis" } }
         reason: { type: string, description: Solo en correcciones }
+        template: { $ref: "#/components/schemas/TemplateRef" }
+        fields:
+          type: object
+          description: Valores de los campos del modelo. Las fórmulas las calcula el servidor e ignora lo que llegue en ellas
+          additionalProperties: { type: string }
+    TemplateRef:
+      type: object
+      required: [code, version]
+      properties:
+        code: { type: string }
+        version: { type: integer, minimum: 1 }
+    TemplateField:
+      type: object
+      required: [key, label, type]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        type: { type: string, enum: [text, number, select, date, computed] }
+        required: { type: boolean }
+        unit: { type: string }
+        min: { type: number }
+        max: { type: number }
+        options: { type: array, items: { type: string } }
+        formula: { type: string, enum: [bmi, map] }
+        inputs: { type: array, items: { type: string } }
+    Template:
+      type: object
+      required: [code, version, name, specialty, kind, active, fields]
+      properties:
+        code: { type: string }
+        version: { type: integer }
+        name: { type: string }
+        specialty: { type: string }
+        kind: { type: string, enum: [consultation, evolution, nursing] }
+        active: { type: boolean }
+        fields: { type: array, items: { $ref: "#/components/schemas/TemplateField" } }
     NoteInput:
       allOf:
         - $ref: "#/components/schemas/NoteContent"
@@ -2286,7 +2358,7 @@ components:
         cancellation: { oneOf: [{ $ref: "#/components/schemas/Cancellation" }, { type: "null" }] }
     Note:
       type: object
-      required: [id, encounter_id, patient_id, author_id, author_name, kind, content, diagnoses, status, created_at, signed_at, supersedes, amend_reason, superseded_by]
+      required: [id, encounter_id, patient_id, author_id, author_name, kind, content, diagnoses, status, created_at, signed_at, supersedes, amend_reason, superseded_by, template, fields]
       properties:
         id: { type: string, format: uuid }
         encounter_id: { type: string, format: uuid }
@@ -2296,6 +2368,8 @@ components:
         kind: { type: string, enum: [consultation, evolution, nursing] }
         content: { type: object, additionalProperties: { type: string } }
         diagnoses: { type: array, items: { $ref: "#/components/schemas/Diagnosis" } }
+        template: { oneOf: [{ $ref: "#/components/schemas/TemplateRef" }, { type: "null" }] }
+        fields: { oneOf: [{ type: object, additionalProperties: { type: string } }, { type: "null" }] }
         status: { type: string, enum: [draft, signed] }
         created_at: { type: string, format: date-time }
         signed_at: { type: [string, "null"], format: date-time }

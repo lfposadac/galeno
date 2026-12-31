@@ -1,3 +1,4 @@
+import { TemplateFieldsView } from './templates'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, siteHeader, unwrap, type Schemas } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
@@ -38,6 +39,7 @@ export function NoteView({ note, canWrite, onEdit, onAmend }: { note: Note; canW
           <strong>{t('Corrección:')}</strong> {note.amend_reason}
         </p>
       )}
+      {note.template && note.fields && <TemplateFieldsView template={note.template} fields={note.fields} />}
       <dl>
         {sections.map((s) => (
           <div key={s}>

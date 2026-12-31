@@ -999,6 +999,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Modelos de historia por especialidad, en su última versión activa (patients.read) */
+        get: operations["listTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/templates/{code}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Una versión exacta de un modelo (también retirada), para leer notas escritas con ella (patients.read) */
+        get: operations["getTemplateVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reference/cups": {
         parameters: {
             query?: never;
@@ -1595,6 +1629,39 @@ export interface components {
             diagnoses?: components["schemas"]["Diagnosis"][];
             /** @description Solo en correcciones */
             reason?: string;
+            template?: components["schemas"]["TemplateRef"];
+            /** @description Valores de los campos del modelo. Las fórmulas las calcula el servidor e ignora lo que llegue en ellas */
+            fields?: {
+                [key: string]: string;
+            };
+        };
+        TemplateRef: {
+            code: string;
+            version: number;
+        };
+        TemplateField: {
+            key: string;
+            label: string;
+            /** @enum {string} */
+            type: "text" | "number" | "select" | "date" | "computed";
+            required?: boolean;
+            unit?: string;
+            min?: number;
+            max?: number;
+            options?: string[];
+            /** @enum {string} */
+            formula?: "bmi" | "map";
+            inputs?: string[];
+        };
+        Template: {
+            code: string;
+            version: number;
+            name: string;
+            specialty: string;
+            /** @enum {string} */
+            kind: "consultation" | "evolution" | "nursing";
+            active: boolean;
+            fields: components["schemas"]["TemplateField"][];
         };
         NoteInput: components["schemas"]["NoteContent"] & {
             /** @enum {string} */
@@ -1729,6 +1796,10 @@ export interface components {
                 [key: string]: string;
             };
             diagnoses: components["schemas"]["Diagnosis"][];
+            template: components["schemas"]["TemplateRef"] | null;
+            fields: {
+                [key: string]: string;
+            } | null;
             /** @enum {string} */
             status: "draft" | "signed";
             /** Format: date-time */
@@ -3967,6 +4038,62 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    listTemplates: {
+        parameters: {
+            query?: {
+                kind?: "consultation" | "evolution" | "nursing";
+            };
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Modelos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    getTemplateVersion: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                code: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Versión del modelo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     searchCups: {

@@ -68,10 +68,13 @@ type Input struct {
 	Kind      string            `json:"kind"`
 	Content   map[string]string `json:"content"`
 	Diagnoses []Diagnosis       `json:"diagnoses"`
+	// Modelo de historia (opcional) y sus campos; las fórmulas las calcula el servidor.
+	Template *TemplateRef      `json:"template"`
+	Fields   map[string]string `json:"fields"`
 }
 
 func (in *Input) validate() error {
-	if len(in.Content) == 0 {
+	if len(in.Content) == 0 && len(in.Fields) == 0 {
 		return bad("La nota está vacía", "")
 	}
 	for k, v := range in.Content {
@@ -142,6 +145,8 @@ type Note struct {
 	Supersedes   *string           `json:"supersedes"`
 	AmendReason  *string           `json:"amend_reason"`
 	SupersededBy *string           `json:"superseded_by"`
+	Template     *TemplateRef      `json:"template"`
+	Fields       map[string]string `json:"fields"`
 }
 
 func record(ctx context.Context, tx pgx.Tx, action, noteID, patientID string) error {
@@ -222,9 +227,13 @@ func (s *Service) Create(ctx context.Context, encounterID string, in Input) (Not
 		if err != nil {
 			return err
 		}
+		tcode, tver, fields, err := s.applyTemplate(ctx, tx, in.Kind, &in, s.now())
+		if err != nil {
+			return err
+		}
 		content, _ := json.Marshal(in.Content)
-		if err := tx.QueryRow(ctx, `INSERT INTO records.notes (encounter_id, patient_id, author_id, kind, content, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, encounterID, patientID, pr.UserID, in.Kind, content, s.now()).Scan(&id); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO records.notes (encounter_id, patient_id, author_id, kind, content, created_at, template_code, template_version, fields)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`, encounterID, patientID, pr.UserID, in.Kind, content, s.now(), tcode, tver, fields).Scan(&id); err != nil {
 			return err
 		}
 		if err := saveDiagnoses(ctx, tx, id, in.Diagnoses); err != nil {
@@ -271,8 +280,13 @@ func (s *Service) Update(ctx context.Context, noteID string, in Input) (Note, er
 		if err := in.validate(); err != nil {
 			return err
 		}
+		tcode, tver, fields, err := s.applyTemplate(ctx, tx, kind, &in, s.now())
+		if err != nil {
+			return err
+		}
 		content, _ := json.Marshal(in.Content)
-		if _, err := tx.Exec(ctx, `UPDATE records.notes SET content = $2 WHERE id = $1`, noteID, content); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE records.notes SET content = $2, template_code = $3, template_version = $4, fields = $5 WHERE id = $1`,
+			noteID, content, tcode, tver, fields); err != nil {
 			return err
 		}
 		if err := saveDiagnoses(ctx, tx, noteID, in.Diagnoses); err != nil {
@@ -353,9 +367,13 @@ func (s *Service) Amend(ctx context.Context, noteID, reason string, in Input) (N
 		if !ok || care != encounters.CareTeam {
 			return httpx.Errf(http.StatusForbidden, "No puedes corregir esta nota", "Debes tener el mismo permiso y estar en el equipo tratante")
 		}
+		tcode, tver, fields, err := s.applyTemplate(ctx, tx, kind, &in, s.now())
+		if err != nil {
+			return err
+		}
 		content, _ := json.Marshal(in.Content)
-		err = tx.QueryRow(ctx, `INSERT INTO records.notes (encounter_id, patient_id, author_id, kind, content, supersedes, amend_reason, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`, encounterID, patientID, pr.UserID, kind, content, noteID, reason, s.now()).Scan(&id)
+		err = tx.QueryRow(ctx, `INSERT INTO records.notes (encounter_id, patient_id, author_id, kind, content, supersedes, amend_reason, created_at, template_code, template_version, fields)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`, encounterID, patientID, pr.UserID, kind, content, noteID, reason, s.now(), tcode, tver, fields).Scan(&id)
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 			return httpx.Errf(http.StatusConflict, "Esa nota ya fue corregida", "Corrige la versión más reciente")
@@ -375,16 +393,23 @@ func (s *Service) Amend(ctx context.Context, noteID, reason string, in Input) (N
 }
 
 const noteCols = `n.id, n.encounter_id, n.patient_id, n.author_id, u.full_name, n.kind, n.content, n.status, n.created_at,
-	n.signed_at, n.supersedes, n.amend_reason, (SELECT r.id FROM records.notes r WHERE r.supersedes = n.id)`
+	n.signed_at, n.supersedes, n.amend_reason, (SELECT r.id FROM records.notes r WHERE r.supersedes = n.id),
+	n.template_code, n.template_version, n.fields`
 
 func (s *Service) scanNotes(ctx context.Context, rows pgx.Rows) ([]Note, error) {
 	notes, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Note, error) {
 		var n Note
-		var content []byte
+		var content, fields []byte
+		var tcode *string
+		var tver *int
 		err := r.Scan(&n.ID, &n.EncounterID, &n.PatientID, &n.AuthorID, &n.AuthorName, &n.Kind, &content, &n.Status, &n.CreatedAt,
-			&n.SignedAt, &n.Supersedes, &n.AmendReason, &n.SupersededBy)
+			&n.SignedAt, &n.Supersedes, &n.AmendReason, &n.SupersededBy, &tcode, &tver, &fields)
 		if err == nil {
 			err = json.Unmarshal(content, &n.Content)
+		}
+		if err == nil && tcode != nil {
+			n.Template = &TemplateRef{Code: *tcode, Version: *tver}
+			err = json.Unmarshal(fields, &n.Fields)
 		}
 		return n, err
 	})

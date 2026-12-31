@@ -467,4 +467,8 @@ export const en: Record<string, string> = {
   "Nasal": "Nasal",
   "Urgente": "Urgent",
   "Rutinaria": "Routine",
+  "Modelo de historia": "Record template",
+  "Agrega los campos de la especialidad: obligatorios, listas y cálculos.": "Adds the specialty's fields: required ones, lists and calculations.",
+  "Sin modelo": "No template",
+  "Lo calcula el sistema": "Calculated by the system",
 }

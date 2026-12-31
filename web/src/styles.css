@@ -295,3 +295,11 @@ table.numbers td { text-align: right; font-variant-numeric: tabular-nums; }
   .rx-sheet { border: none; padding: 0; max-width: none; }
 }
 .rx-line ~ button { margin-bottom: 0.75rem; }
+
+/* Modelos de historia por especialidad. */
+.template-fields { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem 1rem; margin: 0 0 1rem; }
+.template-fields legend { font-weight: 700; padding: 0 0.3rem; }
+.computed { display: block; padding: 0.5rem 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.template-view { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.4rem 1.25rem; margin: 0.5rem 0 0.75rem; padding: 0.6rem 0.8rem; background: var(--soft, #f3f6f9); border-radius: var(--radius); }
+.template-view dt { font-size: 0.78rem; color: var(--muted); }
+.template-view dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }

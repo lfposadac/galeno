@@ -23,7 +23,7 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [x] Foto del paciente: opcional, con autorización propia (dato sensible), re-codificada sin metadatos
 - [x] Órdenes CUPS y fórmula médica firmadas e inmutables, con anulación motivada (API; falta cargar la lista tabular oficial de la Res. 2706 de 2025 y el listado CUM)
 - [x] Órdenes y fórmula en la consola y fórmula imprimible
-- [ ] Modelos de historia por especialidad: campos obligatorios, listas y fórmulas, versionados
+- [x] Modelos de historia por especialidad (medicina general, pediatría y ginecología): campos obligatorios, listas y fórmulas calculadas por el servidor, versionados (pendiente: crear versiones desde la consola)
 
 ## Fase 2: urgencias y hospitalización
 
