@@ -35,6 +35,14 @@ func (m *Module) Routes() []httpx.Route {
 		{Method: "POST", Path: "/v1/notes/{id}/sign", Handler: g(access.PatientsRead, m.sign)},
 		{Method: "POST", Path: "/v1/notes/{id}/amend", Handler: g(access.PatientsRead, m.amend)},
 		{Method: "GET", Path: "/v1/patients/{id}/record", Handler: g(access.ClinicalRead, m.record)},
+		{Method: "GET", Path: "/v1/reference/cups", Handler: g(access.ClinicalRead, m.cups)},
+		{Method: "GET", Path: "/v1/reference/medications", Handler: g(access.ClinicalRead, m.medications)},
+		{Method: "POST", Path: "/v1/encounters/{id}/orders", Handler: g(access.ClinicalOrder, m.createOrder)},
+		{Method: "POST", Path: "/v1/encounters/{id}/prescriptions", Handler: g(access.ClinicalPrescribe, m.createPrescription)},
+		{Method: "GET", Path: "/v1/patients/{id}/orders", Handler: g(access.ClinicalRead, m.patientOrders)},
+		{Method: "GET", Path: "/v1/patients/{id}/prescriptions", Handler: g(access.ClinicalRead, m.patientPrescriptions)},
+		{Method: "POST", Path: "/v1/orders/{id}/cancel", Handler: g(access.ClinicalOrder, m.cancel("order"))},
+		{Method: "POST", Path: "/v1/prescriptions/{id}/cancel", Handler: g(access.ClinicalPrescribe, m.cancel("prescription"))},
 	}
 }
 
@@ -125,4 +133,74 @@ func (m *Module) record(w http.ResponseWriter, r *http.Request) {
 		out = []Note{}
 	}
 	m.reply(w, r, http.StatusOK, out, err)
+}
+
+func (m *Module) cups(w http.ResponseWriter, r *http.Request) {
+	out, err := m.svc.SearchCUPS(r.Context(), r.URL.Query().Get("q"))
+	m.reply(w, r, http.StatusOK, out, err)
+}
+
+func (m *Module) medications(w http.ResponseWriter, r *http.Request) {
+	out, err := m.svc.SearchMedications(r.Context(), r.URL.Query().Get("q"))
+	m.reply(w, r, http.StatusOK, out, err)
+}
+
+func (m *Module) createOrder(w http.ResponseWriter, r *http.Request) {
+	id, err := httpx.PathID(r, "id")
+	var in OrderInput
+	if err == nil {
+		err = httpx.Decode(r, &in)
+	}
+	var out Order
+	if err == nil {
+		out, err = m.svc.CreateOrder(r.Context(), id, in)
+	}
+	m.reply(w, r, http.StatusCreated, out, err)
+}
+
+func (m *Module) createPrescription(w http.ResponseWriter, r *http.Request) {
+	id, err := httpx.PathID(r, "id")
+	var in PrescriptionInput
+	if err == nil {
+		err = httpx.Decode(r, &in)
+	}
+	var out Prescription
+	if err == nil {
+		out, err = m.svc.CreatePrescription(r.Context(), id, in)
+	}
+	m.reply(w, r, http.StatusCreated, out, err)
+}
+
+func (m *Module) patientOrders(w http.ResponseWriter, r *http.Request) {
+	id, err := httpx.PathID(r, "id")
+	var out []Order
+	if err == nil {
+		out, err = m.svc.PatientOrders(r.Context(), id)
+	}
+	m.reply(w, r, http.StatusOK, out, err)
+}
+
+func (m *Module) patientPrescriptions(w http.ResponseWriter, r *http.Request) {
+	id, err := httpx.PathID(r, "id")
+	var out []Prescription
+	if err == nil {
+		out, err = m.svc.PatientPrescriptions(r.Context(), id)
+	}
+	m.reply(w, r, http.StatusOK, out, err)
+}
+
+func (m *Module) cancel(kind string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, err := httpx.PathID(r, "id")
+		var in struct {
+			Reason string `json:"reason"`
+		}
+		if err == nil {
+			err = httpx.Decode(r, &in)
+		}
+		if err == nil {
+			err = m.svc.Cancel(r.Context(), kind, id, in.Reason)
+		}
+		m.reply(w, r, http.StatusNoContent, nil, err)
+	}
 }

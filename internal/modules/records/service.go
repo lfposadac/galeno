@@ -29,6 +29,7 @@ type Service struct {
 	access   *access.Service
 	care     *encounters.Service
 	patients encounters.Directory
+	coverage Coverage
 	now      func() time.Time
 }
 
@@ -117,6 +118,10 @@ func permissionFor(kind string) (access.Permission, error) {
 		return access.ClinicalWrite, nil
 	case "nursing":
 		return access.NursingWrite, nil
+	case "order":
+		return access.ClinicalOrder, nil
+	case "prescription":
+		return access.ClinicalPrescribe, nil
 	}
 	return access.Permission{}, bad("Tipo de nota inválido", "consultation, evolution o nursing")
 }
@@ -140,9 +145,17 @@ type Note struct {
 }
 
 func record(ctx context.Context, tx pgx.Tx, action, noteID, patientID string) error {
+	return recordAs(ctx, tx, action, "clinical_note", noteID, patientID)
+}
+
+func recordAs(ctx context.Context, tx pgx.Tx, action, resourceType, id, patientID string) error {
 	pr, _ := httpx.PrincipalFrom(ctx)
-	return audit.Record(ctx, tx, audit.Event{ActorID: pr.UserID, Action: action, ResourceType: "clinical_note",
-		ResourceID: noteID, PatientID: patientID, SiteID: pr.SiteID, RequestID: httpx.RequestID(ctx)})
+	ev := audit.Event{ActorID: pr.UserID, Action: action, ResourceType: resourceType,
+		PatientID: patientID, SiteID: pr.SiteID, RequestID: httpx.RequestID(ctx)}
+	if id != "" {
+		ev.ResourceID = id
+	}
+	return audit.Record(ctx, tx, ev)
 }
 
 // canWrite exige el permiso del tipo de nota en la sede y estar en el equipo

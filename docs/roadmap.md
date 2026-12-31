@@ -21,7 +21,8 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [x] Citas: asignación por canal, cumplimiento, cancelación, reprogramación, demanda insatisfecha e indicadores de oportunidad (Res. 1552 de 2013)
 - [x] Admisión: número único de ingreso consecutivo por sede y año, manilla de identificación con código de barras y búsqueda por escáner
 - [x] Foto del paciente: opcional, con autorización propia (dato sensible), re-codificada sin metadatos
-- [ ] Órdenes CUPS y fórmula médica (con la tabla CUPS de la Res. 2706 de 2025)
+- [x] Órdenes CUPS y fórmula médica firmadas e inmutables, con anulación motivada (API; falta cargar la lista tabular oficial de la Res. 2706 de 2025 y el listado CUM)
+- [ ] Órdenes y fórmula en la consola y fórmula imprimible
 - [ ] Modelos de historia por especialidad: campos obligatorios, listas y fórmulas, versionados
 
 ## Fase 2: urgencias y hospitalización

@@ -134,11 +134,13 @@ func modules(cfg config.Config, pool *pgxpool.Pool, ids *identity.Service, log *
 	acc := access.New(accSvc, id, log)
 	patSvc := patients.NewService(pool, nil)
 	pat := patients.New(patSvc, acc, log)
-	cov := coverage.New(coverage.NewService(pool, patSvc, nil), acc, log)
+	covSvc := coverage.NewService(pool, patSvc, nil)
+	cov := coverage.New(covSvc, acc, log)
 	sch := scheduling.New(scheduling.NewService(pool, patSvc, accSvc, nil), acc, log)
 	encSvc := encounters.NewService(pool, accSvc, patSvc, nil)
 	enc := encounters.New(encSvc, acc, log)
 	recSvc := records.NewService(pool, accSvc, encSvc, patSvc, nil)
+	recSvc.UseCoverage(covSvc)
 	rec := records.New(recSvc, acc, log)
 
 	var sender interop.Sender

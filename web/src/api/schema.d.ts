@@ -999,6 +999,145 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reference/cups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Busca procedimientos de la CUPS por código o descripción (clinical.read) */
+        get: operations["searchCups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reference/medications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Busca medicamentos por nombre genérico (DCI) (clinical.read) */
+        get: operations["searchMedications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/encounters/{id}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Firma una orden de procedimiento CUPS (clinical.order; en el equipo de una atención abierta) */
+        post: operations["createOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/encounters/{id}/prescriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Firma una fórmula médica (clinical.prescribe; en el equipo de una atención abierta y con ReTHUS)
+         * @description Lleva lo que pide el Decreto 780 de 2016 (arts. 2.5.3.10.15 y 2.5.3.10.16): nombre genérico, concentración y forma, vía, dosis, frecuencia, duración, total de unidades en números y en letras, vigencia, diagnóstico, tipo de usuario y nombre y registro profesional de quien formula.
+         */
+        post: operations["createPrescription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/patients/{id}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Órdenes del paciente (clinical.read y relación de cuidado o acceso de emergencia) */
+        get: operations["listPatientOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/patients/{id}/prescriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fórmulas del paciente (clinical.read y relación de cuidado o acceso de emergencia) */
+        get: operations["listPatientPrescriptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anula una orden propia con el motivo (clinical.order); no se borra */
+        post: operations["cancelOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/prescriptions/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anula una fórmula propia con el motivo (clinical.prescribe); no se borra */
+        post: operations["cancelPrescription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/patients/{id}/record": {
         parameters: {
             query?: never;
@@ -1460,6 +1599,119 @@ export interface components {
         NoteInput: components["schemas"]["NoteContent"] & {
             /** @enum {string} */
             kind: "consultation" | "evolution" | "nursing";
+        };
+        CatalogCode: {
+            code: string;
+            description: string;
+            /** @description Versión de la tabla; «muestra» si no viene del anexo oficial */
+            version: string;
+        };
+        Medication: {
+            code: string;
+            /** @description Denominación Común Internacional (nombre genérico) */
+            dci: string;
+            concentration: string;
+            form: string;
+            version: string;
+        };
+        Cancellation: {
+            reason: string;
+            /** Format: uuid */
+            cancelled_by: string;
+            /** Format: date-time */
+            cancelled_at: string;
+        };
+        CancelInput: {
+            reason: string;
+        };
+        OrderInput: {
+            /** @example 903841 */
+            cups_code: string;
+            quantity: number;
+            /** @enum {string} */
+            priority: "routine" | "urgent";
+            /** @description CIE-10 */
+            diagnosis_code: string;
+            indication: string;
+        };
+        Order: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            encounter_id: string;
+            /** Format: uuid */
+            patient_id: string;
+            /** Format: uuid */
+            author_id: string;
+            author_name: string;
+            procedure: components["schemas"]["CatalogCode"];
+            quantity: number;
+            /** @enum {string} */
+            priority: "routine" | "urgent";
+            diagnosis_code: string;
+            indication: string;
+            /** Format: date-time */
+            created_at: string;
+            cancellation: components["schemas"]["Cancellation"] | null;
+        };
+        PrescriptionItemInput: {
+            medication_code: string;
+            /** @enum {string} */
+            route: "oral" | "sublingual" | "topical" | "inhaled" | "intravenous" | "intramuscular" | "subcutaneous" | "rectal" | "vaginal" | "ophthalmic" | "otic" | "nasal";
+            /** @example 1 tableta */
+            dose: string;
+            frequency_hours: number;
+            duration_days: number;
+            total_units: number;
+            indications?: string | null;
+        };
+        PrescriptionInput: {
+            diagnosis_code: string;
+            valid_days: number;
+            notes?: string | null;
+            items: components["schemas"]["PrescriptionItemInput"][];
+        };
+        PrescriptionItem: {
+            line: number;
+            medication_code: string;
+            medication_version: string;
+            dci: string;
+            concentration: string;
+            form: string;
+            route: string;
+            dose: string;
+            frequency_hours: number;
+            duration_days: number;
+            total_units: number;
+            /** @example quince */
+            total_units_words: string;
+            indications: string | null;
+        };
+        Prescription: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            encounter_id: string;
+            /** Format: uuid */
+            patient_id: string;
+            patient_name: string;
+            /** @description Tipo y número; es también el número de historia clínica */
+            patient_document: string;
+            site_name: string;
+            /** Format: uuid */
+            author_id: string;
+            prescriber_name: string;
+            prescriber_rethus: string;
+            /** @description Tipo de usuario del RIPS en la fecha de la fórmula */
+            user_type: string | null;
+            diagnosis_code: string;
+            /** Format: date */
+            valid_until: string;
+            notes: string | null;
+            /** Format: date-time */
+            created_at: string;
+            items: components["schemas"]["PrescriptionItem"][];
+            cancellation: components["schemas"]["Cancellation"] | null;
         };
         Note: {
             /** Format: uuid */
@@ -3709,6 +3961,248 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Note"];
                 };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    searchCups: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hasta 20 procedimientos con su versión */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogCode"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    searchMedications: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hasta 20 medicamentos con su versión */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Medication"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    createOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderInput"];
+            };
+        };
+        responses: {
+            /** @description Orden firmada; no cambia, se anula */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    createPrescription: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrescriptionInput"];
+            };
+        };
+        responses: {
+            /** @description Fórmula firmada; no cambia, se anula */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Prescription"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    listPatientOrders: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Órdenes, la más reciente primero; las anuladas traen la anulación */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listPatientPrescriptions: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fórmulas, la más reciente primero */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Prescription"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    cancelOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelInput"];
+            };
+        };
+        responses: {
+            /** @description Anulada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    cancelPrescription: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelInput"];
+            };
+        };
+        responses: {
+            /** @description Anulada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];

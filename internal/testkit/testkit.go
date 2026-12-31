@@ -92,6 +92,7 @@ func New(t *testing.T) *Env {
 	encSvc := encounters.NewService(pool, accSvc, patSvc, c.Now)
 	enc := encounters.New(encSvc, acc, log)
 	recSvc := records.NewService(pool, accSvc, encSvc, patSvc, c.Now)
+	recSvc.UseCoverage(covSvc)
 	rec := records.New(recSvc, acc, log)
 	e := &Env{T: t, Pool: pool, Clock: c, Access: accSvc, Encounters: encSvc, Records: recSvc, secrets: map[string][]byte{},
 		Handler: server.New(server.Deps{Log: log, DB: pool, Spec: galeno.Spec,
