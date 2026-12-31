@@ -1,6 +1,7 @@
 // Personal y pacientes ficticios de la demo (AGENTS.md, regla 1: ningún dato
 // real, ni anonimizado). Documentos inventados en rangos que no se asignan.
 import { addDays, bogota, bogotaDay, type Appointment, type Block, type ClinicService, type Room } from './scheduling'
+import { unitsInWords } from './orders'
 import type { Assignment, DemoApi, Encounter, Note, Patient, Payer, Role, Store, User } from './server'
 
 const hour = 3600_000
@@ -190,6 +191,22 @@ export function seed(db: Store, api: DemoApi) {
 
   const as = (u: User) => ({ user: u, site: centro.id })
   api.record(as(laura), 'encounters.open', 'encounter', consulta.id, rosa.id)
+
+  // Registro profesional (ficticio) y una orden y una fórmula en la consulta de Rosa.
+  db.rethus.set(ana.id, 'RM-12345')
+  db.rethus.set(pablo.id, 'RM-67890')
+  db.orders.push({ id: db.id(), encounter_id: consulta.id, patient_id: rosa.id, author_id: ana.id, cups_code: '903841', quantity: 1,
+    priority: 'routine', diagnosis_code: 'I10X', indication: 'Control metabólico en paciente hipertensa', created_at: ago(1), cancellation: null })
+  const until = new Date(`${new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())}T12:00:00Z`)
+  until.setUTCDate(until.getUTCDate() + 30)
+  db.prescriptions.push({
+    id: db.id(), encounter_id: consulta.id, patient_id: rosa.id, site_id: centro.id, author_id: ana.id, prescriber_name: ana.full_name,
+    prescriber_rethus: 'RM-12345', user_type: db.affiliations.find((a) => a.patient_id === rosa.id && a.valid_to === null)?.user_type ?? null,
+    diagnosis_code: 'I10X', valid_until: until.toISOString().slice(0, 10), notes: 'Control en un mes con la toma de presión en casa',
+    created_at: ago(1), cancellation: null,
+    items: [{ line: 1, medication_code: 'MUESTRA-003', medication_version: 'muestra', dci: 'Losartán potásico', concentration: '50 mg', form: 'Tableta',
+      route: 'oral', dose: '1 tableta', frequency_hours: 24, duration_days: 30, total_units: 30, total_units_words: unitsInWords(30), indications: 'En la mañana' }],
+  })
   api.record(as(carlos), 'records.sign', 'clinical_note', null, rosa.id)
   api.record(as(ana), 'records.sign', 'clinical_note', null, rosa.id)
   api.record(as(carlos), 'emergency_access.open', 'emergency_access', null, marta.id, 'Paciente trasladada desde Envigado')

@@ -5,6 +5,7 @@
 // (encounters.HasCare), notas firmadas inmutables y bitácora de cada lectura.
 // Nada sale del navegador.
 import { scheduling, type Appointment, type Block, type ClinicService, type Room, type Unmet } from './scheduling'
+import { orders, type DemoOrder, type DemoPrescription } from './orders'
 import { seed } from './seed'
 
 export type Role =
@@ -214,6 +215,10 @@ export class Store {
   admissionCounters = new Map<string, number>()
   /** Fotos de pacientes: solo en la memoria de esta pestaña. */
   photos = new Map<string, ArrayBuffer>()
+  orders: DemoOrder[] = []
+  prescriptions: DemoPrescription[] = []
+  /** Registro profesional (ReTHUS) de los profesionales de la demo. */
+  rethus = new Map<string, string>()
 
   /** Número de ingreso CODIGO-SEDE-AAAA-NNNNNN, consecutivo por sede y año de Bogotá (como el servidor). */
   nextAdmission(siteId: string, at: string): string {
@@ -618,6 +623,29 @@ export class DemoApi {
       const term = q('q').toLowerCase()
       return json(200, ICD10.filter(([c, d]) => !term || c.toLowerCase().includes(term) || d.toLowerCase().includes(term)).map(([code, description]) => ({ code, description, role: 'principal', type: 'presumptive' })))
     }
+
+    // Órdenes y fórmula médica
+    const ord = await orders({
+      db, site: p.site, siteName: db.sites.find((x) => x.id === p.site)?.name ?? '', me: me.id, is, at, q, body,
+      need: (perm) => this.need(p, perm),
+      encounter: (id) => {
+        const e = db.encounters.find((x) => x.id === id && x.site_id === p.site)
+        if (!e) throw notFound()
+        return e
+      },
+      readable: (patientId) => this.readable(p, patientId, patientId),
+      record: (action, type, id, patient) => this.record(p, action, type, id, patient),
+      name: (id) => this.name(id),
+      patient: (id) => {
+        const x = db.patients.find((y) => y.id === id)
+        return x && { full_name: this.fullName(x), document_type: x.document_type, document_number: x.document_number }
+      },
+      userType: (patientId, day) =>
+        db.affiliations.find((a) => a.patient_id === patientId && a.valid_from <= day && (a.valid_to === null || a.valid_to >= day))?.user_type ?? null,
+      icd10: (code) => ICD10.some(([c]) => c === code),
+      error: (status, title, detail) => new HttpError(status, title, detail),
+    })
+    if (ord) return json(ord.status, ord.body)
 
     // Citas
     const sched = await scheduling({

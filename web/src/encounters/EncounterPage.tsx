@@ -10,6 +10,7 @@ import { permissionOf, scopeLabel, teamRoleLabel, type Kind } from '../records/s
 import { PatientBanner } from '../ui/PatientBanner'
 import { Empty, ErrorBox, Field, Loading } from '../ui/ui'
 import { useClinicians, useEncounter, useRecord } from './api'
+import { OrdersPanel } from '../orders/OrdersPanel'
 
 const teamRoles = ['consultant', 'nursing', 'support'] as const
 
@@ -111,6 +112,7 @@ export function EncounterPage() {
                 onEdit={() => setEditor({ kind: 'draft', note: n })} onAmend={() => setEditor({ kind: 'amend', note: n })} />
             ))
           )}
+          {can('clinical.read') && <OrdersPanel encounterId={id} patientId={e.patient_id} writable={open && inTeam} />}
         </>
       )}
     </section>

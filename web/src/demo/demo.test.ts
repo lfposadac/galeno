@@ -203,5 +203,32 @@ describe('la API de la demo de Galeno', () => {
     const after = (await call<{ has_photo: boolean }>('GET', `/v1/patients/${rosa.id}`, adm)).data
     expect(after.has_photo).toBe(false)
   })
+
+  it('la médica ordena y formula en su atención; enfermería no; la fórmula lleva lo que pide la norma', async () => {
+    const doctor = await signIn('medica@clinica.example')
+    const nurse = await signIn('enfermero@clinica.example')
+    const enc = (await call<{ id: string; patient_id: string; patient: { full_name: string } }[]>('GET', '/v1/encounters/mine', doctor)).data
+      .find((e) => e.patient.full_name.startsWith('Rosa'))!
+    const order = { cups_code: '903841', quantity: 1, priority: 'routine', diagnosis_code: 'R51X', indication: 'Control de glucemia' }
+    expect((await call('POST', `/v1/encounters/${enc.id}/orders`, { ...nurse, body: order })).status).toBe(403)
+    expect((await call('POST', `/v1/encounters/${enc.id}/orders`, { ...doctor, body: { ...order, cups_code: '999999' } })).status).toBe(400)
+    const o = await call<{ id: string; procedure: { version: string } }>('POST', `/v1/encounters/${enc.id}/orders`, { ...doctor, body: order })
+    expect(o.status).toBe(201)
+    expect(o.data.procedure.version).toBe('muestra')
+
+    type Rx = { id: string; prescriber_rethus: string; items: { dci: string; total_units_words: string }[]; cancellation: unknown }
+    const rx = await call<Rx>('POST', `/v1/encounters/${enc.id}/prescriptions`, {
+      ...doctor,
+      body: { diagnosis_code: 'R51X', valid_days: 30, items: [{ medication_code: 'MUESTRA-001', route: 'oral', dose: '1 tableta', frequency_hours: 8, duration_days: 5, total_units: 15 }] },
+    })
+    expect(rx.status).toBe(201)
+    expect(rx.data.prescriber_rethus).toBe('RM-12345')
+    expect(rx.data.items[0]).toMatchObject({ dci: 'Acetaminofén', total_units_words: 'quince' })
+
+    expect((await call('POST', `/v1/prescriptions/${rx.data.id}/cancel`, { ...doctor, body: { reason: 'corto' } })).status).toBe(400)
+    expect((await call('POST', `/v1/prescriptions/${rx.data.id}/cancel`, { ...doctor, body: { reason: 'Se formuló al paciente equivocado' } })).status).toBe(204)
+    const list = await call<Rx[]>('GET', `/v1/patients/${enc.patient_id}/prescriptions`, doctor)
+    expect(list.data.find((p) => p.id === rx.data.id)!.cancellation).toBeTruthy()
+  })
 })
 
