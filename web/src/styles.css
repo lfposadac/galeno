@@ -235,3 +235,27 @@ ul.plain li { padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
 table.numbers td { text-align: right; font-variant-numeric: tabular-nums; }
 .check { display: inline-flex; gap: 0.4rem; align-items: center; font-weight: 400; }
 .row.compact .field { flex: 0 1 16rem; }
+
+/* Manilla de identificación: una banda de 25 mm de alto, en blanco y negro. */
+.wristband-sheet { overflow-x: auto; padding: 0.5rem 0 1rem; }
+.wristband {
+  display: flex; align-items: center; justify-content: space-between; gap: 6mm;
+  width: 190mm; height: 25mm; padding: 2mm 5mm; box-sizing: border-box;
+  background: #fff; color: #000; border: 1px dashed #8a8f98; border-radius: 3mm;
+  font-size: 8pt; line-height: 1.25;
+}
+.wb-who { display: flex; flex-direction: column; min-width: 0; }
+.wb-name { font-size: 11pt; text-transform: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-where { color: #333; }
+.wb-code { display: flex; flex-direction: column; align-items: center; flex: none; font-variant-numeric: tabular-nums; }
+.wb-code .barcode { display: block; }
+.admission { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+@page wristband { size: 200mm 30mm; margin: 0; }
+@media print {
+  .shell > .side, .shell > .top, .skip, .no-print { display: none !important; }
+  .shell { display: block; min-height: 0; background: none; }
+  main#main { padding: 0; min-height: 0; }
+  .wristband-sheet { page: wristband; padding: 2.5mm 5mm 0; overflow: visible; }
+  .wristband { border: none; }
+}

@@ -118,8 +118,9 @@ export function seed(db: Store, api: DemoApi) {
   db.unmet.push({ id: db.id(), site_id: centro.id, service_id: pedia.id, patient_id: julian.id, channel: 'phone', desired_date: today, recorded_at: new Date().toISOString() })
 
   const encounter = (p: Patient, site: string, scope: Encounter['scope'], service: string, openedH: number, team: Encounter['team'], closedH?: number) => {
+    const opened = ago(openedH)
     const e: Encounter = {
-      id: db.id(), patient_id: p.id, site_id: site, scope, service, status: closedH ? 'closed' : 'open', opened_at: ago(openedH),
+      id: db.id(), admission_number: '', patient_id: p.id, site_id: site, scope, service, status: closedH ? 'closed' : 'open', opened_at: opened,
       closed_at: closedH ? ago(closedH) : null, team,
     }
     db.encounters.push(e)
@@ -132,6 +133,8 @@ export function seed(db: Store, api: DemoApi) {
   const urgencias = encounter(julian, centro.id, 'emergency', 'Urgencias', 5, [{ user_id: ana.id, role: 'attending' }])
   encounter(marta, envigado.id, 'inpatient', 'Medicina interna', 30, [{ user_id: pablo.id, role: 'attending' }])
   const vieja = encounter(esteban, centro.id, 'outpatient', 'Medicina general', 24 * 6, [{ user_id: ana.id, role: 'attending' }], 24 * 6 - 1)
+  // Números de ingreso en el orden en que se abrieron, como los asigna el servidor.
+  for (const e of [...db.encounters].sort((a, b) => a.opened_at.localeCompare(b.opened_at))) e.admission_number = db.nextAdmission(e.site_id, e.opened_at)
 
   const note = (e: Encounter, author: User, kind: Note['kind'], content: Record<string, string>, createdH: number, extra: Partial<Note> = {}): Note => {
     const n: Note = {

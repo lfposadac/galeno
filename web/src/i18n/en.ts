@@ -381,4 +381,13 @@ export const en: Record<string, string> = {
   "Canceló la institución": "Cancelled by institution",
   "Sin cupo": "No slot",
   "Espera: días promedio entre la solicitud (o la fecha que pidió el paciente) y la fecha asignada; mínimo y máximo, desde la solicitud. Horas: agenda abierta en el mes. Sin cupo: demanda insatisfecha registrada.": "Wait: average days between the request (or the date the patient asked for) and the booked date; minimum and maximum, from the request. Hours: schedule open in the month. No slot: unmet demand recorded.",
+  "Buscar por número de ingreso": "Find by admission number",
+  "Número de ingreso": "Admission number",
+  "Escribe o escanea la manilla": "Type it or scan the wristband",
+  "Ingreso {n}": "Admission {n}",
+  "Manilla": "Wristband",
+  "Manilla de identificación": "ID wristband",
+  "Volver a la atención": "Back to the encounter",
+  "Imprimir manilla": "Print wristband",
+  "Se imprime en una banda de 25 mm de alto. Verifica el nombre y el documento con el paciente antes de ponerla.": "It prints on a 25 mm band. Check the name and ID document with the patient before putting it on.",
 }

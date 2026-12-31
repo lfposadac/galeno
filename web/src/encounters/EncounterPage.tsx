@@ -50,6 +50,7 @@ export function EncounterPage() {
         <span>
           {e.service} · {scopeLabel(e.scope)}
         </span>
+        <span className="admission">{t('Ingreso {n}', { n: e.admission_number })}</span>
       </PatientBanner>
       <div className="actionbar">
         <dl className="inline">
@@ -64,6 +65,7 @@ export function EncounterPage() {
         </dl>
         <div className="actions">
           <Link className="button" to={`/patients/${e.patient_id}`}>{t('Datos del paciente')}</Link>
+          {open && <Link className="button" to={`/encounters/${id}/wristband`}>{t('Manilla')}</Link>}
           {attending && open && can('clinical.write') && (
             confirmClose ? (
               <>

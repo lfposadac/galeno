@@ -27,7 +27,9 @@ export function EncounterList({ items }: { items: Schemas['Encounter'][] }) {
             </td>
             <td>
               {e.service}
-              <div className="hint">{scopeLabel(e.scope)}</div>
+              <div className="hint">
+                {scopeLabel(e.scope)} · <span className="admission">{e.admission_number}</span>
+              </div>
             </td>
             <td>{formatDateTime(e.opened_at)}</td>
             <td>{e.care_team.map((m) => `${m.full_name} (${teamRoleLabel(m.role)})`).join(', ')}</td>

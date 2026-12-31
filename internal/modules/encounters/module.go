@@ -31,6 +31,7 @@ func (m *Module) Routes() []httpx.Route {
 		{Method: "GET", Path: "/v1/encounters", Handler: g(access.AdmissionsManage, m.list(false))},
 		{Method: "GET", Path: "/v1/encounters/mine", Handler: g(access.PatientsRead, m.list(true))},
 		{Method: "GET", Path: "/v1/encounters/{id}", Handler: g(access.PatientsRead, m.view)},
+		{Method: "GET", Path: "/v1/admissions/{number}", Handler: g(access.PatientsRead, m.byAdmission)},
 		{Method: "POST", Path: "/v1/encounters/{id}/care-team", Handler: g(access.AdmissionsManage, m.addMember)},
 		{Method: "DELETE", Path: "/v1/encounters/{id}/care-team/{user}", Handler: g(access.AdmissionsManage, m.removeMember)},
 		{Method: "POST", Path: "/v1/encounters/{id}/close", Handler: g(access.ClinicalWrite, m.close)},
@@ -71,6 +72,15 @@ func (m *Module) view(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := m.svc.View(r.Context(), id)
+	if err != nil {
+		m.fail(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (m *Module) byAdmission(w http.ResponseWriter, r *http.Request) {
+	out, err := m.svc.ByAdmission(r.Context(), r.PathValue("number"))
 	if err != nil {
 		m.fail(w, r, err)
 		return

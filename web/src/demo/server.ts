@@ -81,6 +81,7 @@ export interface Member {
 }
 export interface Encounter {
   id: string
+  admission_number: string
   patient_id: string
   site_id: string
   scope: 'outpatient' | 'emergency' | 'inpatient'
@@ -210,6 +211,17 @@ export class Store {
   emergencies: Emergency[] = []
   audit: AuditEntry[] = []
   outbox = { pending: 0, sent: 0, dead: 0 }
+  admissionCounters = new Map<string, number>()
+
+  /** Número de ingreso CODIGO-SEDE-AAAA-NNNNNN, consecutivo por sede y año de Bogotá (como el servidor). */
+  nextAdmission(siteId: string, at: string): string {
+    const code = this.sites.find((x) => x.id === siteId)?.code ?? 'SEDE'
+    const year = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric' }).format(new Date(at))
+    const key = `${siteId}|${year}`
+    const n = (this.admissionCounters.get(key) ?? 0) + 1
+    this.admissionCounters.set(key, n)
+    return `${code}-${year}-${String(n).padStart(6, '0')}`
+  }
 
   id(): string {
     return crypto.randomUUID()
@@ -767,10 +779,20 @@ export class DemoApi {
       if (!['outpatient', 'emergency', 'inpatient'].includes(scope)) throw bad('Ámbito inválido')
       if (service.trim().length < 2) throw bad('Escribe el servicio')
       if (!this.can(attending_id, 'clinical.write', p.site)) throw bad('El tratante debe tener un rol clínico vigente en la sede')
-      const e: Encounter = { id: db.id(), patient_id, site_id: p.site, scope, service: service.trim(), status: 'open', opened_at: now(), closed_at: null, team: [{ user_id: attending_id, role: 'attending' }] }
+      const opened = now()
+      const e: Encounter = { id: db.id(), admission_number: db.nextAdmission(p.site, opened), patient_id, site_id: p.site, scope, service: service.trim(), status: 'open', opened_at: opened, closed_at: null, team: [{ user_id: attending_id, role: 'attending' }] }
       db.encounters.push(e)
       this.record(p, 'encounters.open', 'encounter', e.id, patient_id)
       return json(201, this.encounterOut(e))
+    }
+    if (is('GET', '/v1/admissions/:number')) {
+      this.need(p, 'patients.read')
+      const number = at(2)
+      if (!/^[A-Z0-9-]{1,20}-[0-9]{4}-[0-9]{6,}$/.test(number)) throw bad('Número de ingreso inválido', 'Formato: CODIGO-SEDE-AAAA-NNNNNN')
+      const e = db.encounters.find((x) => x.admission_number === number && x.site_id === p.site)
+      if (!e) throw notFound()
+      if (!this.can(me.id, 'admissions.manage', p.site) && !this.care(me.id, e.patient_id, p.site)) throw notFound()
+      return json(200, this.encounterOut(e))
     }
     if (is('GET', '/v1/encounters/:id')) {
       this.need(p, 'patients.read')

@@ -141,4 +141,33 @@ describe('la API de la demo de Galeno', () => {
     expect(report.status).toBe(200)
     expect(report.data.find((r) => r.service_name === 'Medicina general')!.assigned).toBeGreaterThanOrEqual(2)
   })
+
+  it('cada atención tiene su número de ingreso; con él se encuentra, pero solo quien la puede ver', async () => {
+    const adm = await signIn('admisiones@clinica.example')
+    type Enc = { id: string; admission_number: string; opened_at: string; patient_id: string }
+    const open = await call<Enc[]>('GET', '/v1/encounters', adm)
+    expect(open.status).toBe(200)
+    const sorted = [...open.data].sort((a, b) => a.opened_at.localeCompare(b.opened_at))
+    for (const e of sorted) expect(e.admission_number).toMatch(/^[A-Z0-9-]{1,20}-\d{4}-\d{6}$/)
+    const numbers = sorted.map((e) => Number(e.admission_number.slice(-6)))
+    expect(numbers).toEqual([...numbers].sort((a, b) => a - b))
+
+    const target = sorted[0]!
+    const found = await call<Enc>('GET', `/v1/admissions/${target.admission_number}`, adm)
+    expect(found.data.id).toBe(target.id)
+    expect((await call('GET', '/v1/admissions/1000000002', adm)).status).toBe(400)
+
+    // La atención más antigua abierta en la sede es la de urgencias, sin enfermería en su equipo.
+    const nurse = await signIn('enfermero@clinica.example')
+    expect((await call('GET', `/v1/admissions/${target.admission_number}`, nurse)).status).toBe(404)
+
+    const patient = (await call<Summary[]>('GET', '/v1/patients?name=marta', adm)).data[0]!
+    const next = await call<Enc>('POST', '/v1/encounters', {
+      ...adm,
+      body: { patient_id: patient.id, scope: 'outpatient', service: 'Medicina general', attending_id: (await call<{ user_id: string }[]>('GET', '/v1/clinicians', adm)).data[0]!.user_id },
+    })
+    expect(next.status).toBe(201)
+    const last = Math.max(...sorted.filter((e) => e.admission_number.startsWith(next.data.admission_number.slice(0, -6))).map((e) => Number(e.admission_number.slice(-6))))
+    expect(Number(next.data.admission_number.slice(-6))).toBe(last + 1)
+  })
 })

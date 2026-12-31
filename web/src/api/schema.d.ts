@@ -772,6 +772,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admissions/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Busca la atención por el número de ingreso de la manilla (patients.read; mismas reglas que getEncounter) */
+        get: operations["getEncounterByAdmission"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/encounters/{id}/care-team": {
         parameters: {
             query?: never;
@@ -1339,6 +1356,11 @@ export interface components {
         Encounter: {
             /** Format: uuid */
             id: string;
+            /**
+             * @description Número único de ingreso, consecutivo por sede y año (hora de Bogotá). Es el que lleva la manilla.
+             * @example PRINCIPAL-2026-000123
+             */
+            admission_number: string;
             /** Format: uuid */
             patient_id: string;
             /** @description Lo justo para reconocer al paciente en una lista de trabajo y en la banda del paciente */
@@ -3175,6 +3197,36 @@ export interface operations {
                     "application/json": components["schemas"]["Encounter"];
                 };
             };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getEncounterByAdmission: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                /** @example PRINCIPAL-2026-000123 */
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Atención */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Encounter"];
+                };
+            };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];

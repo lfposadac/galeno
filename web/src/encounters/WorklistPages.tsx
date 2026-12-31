@@ -3,6 +3,7 @@ import { api, siteHeader, unwrap } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { t } from '../i18n'
 import { ErrorBox, Loading, PageHead } from '../ui/ui'
+import { AdmissionSearch } from './AdmissionSearch'
 import { EncounterList } from './EncounterList'
 
 /** Atenciones abiertas en las que estoy en el equipo. */
@@ -15,6 +16,7 @@ export function MyEncountersPage() {
   return (
     <section>
       <PageHead title={t('Mis atenciones')} />
+      <AdmissionSearch />
       <ErrorBox error={q.error} />
       {q.isPending ? <Loading /> : q.data && <EncounterList items={q.data} />}
     </section>
@@ -32,6 +34,7 @@ export function SiteEncountersPage() {
     <section>
       <PageHead title={t('Atenciones abiertas')} />
       <p className="hint">{t('Para abrir una atención, busca al paciente y entra a su ficha.')}</p>
+      <AdmissionSearch />
       <ErrorBox error={q.error} />
       {q.isPending ? <Loading /> : q.data && <EncounterList items={q.data} />}
     </section>

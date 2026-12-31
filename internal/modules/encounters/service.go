@@ -160,16 +160,18 @@ type Directory interface {
 
 // Encounter es una atención.
 type Encounter struct {
-	ID        string     `json:"id"`
-	PatientID string     `json:"patient_id"`
-	Patient   PatientRef `json:"patient"`
-	SiteID    string     `json:"site_id"`
-	Scope     string     `json:"scope"`
-	Service   string     `json:"service"`
-	Status    string     `json:"status"`
-	OpenedAt  time.Time  `json:"opened_at"`
-	ClosedAt  *time.Time `json:"closed_at"`
-	CareTeam  []Member   `json:"care_team"`
+	ID string `json:"id"`
+	// AdmissionNumber es el número único de ingreso: CODIGO-SEDE-AAAA-NNNNNN.
+	AdmissionNumber string     `json:"admission_number"`
+	PatientID       string     `json:"patient_id"`
+	Patient         PatientRef `json:"patient"`
+	SiteID          string     `json:"site_id"`
+	Scope           string     `json:"scope"`
+	Service         string     `json:"service"`
+	Status          string     `json:"status"`
+	OpenedAt        time.Time  `json:"opened_at"`
+	ClosedAt        *time.Time `json:"closed_at"`
+	CareTeam        []Member   `json:"care_team"`
 }
 
 var scopes = map[string]bool{"outpatient": true, "emergency": true, "inpatient": true}
@@ -211,9 +213,13 @@ func (s *Service) Open(ctx context.Context, in OpenInput) (Encounter, error) {
 	}
 	var id string
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `INSERT INTO encounters.encounters (patient_id, site_id, scope, service, opened_by, opened_at)
-			VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-			in.PatientID, pr.SiteID, in.Scope, in.Service, pr.UserID, s.now()).Scan(&id)
+		number, err := nextAdmission(ctx, tx, pr.SiteID, s.now())
+		if err != nil {
+			return err
+		}
+		err = tx.QueryRow(ctx, `INSERT INTO encounters.encounters (patient_id, site_id, scope, service, opened_by, opened_at, admission_number)
+			VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+			in.PatientID, pr.SiteID, in.Scope, in.Service, pr.UserID, s.now(), number).Scan(&id)
 		if err != nil {
 			return err
 		}
@@ -229,12 +235,48 @@ func (s *Service) Open(ctx context.Context, in OpenInput) (Encounter, error) {
 	return s.Get(ctx, id)
 }
 
+// nextAdmission toma el siguiente número de ingreso de la sede. El contador se
+// bloquea hasta que termina la transacción: si la atención no se crea, el
+// número no se gasta, y dos admisiones a la vez nunca reciben el mismo.
+func nextAdmission(ctx context.Context, tx pgx.Tx, siteID string, at time.Time) (string, error) {
+	var number string
+	err := tx.QueryRow(ctx, `WITH c AS (
+			INSERT INTO encounters.admission_counters (site_id, year, last)
+			VALUES ($1, extract(year FROM $2::timestamptz AT TIME ZONE 'America/Bogota')::int, 1)
+			ON CONFLICT (site_id, year) DO UPDATE SET last = encounters.admission_counters.last + 1
+			RETURNING year, last)
+		SELECT s.code || '-' || c.year || '-' || lpad(c.last::text, greatest(6, length(c.last::text)), '0')
+		FROM c JOIN platform.sites s ON s.id = $1`, siteID, at).Scan(&number)
+	return number, err
+}
+
+var admissionNumber = regexp.MustCompile(`^[A-Z0-9-]{1,20}-[0-9]{4}-[0-9]{6,}$`)
+
+// ByAdmission busca la atención por su número de ingreso (el que lleva la
+// manilla) en la sede de la petición, con las mismas reglas que View.
+func (s *Service) ByAdmission(ctx context.Context, number string) (Encounter, error) {
+	pr, _ := httpx.PrincipalFrom(ctx)
+	if !admissionNumber.MatchString(number) {
+		return Encounter{}, bad("Número de ingreso inválido", "Formato: CODIGO-SEDE-AAAA-NNNNNN")
+	}
+	var id string
+	err := s.db.QueryRow(ctx, `SELECT id FROM encounters.encounters WHERE site_id = $1 AND admission_number = $2`,
+		pr.SiteID, number).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Encounter{}, errNotFound
+	}
+	if err != nil {
+		return Encounter{}, err
+	}
+	return s.View(ctx, id)
+}
+
 // Get devuelve la atención con su equipo vigente.
 func (s *Service) Get(ctx context.Context, id string) (Encounter, error) {
 	var e Encounter
-	err := s.db.QueryRow(ctx, `SELECT id, patient_id, site_id, scope, service, status, opened_at, closed_at
+	err := s.db.QueryRow(ctx, `SELECT id, admission_number, patient_id, site_id, scope, service, status, opened_at, closed_at
 		FROM encounters.encounters WHERE id = $1`, id).
-		Scan(&e.ID, &e.PatientID, &e.SiteID, &e.Scope, &e.Service, &e.Status, &e.OpenedAt, &e.ClosedAt)
+		Scan(&e.ID, &e.AdmissionNumber, &e.PatientID, &e.SiteID, &e.Scope, &e.Service, &e.Status, &e.OpenedAt, &e.ClosedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return e, errNotFound
 	}

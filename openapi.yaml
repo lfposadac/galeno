@@ -1209,6 +1209,29 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /v1/admissions/{number}:
+    get:
+      tags: [Atenciones]
+      summary: Busca la atención por el número de ingreso de la manilla (patients.read; mismas reglas que getEncounter)
+      operationId: getEncounterByAdmission
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - name: number
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[A-Z0-9-]{1,20}-[0-9]{4}-[0-9]{6,}$" }
+          example: PRINCIPAL-2026-000123
+      responses:
+        "200":
+          description: Atención
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Encounter" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /v1/encounters/{id}/care-team:
     post:
       tags: [Atenciones]
@@ -1848,9 +1871,13 @@ components:
         roles: { type: array, items: { $ref: "#/components/schemas/Role" } }
     Encounter:
       type: object
-      required: [id, patient_id, patient, site_id, scope, service, status, opened_at, closed_at, care_team]
+      required: [id, admission_number, patient_id, patient, site_id, scope, service, status, opened_at, closed_at, care_team]
       properties:
         id: { type: string, format: uuid }
+        admission_number:
+          type: string
+          description: Número único de ingreso, consecutivo por sede y año (hora de Bogotá). Es el que lleva la manilla.
+          example: PRINCIPAL-2026-000123
         patient_id: { type: string, format: uuid }
         patient:
           type: object

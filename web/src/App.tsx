@@ -11,6 +11,7 @@ import { EmergencyReviewPage } from './audit/EmergencyReviewPage'
 import { AuthProvider, useSignedIn } from './auth/AuthContext'
 import { LoginPage } from './auth/LoginPage'
 import { EncounterPage } from './encounters/EncounterPage'
+import { WristbandPage } from './encounters/WristbandPage'
 import { MyEncountersPage, SiteEncountersPage } from './encounters/WorklistPages'
 import { useLang } from './i18n'
 import { Home, Shell } from './layout/Shell'
@@ -36,6 +37,7 @@ export function App() {
           <Route path="my" element={<MyEncountersPage />} />
           <Route path="encounters" element={<SiteEncountersPage />} />
           <Route path="encounters/:id" element={<EncounterPage />} />
+          <Route path="encounters/:id/wristband" element={<WristbandPage />} />
           <Route path="emergency-access" element={<EmergencyReviewPage />} />
           <Route path="audit" element={<AuditPage />} />
           <Route path="admin/users" element={<UsersPage />} />

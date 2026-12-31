@@ -42,7 +42,7 @@ Separar en servicios queda como opción para el día en que un módulo tenga una
 | `scheduling` | Consulta externa: servicios, consultorios, agendas por profesional, citas con reprogramación y asistencia, demanda insatisfecha e indicadores de oportunidad | 1 |
 | `coverage` | Aseguramiento: entidades responsables de pago y afiliación del paciente con vigencia y tipo de usuario del RIPS; responde quién pagaba en una fecha | 1 |
 | `practitioners` | Profesionales y su registro (ReTHUS), especialidades, sedes, agendas | 1 |
-| `admissions` | Citas, admisiones por ámbito (consulta externa, urgencias, hospitalización), episodios de atención | 1 |
+| `admissions` | Citas, admisiones por ámbito (consulta externa, urgencias, hospitalización), episodios de atención; número único de ingreso (`SEDE-AAAA-NNNNNN`, consecutivo por sede y año de Bogotá) y manilla con Code 128. Hoy vive en el paquete `encounters` | 1 |
 | `records` | Historia clínica: anamnesis, examen, diagnósticos CIE-10, plan, órdenes CUPS, fórmula, notas, adjuntos; correcciones sin borrar | 1 |
 | `interop` | RDA en FHIR R4 hacia la IHCE, terminologías, conversión y validación de recursos | 1 |
 | `emergency` | Triage, atención inicial, observación, remisión | 2 |
