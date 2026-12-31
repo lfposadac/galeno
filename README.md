@@ -1,18 +1,18 @@
 # Galeno
 
-Sistema de información hospitalaria (HIS) para clínicas y hospitales de Colombia. Hoy tiene pacientes, profesionales, sedes, atenciones e historia clínica con firma y correcciones, y envía el Resumen Digital de Atención al Ministerio. Urgencias, hospitalización, laboratorio, farmacia, facturación con RIPS, cartera y contabilidad vienen en las fases siguientes.
+Sistema de información hospitalaria (HIS) para clínicas y hospitales de Colombia. Hoy tiene pacientes y su aseguramiento, profesionales, sedes, agendas y citas, atenciones, historia clínica con firma, correcciones y modelos por especialidad, órdenes CUPS y fórmula médica, triage de urgencias, y envía el Resumen Digital de Atención al Ministerio. Hospitalización, laboratorio, farmacia, facturación con RIPS, cartera y contabilidad vienen en las fases siguientes.
 
 > **Proyecto de portafolio.** Usa solo datos ficticios. No está habilitado ni certificado para atender pacientes reales; conectarlo a la historia clínica interoperable del Ministerio, a la DIAN o a un pagador real exige procesos que este repositorio no reemplaza.
 
-**In English:** Galeno is a hospital information system for Colombia, built as a portfolio project with fictitious data: a modular Go monolith on PostgreSQL with a React console. Phase 1 covers patients, clinicians, encounters and a signed, append-only clinical record with two-factor sign-in, care-relationship access checks and a hash-chained access log, plus the national Digital Care Summary in HL7 FHIR R4. Billing with RIPS, receivables and accounting are planned for later phases.
+**In English:** Galeno is a hospital information system for Colombia, built as a portfolio project with fictitious data: a modular Go monolith on PostgreSQL with a React console. Phase 1 covers patients and their insurance, clinicians, scheduling, encounters, a signed, append-only clinical record with specialty templates, CUPS orders and prescriptions, two-factor sign-in, care-relationship access checks and a hash-chained access log, plus the national Digital Care Summary in HL7 FHIR R4. Phase 2 has started with emergency triage (five categories, re-triage, waiting room and wait times). Billing with RIPS, receivables and accounting are planned for later phases.
 
-**Demo:** <https://lfposadac.github.io/galeno/>. Eliges a quién encarnar (médica, enfermero, admisiones, auditoría o administración) y el código del segundo factor aparece en pantalla. Corre en tu navegador con datos ficticios y las mismas reglas de acceso del servidor. Por ejemplo, la médica no puede abrir la historia de una paciente de otra sede sin un acceso de emergencia, y auditoría ve el intento.
+**Demo:** <https://lfposadac.github.io/galeno/>. Eliges a quién encarnar (médica, enfermero, admisiones, auditoría, facturación, gerencia o administración) y el código del segundo factor aparece en pantalla. Corre en tu navegador con datos ficticios y las mismas reglas de acceso del servidor. Por ejemplo, la médica no puede abrir la historia de una paciente de otra sede sin un acceso de emergencia, y auditoría ve el intento.
 
 ![Nota de consulta firmada y su corrección, con la franja del paciente arriba](docs/img/historia.png)
 
 ## Estado
 
-Fase 1, casi completa. Hecho: segundo factor obligatorio, roles por sede, relación de cuidado, acceso de emergencia que revisa auditoría, bitácora encadenada, pacientes, profesionales, atenciones, historia clínica y el Resumen Digital de Atención (falta validarlo contra los perfiles de la IHCE). Falta: aseguramiento del paciente, servicios habilitados con agendas y citas, y órdenes CUPS con fórmula médica. Después vienen urgencias y hospitalización; el plan completo está en [docs/roadmap.md](docs/roadmap.md).
+Fase 1 hecha: segundo factor obligatorio, roles por sede, relación de cuidado, acceso de emergencia que revisa auditoría, bitácora encadenada, pacientes con su aseguramiento, profesionales, agendas y citas con el informe de oportunidad, atenciones con número de ingreso y manilla, historia clínica con modelos por especialidad, órdenes CUPS, fórmula médica y el Resumen Digital de Atención (falta validarlo contra los perfiles de la IHCE). Fase 2 en curso: triage de urgencias con sala de espera y tiempos por categoría; siguen camas y censo. El plan completo está en [docs/roadmap.md](docs/roadmap.md).
 
 ## Documentación
 

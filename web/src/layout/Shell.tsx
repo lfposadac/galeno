@@ -9,6 +9,7 @@ export function Shell() {
   const { user, sites, site, chooseSite, can, signOut } = useAuth()
   const lang = useLang()
   const care = [
+    can('emergency.triage') && <NavLink key="er" to="/emergency">{t('Urgencias')}</NavLink>,
     (can('clinical.write') || can('nursing.write')) && <NavLink key="my" to="/my">{t('Mis atenciones')}</NavLink>,
     can('admissions.manage') && <NavLink key="enc" to="/encounters">{t('Atenciones')}</NavLink>,
     can('patients.read') && <NavLink key="pat" to="/patients">{t('Pacientes')}</NavLink>,
@@ -16,6 +17,7 @@ export function Shell() {
     can('admissions.manage') && <NavLink key="agendas" to="/agendas">{t('Agendas')}</NavLink>,
     can('admissions.manage') && <NavLink key="opp" to="/reports/opportunity">{t('Oportunidad de citas')}</NavLink>,
   ].filter(Boolean)
+  const management = [can('reports.aggregate') && <NavLink key="ert" to="/reports/emergency">{t('Tiempos de urgencias')}</NavLink>].filter(Boolean)
   const billing = [can('billing.manage') && <NavLink key="payers" to="/payers">{t('Pagadores')}</NavLink>].filter(Boolean)
   const control = [
     can('audit.read') && <NavLink key="em" to="/emergency-access">{t('Accesos de emergencia')}</NavLink>,
@@ -44,6 +46,7 @@ export function Shell() {
         </NavLink>
         <nav aria-label={t('Secciones')}>
           {group(t('Atención'), care)}
+          {group(t('Gerencia'), management)}
           {group(t('Facturación'), billing)}
           {group(t('Control'), control)}
           {group(t('Administración'), admin)}

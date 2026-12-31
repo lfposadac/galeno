@@ -27,7 +27,7 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 
 ## Fase 2: urgencias y hospitalización
 
-- [ ] Triage con su escala y tiempos de atención
+- [x] Triage con las cinco categorías de la Res. 5596 de 2015, reclasificación, tiempos de la sede, sala de espera e informe de tiempos (pendiente: archivo TGE195URGE de la Res. 373 de 2026 y pantalla pública de tiempos)
 - [ ] Escalas de riesgo (SOFA, APACHE II y las que se parametricen) calculadas desde datos registrados
 - [ ] Camas por grupos, subgrupos y complejidad; estados (disponible, ocupada, mantenimiento, desinfección) y mapa visual
 - [ ] Censo diario en línea, traslados con histórico y cobro sin duplicidades

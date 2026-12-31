@@ -13,6 +13,7 @@ export const PERSONAS = [
   { email: 'admisiones@clinica.example', name: 'Laura Gómez', role: 'admissions' },
   { email: 'auditoria@clinica.example', name: 'Jorge Ruiz', role: 'internal_audit' },
   { email: 'facturacion@clinica.example', name: 'Sofía Vargas', role: 'billing' },
+  { email: 'gerencia@clinica.example', name: 'Patricia Uribe', role: 'management' },
   { email: 'admin@clinica.example', name: 'Administración del sistema', role: 'system_admin' },
 ] as const
 
@@ -30,7 +31,7 @@ export function seed(db: Store, api: DemoApi) {
     const a: Assignment = { id: db.id(), user_id: u.id, site_id: site, role, starts_at: ago(24 * 200), ends_at: null }
     db.assignments.push(a)
   }
-  const [ana, carlos, laura, jorge, sofia, admin] = PERSONAS.map((p) => user(p.email, p.name)) as [User, User, User, User, User, User]
+  const [ana, carlos, laura, jorge, sofia, patricia, admin] = PERSONAS.map((p) => user(p.email, p.name)) as [User, User, User, User, User, User, User]
   const pablo = user('medico.envigado@clinica.example', 'Pablo Henao')
   grant(ana, 'doctor', centro.id)
   grant(carlos, 'nurse', centro.id)
@@ -38,6 +39,7 @@ export function seed(db: Store, api: DemoApi) {
   grant(laura, 'admissions', envigado.id)
   grant(jorge, 'internal_audit', centro.id)
   grant(sofia, 'billing', centro.id)
+  grant(patricia, 'management', centro.id)
   grant(admin, 'system_admin', centro.id)
   grant(pablo, 'doctor', envigado.id)
 
@@ -54,7 +56,9 @@ export function seed(db: Store, api: DemoApi) {
   const julian = patient('90000102', 'Julián', 'Arango', 'Vélez', '1991-11-02', 'M')
   const marta = patient('90000103', 'Marta', 'Londoño', null, '1975-07-21', 'F')
   const esteban = patient('90000104', 'Esteban', 'Quintero', 'Ríos', '1966-01-30', 'M')
-  patient('90000105', 'Valentina', 'Zapata', 'Mora', '2001-05-09', 'F')
+  const valentina = patient('90000105', 'Valentina', 'Zapata', 'Mora', '2001-05-09', 'F')
+  const luisa = patient('90000106', 'Luisa Fernanda', 'Ortiz', 'Bedoya', '1984-09-17', 'F')
+  const tomas = patient('90000107', 'Tomás', 'Henao', null, '1949-12-03', 'M')
   for (const p of [rosa, julian, marta, esteban]) {
     db.consents.push({ id: db.id(), patient_id: p.id, purpose: 'care', granted: true, recorded_at: ago(24 * 30) })
   }
@@ -122,7 +126,7 @@ export function seed(db: Store, api: DemoApi) {
     const opened = ago(openedH)
     const e: Encounter = {
       id: db.id(), admission_number: '', patient_id: p.id, site_id: site, scope, service, status: closedH ? 'closed' : 'open', opened_at: opened,
-      closed_at: closedH ? ago(closedH) : null, team,
+      closed_at: closedH ? ago(closedH) : null, attended_at: null, team,
     }
     db.encounters.push(e)
     return e
@@ -132,6 +136,14 @@ export function seed(db: Store, api: DemoApi) {
     { user_id: carlos.id, role: 'nursing' },
   ])
   const urgencias = encounter(julian, centro.id, 'emergency', 'Urgencias', 5, [{ user_id: ana.id, role: 'attending' }])
+  urgencias.attended_at = ago(4.4)
+  // Sala de espera de urgencias: uno sin clasificar, un triage II que ya pasó
+  // de 30 minutos y un IV dentro del tiempo de la sede.
+  const espera = [
+    encounter(valentina, centro.id, 'emergency', 'Urgencias', 0.1, [{ user_id: ana.id, role: 'attending' }]),
+    encounter(tomas, centro.id, 'emergency', 'Urgencias', 0.75, [{ user_id: ana.id, role: 'attending' }, { user_id: carlos.id, role: 'triage' }]),
+    encounter(luisa, centro.id, 'emergency', 'Urgencias', 1, [{ user_id: ana.id, role: 'attending' }, { user_id: carlos.id, role: 'triage' }]),
+  ]
   encounter(marta, envigado.id, 'inpatient', 'Medicina interna', 30, [{ user_id: pablo.id, role: 'attending' }])
   const vieja = encounter(esteban, centro.id, 'outpatient', 'Medicina general', 24 * 6, [{ user_id: ana.id, role: 'attending' }], 24 * 6 - 1)
   // Números de ingreso en el orden en que se abrieron, como los asigna el servidor.
@@ -188,6 +200,16 @@ export function seed(db: Store, api: DemoApi) {
     reason: 'Paciente trasladada desde Envigado llega descompensada; necesito ver medicación y alergias antes de la valoración.',
     granted_at: ago(20), expires_at: ago(18), reviewed_at: null, justified: null, review_note: null,
   })
+
+  // Triage (Res. 5596 de 2015) y tiempos de la sede para III, IV y V.
+  db.triageTargets.set(centro.id, { level3_minutes: 60, level4_minutes: 120, level5_minutes: 240, updated_at: ago(24 * 40) })
+  const triage = (e: Encounter, level: number, reason: string, h: number, vitals: Record<string, number> = {}, by: User = carlos) =>
+    db.triage.push({ id: db.id(), encounter_id: e.id, level, reason, vitals: { heart_rate: null, resp_rate: null, systolic_mmhg: null,
+      diastolic_mmhg: null, temperature_c: null, spo2: null, pain: null, glasgow: null, ...vitals }, classified_by: by.id,
+      classified_at: ago(h), supersedes: null })
+  triage(urgencias, 3, 'Dolor abdominal y deposiciones líquidas de 2 días', 4.8, { heart_rate: 96, temperature_c: 37.9, pain: 6 }, ana)
+  triage(espera[1]!, 2, 'Dificultad respiratoria de inicio súbito', 0.6, { heart_rate: 118, resp_rate: 28, spo2: 88, systolic_mmhg: 160, diastolic_mmhg: 90 })
+  triage(espera[2]!, 4, 'Esguince de tobillo derecho al bajar escaleras', 0.8, { heart_rate: 84, pain: 5 })
 
   const as = (u: User) => ({ user: u, site: centro.id })
   api.record(as(laura), 'encounters.open', 'encounter', consulta.id, rosa.id)

@@ -230,5 +230,52 @@ describe('la API de la demo de Galeno', () => {
     const list = await call<Rx[]>('GET', `/v1/patients/${enc.patient_id}/prescriptions`, doctor)
     expect(list.data.find((p) => p.id === rx.data.id)!.cancellation).toBeTruthy()
   })
-})
 
+  it('urgencias: sala de espera sin datos clínicos, triage, reclasificación e inicio de la consulta', async () => {
+    const nurse = await signIn('enfermero@clinica.example')
+    type Waiting = { encounter_id: string; level: number | null; overdue: boolean; target_minutes: number | null; patient: { full_name: string } }
+    const queue = await call<Waiting[]>('GET', '/v1/emergency/queue', nurse)
+    expect(queue.status).toBe(200)
+    expect(queue.data.map((w) => w.level)).toEqual([null, 2, 4])
+    expect(queue.data[1]!.overdue).toBe(true)
+    expect(queue.data[2]).toMatchObject({ overdue: false, target_minutes: 120 })
+    expect(JSON.stringify(queue.data)).not.toContain('Dificultad respiratoria')
+
+    const waiting = queue.data[0]!
+    expect((await call('GET', `/v1/encounters/${waiting.encounter_id}`, nurse)).status).toBe(404)
+    const bad = await call('POST', `/v1/encounters/${waiting.encounter_id}/triage`, { ...nurse, body: { level: 3, reason: 'Fiebre', vitals: { systolic_mmhg: 80, diastolic_mmhg: 90 } } })
+    expect(bad.status).toBe(400)
+    const first = await call<{ id: string; classified_by_name: string }>('POST', `/v1/encounters/${waiting.encounter_id}/triage`,
+      { ...nurse, body: { level: 4, reason: 'Fiebre de un día', vitals: { temperature_c: 38.44 } } })
+    expect(first.status).toBe(201)
+    expect(first.data.classified_by_name).toBe('Carlos Mejía')
+    // Quien clasifica entra al equipo y ya puede ver la atención.
+    expect((await call('GET', `/v1/encounters/${waiting.encounter_id}`, nurse)).status).toBe(200)
+    const second = await call<{ supersedes: string; vitals: { temperature_c: number } }>('POST', `/v1/encounters/${waiting.encounter_id}/triage`,
+      { ...nurse, body: { level: 3, reason: 'Fiebre de un día, ahora con escalofrío', vitals: { temperature_c: 39.1 } } })
+    expect(second.data.supersedes).toBe(first.data.id)
+
+    const doctor = await signIn('medica@clinica.example')
+    const history = await call<{ level: number }[]>('GET', `/v1/encounters/${waiting.encounter_id}/triage`, doctor)
+    expect(history.data.map((h) => h.level)).toEqual([3, 4])
+    expect((await call('POST', `/v1/encounters/${waiting.encounter_id}/attend`, nurse)).status).toBe(403)
+    const attended = await call<{ attended_at: string | null }>('POST', `/v1/encounters/${waiting.encounter_id}/attend`, doctor)
+    expect(attended.data.attended_at).toBeTruthy()
+    expect((await call('POST', `/v1/encounters/${waiting.encounter_id}/triage`, { ...nurse, body: { level: 2, reason: 'Empeora' } })).status).toBe(409)
+    expect((await call<Waiting[]>('GET', '/v1/emergency/queue', nurse)).data).toHaveLength(2)
+
+    // Tiempos de la sede: solo administración los fija; gerencia ve las cifras.
+    const admin = await signIn('admin@clinica.example')
+    expect((await call('PUT', `/v1/sites/${nurse.site}/triage-targets`, { ...nurse, body: { level3_minutes: 1, level4_minutes: 2, level5_minutes: 3 } })).status).toBe(403)
+    expect((await call('PUT', `/v1/sites/${admin.site}/triage-targets`, { ...admin, body: { level3_minutes: 90, level4_minutes: 60, level5_minutes: 240 } })).status).toBe(400)
+    expect((await call('PUT', `/v1/sites/${admin.site}/triage-targets`, { ...admin, body: { level3_minutes: 45, level4_minutes: 90, level5_minutes: 180 } })).status).toBe(200)
+    const boss = await signIn('gerencia@clinica.example')
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())
+    const times = await call<{ level: number; count: number; within_target: number | null }[]>('GET',
+      `/v1/emergency/times?site_id=${boss.site}&from=${day}&to=${day}`, boss)
+    expect(times.status).toBe(200)
+    expect(times.data).toHaveLength(5)
+    expect(times.data.reduce((n, r) => n + r.count, 0)).toBeGreaterThan(0)
+    expect((await call('GET', `/v1/emergency/times?site_id=${nurse.site}&from=${day}&to=${day}`, nurse)).status).toBe(403)
+  })
+})

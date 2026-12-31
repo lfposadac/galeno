@@ -11,6 +11,7 @@ import { PatientBanner } from '../ui/PatientBanner'
 import { Empty, ErrorBox, Field, Loading } from '../ui/ui'
 import { useClinicians, useEncounter, useRecord } from './api'
 import { OrdersPanel } from '../orders/OrdersPanel'
+import { TriagePanel } from './triage'
 
 const teamRoles = ['consultant', 'nursing', 'support'] as const
 
@@ -87,6 +88,10 @@ export function EncounterPage() {
         </div>
       </div>
       <ErrorBox error={close.error} />
+
+      {e.scope === 'emergency' && (can('clinical.read') || can('emergency.triage')) && (
+        <TriagePanel encounterId={id} open={open} attendedAt={e.attended_at} />
+      )}
 
       {can('admissions.manage') && open && <CareTeam encounterId={id} team={e.care_team} />}
 

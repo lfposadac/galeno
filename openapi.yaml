@@ -56,6 +56,11 @@ tags:
       acceso de emergencia. Estar en el equipo de una atención del paciente
       (abierta o cerrada hace menos de 72 horas) o tener un acceso de emergencia
       vigente es la relación de cuidado que permite leer su historia clínica.
+  - name: Urgencias
+    description: |
+      Triage de cinco categorías (Resolución 5596 de 2015): la I es inmediata y la II
+      hasta 30 minutos; la III, IV y V tienen los tiempos promedio que fija cada sede.
+      Se miden el ingreso, el triage y el inicio de la consulta médica (Resolución 373 de 2026).
   - name: Historia clínica
     description: |
       Notas por atención con diagnósticos CIE-10. Una nota se escribe en
@@ -1332,6 +1337,159 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /v1/encounters/{id}/triage:
+    post:
+      tags: [Urgencias]
+      summary: Clasifica o reclasifica en triage (emergency.triage)
+      description: >-
+        Solo atenciones de urgencias abiertas que aún no están en consulta médica. Quien clasifica entra al
+        equipo de la atención (rol triage). Una reclasificación es un registro nuevo que apunta al anterior.
+      operationId: classifyTriage
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PathID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TriageInput" }
+      responses:
+        "201":
+          description: Clasificación registrada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Triage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    get:
+      tags: [Urgencias]
+      summary: Clasificaciones de la atención, la más reciente primero (clinical.read y relación de cuidado)
+      operationId: triageHistory
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PathID" }]
+      responses:
+        "200":
+          description: Clasificaciones
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Triage" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/encounters/{id}/attend:
+    post:
+      tags: [Urgencias]
+      summary: Inicia la consulta médica tras el triage (clinical.write)
+      operationId: attendEncounter
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PathID" }]
+      responses:
+        "200":
+          description: Consulta iniciada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Encounter" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/emergency/queue:
+    get:
+      tags: [Urgencias]
+      summary: Sala de espera de urgencias de la sede (emergency.triage)
+      description: Sin clasificar primero; luego de mayor a menor riesgo y, en cada categoría, quien más ha esperado.
+      operationId: emergencyQueue
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      responses:
+        "200":
+          description: Pacientes esperando
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/WaitingPatient" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/emergency/targets:
+    get:
+      tags: [Urgencias]
+      summary: Tiempos de atención por categoría de la sede (patients.read)
+      operationId: triageTargets
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      responses:
+        "200":
+          description: Tiempos
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TriageTargets" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/sites/{id}/triage-targets:
+    get:
+      tags: [Urgencias]
+      summary: Tiempos de atención por categoría de una sede, para quien administra sedes (sites.manage)
+      operationId: siteTriageTargets
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/PathID" }]
+      responses:
+        "200":
+          description: Tiempos
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TriageTargets" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [Urgencias]
+      summary: Fija los tiempos promedio de III, IV y V de una sede (sites.manage)
+      operationId: setTriageTargets
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/PathID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [level3_minutes, level4_minutes, level5_minutes]
+              properties:
+                level3_minutes: { type: integer, minimum: 1, maximum: 1440 }
+                level4_minutes: { type: integer, minimum: 1, maximum: 1440 }
+                level5_minutes: { type: integer, minimum: 1, maximum: 1440 }
+      responses:
+        "200":
+          description: Tiempos guardados
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TriageTargets" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/emergency/times:
+    get:
+      tags: [Urgencias]
+      summary: Tiempos de urgencias por categoría en un periodo (reports.aggregate)
+      description: Por ingresos del periodo (días de Colombia, to incluido), con la última clasificación de cada atención.
+      operationId: emergencyTimes
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: site_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: Una fila por categoría
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/LevelTimes" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /v1/encounters/{id}/close:
     post:
       tags: [Atenciones]
@@ -2125,7 +2283,7 @@ components:
       properties:
         user_id: { type: string, format: uuid }
         full_name: { type: string }
-        role: { type: string, enum: [attending, consultant, nursing, support] }
+        role: { type: string, enum: [attending, consultant, nursing, support, triage] }
     Clinician:
       type: object
       required: [user_id, full_name, roles]
@@ -2135,7 +2293,7 @@ components:
         roles: { type: array, items: { $ref: "#/components/schemas/Role" } }
     Encounter:
       type: object
-      required: [id, admission_number, patient_id, patient, site_id, scope, service, status, opened_at, closed_at, care_team]
+      required: [id, admission_number, patient_id, patient, site_id, scope, service, status, opened_at, closed_at, attended_at, care_team]
       properties:
         id: { type: string, format: uuid }
         admission_number:
@@ -2160,7 +2318,79 @@ components:
         status: { type: string, enum: [open, closed, cancelled] }
         opened_at: { type: string, format: date-time }
         closed_at: { type: [string, "null"], format: date-time }
+        attended_at:
+          type: [string, "null"]
+          format: date-time
+          description: Inicio de la consulta médica tras el triage (urgencias, Res. 373 de 2026)
         care_team: { type: array, items: { $ref: "#/components/schemas/CareTeamMember" } }
+    TriageVitals:
+      type: object
+      additionalProperties: false
+      properties:
+        heart_rate: { type: [integer, "null"], minimum: 20, maximum: 250 }
+        resp_rate: { type: [integer, "null"], minimum: 4, maximum: 80 }
+        systolic_mmhg: { type: [integer, "null"], minimum: 40, maximum: 300 }
+        diastolic_mmhg: { type: [integer, "null"], minimum: 20, maximum: 200 }
+        temperature_c: { type: [number, "null"], minimum: 30, maximum: 45 }
+        spo2: { type: [integer, "null"], minimum: 50, maximum: 100 }
+        pain: { type: [integer, "null"], minimum: 0, maximum: 10 }
+        glasgow: { type: [integer, "null"], minimum: 3, maximum: 15 }
+    TriageInput:
+      type: object
+      additionalProperties: false
+      required: [level, reason]
+      properties:
+        level: { type: integer, minimum: 1, maximum: 5, description: "Categoría de triage I a V (Res. 5596 de 2015)" }
+        reason: { type: string, minLength: 3, maxLength: 500, description: Motivo de consulta }
+        vitals: { $ref: "#/components/schemas/TriageVitals" }
+    Triage:
+      type: object
+      required: [id, encounter_id, level, reason, vitals, classified_by, classified_by_name, classified_at, supersedes]
+      properties:
+        id: { type: string, format: uuid }
+        encounter_id: { type: string, format: uuid }
+        level: { type: integer, minimum: 1, maximum: 5 }
+        reason: { type: string }
+        vitals: { $ref: "#/components/schemas/TriageVitals" }
+        classified_by: { type: string, format: uuid }
+        classified_by_name: { type: string }
+        classified_at: { type: string, format: date-time }
+        supersedes: { type: [string, "null"], format: uuid, description: Clasificación anterior, si es una reclasificación }
+    TriageTargets:
+      type: object
+      required: [site_id, level3_minutes, level4_minutes, level5_minutes, updated_at]
+      description: >-
+        Tiempos promedio de atención que fija la institución para las categorías III, IV y V (Res. 5596, art. 6.4).
+        La I es inmediata y la II hasta 30 minutos (art. 5). null mientras la sede no los fije.
+      properties:
+        site_id: { type: string, format: uuid }
+        level3_minutes: { type: [integer, "null"], minimum: 1, maximum: 1440 }
+        level4_minutes: { type: [integer, "null"], minimum: 1, maximum: 1440 }
+        level5_minutes: { type: [integer, "null"], minimum: 1, maximum: 1440 }
+        updated_at: { type: [string, "null"], format: date-time }
+    WaitingPatient:
+      type: object
+      description: Paciente en la sala de espera de urgencias, sin motivo ni signos (son historia clínica)
+      required: [encounter_id, admission_number, patient, arrived_at, level, classified_at, waiting_minutes, target_minutes, overdue]
+      properties:
+        encounter_id: { type: string, format: uuid }
+        admission_number: { type: string }
+        patient: { $ref: "#/components/schemas/Encounter/properties/patient" }
+        arrived_at: { type: string, format: date-time }
+        level: { type: [integer, "null"], minimum: 1, maximum: 5 }
+        classified_at: { type: [string, "null"], format: date-time }
+        waiting_minutes: { type: integer, description: Desde el triage, o desde el ingreso si falta clasificar }
+        target_minutes: { type: [integer, "null"] }
+        overdue: { type: boolean }
+    LevelTimes:
+      type: object
+      required: [level, count, arrival_to_triage_minutes, triage_to_attention_minutes, within_target]
+      properties:
+        level: { type: integer, minimum: 1, maximum: 5 }
+        count: { type: integer }
+        arrival_to_triage_minutes: { type: [number, "null"] }
+        triage_to_attention_minutes: { type: [number, "null"] }
+        within_target: { type: [number, "null"], minimum: 0, maximum: 1, description: Proporción atendida dentro del tiempo de la categoría }
     EmergencyAccess:
       type: object
       required: [id, user_id, patient_id, site_id, reason, granted_at, expires_at, reviewed_at, justified, review_note]

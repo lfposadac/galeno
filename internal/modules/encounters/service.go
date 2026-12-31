@@ -172,7 +172,9 @@ type Encounter struct {
 	Status          string     `json:"status"`
 	OpenedAt        time.Time  `json:"opened_at"`
 	ClosedAt        *time.Time `json:"closed_at"`
-	CareTeam        []Member   `json:"care_team"`
+	// AttendedAt es el inicio de la consulta médica tras el triage (urgencias).
+	AttendedAt *time.Time `json:"attended_at"`
+	CareTeam   []Member   `json:"care_team"`
 }
 
 var scopes = map[string]bool{"outpatient": true, "emergency": true, "inpatient": true}
@@ -275,9 +277,10 @@ func (s *Service) ByAdmission(ctx context.Context, number string) (Encounter, er
 // Get devuelve la atención con su equipo vigente.
 func (s *Service) Get(ctx context.Context, id string) (Encounter, error) {
 	var e Encounter
-	err := s.db.QueryRow(ctx, `SELECT id, admission_number, patient_id, site_id, scope, service, status, opened_at, closed_at
-		FROM encounters.encounters WHERE id = $1`, id).
-		Scan(&e.ID, &e.AdmissionNumber, &e.PatientID, &e.SiteID, &e.Scope, &e.Service, &e.Status, &e.OpenedAt, &e.ClosedAt)
+	err := s.db.QueryRow(ctx, `SELECT id, admission_number, patient_id, site_id, scope, service, status, opened_at, closed_at,
+		attended_at FROM encounters.encounters WHERE id = $1`, id).
+		Scan(&e.ID, &e.AdmissionNumber, &e.PatientID, &e.SiteID, &e.Scope, &e.Service, &e.Status, &e.OpenedAt, &e.ClosedAt,
+			&e.AttendedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return e, errNotFound
 	}

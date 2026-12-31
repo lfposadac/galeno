@@ -42,4 +42,4 @@ export const scopeLabel = (s: string) =>
   ({ outpatient: t('Consulta externa'), emergency: t('Urgencias'), inpatient: t('Hospitalización') })[s] ?? s
 
 export const teamRoleLabel = (r: string) =>
-  ({ attending: t('Tratante'), consultant: t('Interconsultante'), nursing: t('Enfermería'), support: t('Apoyo') })[r] ?? r
+  ({ attending: t('Tratante'), consultant: t('Interconsultante'), nursing: t('Enfermería'), support: t('Apoyo'), triage: t('Triage') })[r] ?? r

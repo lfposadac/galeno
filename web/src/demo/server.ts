@@ -5,6 +5,7 @@
 // (encounters.HasCare), notas firmadas inmutables y bitácora de cada lectura.
 // Nada sale del navegador.
 import { scheduling, type Appointment, type Block, type ClinicService, type Room, type Unmet } from './scheduling'
+import { emergency, type DemoTargets, type DemoTriage } from './emergency'
 import { orders, type DemoOrder, type DemoPrescription } from './orders'
 import { seed } from './seed'
 import { fillTemplate, TEMPLATES } from './templates'
@@ -79,7 +80,7 @@ export interface Patient {
 }
 export interface Member {
   user_id: string
-  role: 'attending' | 'consultant' | 'nursing' | 'support'
+  role: 'attending' | 'consultant' | 'nursing' | 'support' | 'triage'
 }
 export interface Encounter {
   id: string
@@ -91,6 +92,8 @@ export interface Encounter {
   status: 'open' | 'closed' | 'cancelled'
   opened_at: string
   closed_at: string | null
+  /** Inicio de la consulta médica tras el triage (urgencias). */
+  attended_at: string | null
   team: Member[]
 }
 export interface Diagnosis {
@@ -222,6 +225,9 @@ export class Store {
   prescriptions: DemoPrescription[] = []
   /** Registro profesional (ReTHUS) de los profesionales de la demo. */
   rethus = new Map<string, string>()
+  triage: DemoTriage[] = []
+  /** Tiempos de atención de la sede para triage III, IV y V. */
+  triageTargets = new Map<string, DemoTargets>()
 
   /** Número de ingreso CODIGO-SEDE-AAAA-NNNNNN, consecutivo por sede y año de Bogotá (como el servidor). */
   nextAdmission(siteId: string, at: string): string {
@@ -649,6 +655,29 @@ export class DemoApi {
       return json(200, ICD10.filter(([c, d]) => !term || c.toLowerCase().includes(term) || d.toLowerCase().includes(term)).map(([code, description]) => ({ code, description, role: 'principal', type: 'presumptive' })))
     }
 
+    // Urgencias: triage, sala de espera y tiempos
+    const em = await emergency({
+      db, site: p.site, me: me.id, is, at, q, body,
+      need: (perm) => this.need(p, perm),
+      can: (perm) => this.can(me.id, perm, p.site),
+      encounter: (id) => {
+        const e = db.encounters.find((x) => x.id === id && x.site_id === p.site)
+        if (!e) throw notFound()
+        return e
+      },
+      care: (patientId) => !!this.care(me.id, patientId, p.site),
+      record: (action, type, id, patient) => this.record(p, action, type, id, patient),
+      encounterOut: (e) => this.encounterOut(e as Encounter),
+      name: (id) => this.name(id),
+      siteExists: (id) => db.sites.some((x) => x.id === id),
+      patient: (id) => {
+        const x = db.patients.find((y) => y.id === id)!
+        return { document_type: x.document_type, document_number: x.document_number, full_name: this.fullName(x), birth_date: x.birth_date, sex: x.sex, has_photo: db.photos.has(x.id) }
+      },
+      error: (status, title, detail) => new HttpError(status, title, detail),
+    })
+    if (em) return json(em.status, em.body)
+
     // Órdenes y fórmula médica
     const ord = await orders({
       db, site: p.site, siteName: db.sites.find((x) => x.id === p.site)?.name ?? '', me: me.id, is, at, q, body,
@@ -884,7 +913,7 @@ export class DemoApi {
       if (service.trim().length < 2) throw bad('Escribe el servicio')
       if (!this.can(attending_id, 'clinical.write', p.site)) throw bad('El tratante debe tener un rol clínico vigente en la sede')
       const opened = now()
-      const e: Encounter = { id: db.id(), admission_number: db.nextAdmission(p.site, opened), patient_id, site_id: p.site, scope, service: service.trim(), status: 'open', opened_at: opened, closed_at: null, team: [{ user_id: attending_id, role: 'attending' }] }
+      const e: Encounter = { id: db.id(), admission_number: db.nextAdmission(p.site, opened), patient_id, site_id: p.site, scope, service: service.trim(), status: 'open', opened_at: opened, closed_at: null, attended_at: null, team: [{ user_id: attending_id, role: 'attending' }] }
       db.encounters.push(e)
       this.record(p, 'encounters.open', 'encounter', e.id, patient_id)
       return json(201, this.encounterOut(e))

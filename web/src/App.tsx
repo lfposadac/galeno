@@ -21,6 +21,8 @@ import { PatientsPage } from './patients/PatientsPage'
 import { RegisterPatientPage } from './patients/RegisterPatientPage'
 import { RecordPage } from './records/RecordPage'
 import { Loading } from './ui/ui'
+import { EmergencyPage } from './encounters/EmergencyPage'
+import { EmergencyTimesPage } from './encounters/EmergencyTimesPage'
 
 export function App() {
   useLang()
@@ -49,6 +51,8 @@ export function App() {
           <Route path="appointments" element={<AppointmentsPage />} />
           <Route path="agendas" element={<AgendasPage />} />
           <Route path="reports/opportunity" element={<OpportunityPage />} />
+          <Route path="emergency" element={<EmergencyPage />} />
+          <Route path="reports/emergency" element={<EmergencyTimesPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

@@ -845,6 +845,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/encounters/{id}/triage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Clasificaciones de la atención, la más reciente primero (clinical.read y relación de cuidado) */
+        get: operations["triageHistory"];
+        put?: never;
+        /**
+         * Clasifica o reclasifica en triage (emergency.triage)
+         * @description Solo atenciones de urgencias abiertas que aún no están en consulta médica. Quien clasifica entra al equipo de la atención (rol triage). Una reclasificación es un registro nuevo que apunta al anterior.
+         */
+        post: operations["classifyTriage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/encounters/{id}/attend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inicia la consulta médica tras el triage (clinical.write) */
+        post: operations["attendEncounter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/emergency/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sala de espera de urgencias de la sede (emergency.triage)
+         * @description Sin clasificar primero; luego de mayor a menor riesgo y, en cada categoría, quien más ha esperado.
+         */
+        get: operations["emergencyQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/emergency/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tiempos de atención por categoría de la sede (patients.read) */
+        get: operations["triageTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sites/{id}/triage-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tiempos de atención por categoría de una sede, para quien administra sedes (sites.manage) */
+        get: operations["siteTriageTargets"];
+        /** Fija los tiempos promedio de III, IV y V de una sede (sites.manage) */
+        put: operations["setTriageTargets"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/emergency/times": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tiempos de urgencias por categoría en un periodo (reports.aggregate)
+         * @description Por ingresos del periodo (días de Colombia, to incluido), con la última clasificación de cada atención.
+         */
+        get: operations["emergencyTimes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/encounters/{id}/close": {
         parameters: {
             query?: never;
@@ -1543,7 +1656,7 @@ export interface components {
             user_id: string;
             full_name: string;
             /** @enum {string} */
-            role: "attending" | "consultant" | "nursing" | "support";
+            role: "attending" | "consultant" | "nursing" | "support" | "triage";
         };
         Clinician: {
             /** Format: uuid */
@@ -1583,7 +1696,82 @@ export interface components {
             opened_at: string;
             /** Format: date-time */
             closed_at: string | null;
+            /**
+             * Format: date-time
+             * @description Inicio de la consulta médica tras el triage (urgencias, Res. 373 de 2026)
+             */
+            attended_at: string | null;
             care_team: components["schemas"]["CareTeamMember"][];
+        };
+        TriageVitals: {
+            heart_rate?: number | null;
+            resp_rate?: number | null;
+            systolic_mmhg?: number | null;
+            diastolic_mmhg?: number | null;
+            temperature_c?: number | null;
+            spo2?: number | null;
+            pain?: number | null;
+            glasgow?: number | null;
+        };
+        TriageInput: {
+            /** @description Categoría de triage I a V (Res. 5596 de 2015) */
+            level: number;
+            /** @description Motivo de consulta */
+            reason: string;
+            vitals?: components["schemas"]["TriageVitals"];
+        };
+        Triage: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            encounter_id: string;
+            level: number;
+            reason: string;
+            vitals: components["schemas"]["TriageVitals"];
+            /** Format: uuid */
+            classified_by: string;
+            classified_by_name: string;
+            /** Format: date-time */
+            classified_at: string;
+            /**
+             * Format: uuid
+             * @description Clasificación anterior
+             */
+            supersedes: string | null;
+        };
+        /** @description Tiempos promedio de atención que fija la institución para las categorías III, IV y V (Res. 5596, art. 6.4). La I es inmediata y la II hasta 30 minutos (art. 5). null mientras la sede no los fije. */
+        TriageTargets: {
+            /** Format: uuid */
+            site_id: string;
+            level3_minutes: number | null;
+            level4_minutes: number | null;
+            level5_minutes: number | null;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
+        /** @description Paciente en la sala de espera de urgencias, sin motivo ni signos (son historia clínica) */
+        WaitingPatient: {
+            /** Format: uuid */
+            encounter_id: string;
+            admission_number: string;
+            patient: components["schemas"]["Encounter"]["patient"];
+            /** Format: date-time */
+            arrived_at: string;
+            level: number | null;
+            /** Format: date-time */
+            classified_at: string | null;
+            /** @description Desde el triage */
+            waiting_minutes: number;
+            target_minutes: number | null;
+            overdue: boolean;
+        };
+        LevelTimes: {
+            level: number;
+            count: number;
+            arrival_to_triage_minutes: number | null;
+            triage_to_attention_minutes: number | null;
+            /** @description Proporción atendida dentro del tiempo de la categoría */
+            within_target: number | null;
         };
         EmergencyAccess: {
             /** Format: uuid */
@@ -3732,6 +3920,233 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    triageHistory: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: components["parameters"]["PathID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Clasificaciones */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Triage"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    classifyTriage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: components["parameters"]["PathID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TriageInput"];
+            };
+        };
+        responses: {
+            /** @description Clasificación registrada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Triage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    attendEncounter: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: components["parameters"]["PathID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Consulta iniciada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Encounter"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    emergencyQueue: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pacientes esperando */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingPatient"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    triageTargets: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tiempos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TriageTargets"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    siteTriageTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tiempos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TriageTargets"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    setTriageTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PathID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    level3_minutes: number;
+                    level4_minutes: number;
+                    level5_minutes: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Tiempos guardados */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TriageTargets"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    emergencyTimes: {
+        parameters: {
+            query: {
+                site_id: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Una fila por categoría */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LevelTimes"][];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     closeEncounter: {
