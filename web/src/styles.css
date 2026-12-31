@@ -317,6 +317,7 @@ table.numbers td { text-align: right; font-variant-numeric: tabular-nums; }
 .lede { font-size: 1.1rem; margin: 0.25rem 0 1rem; }
 table.board th[scope="row"], table.board td { vertical-align: top; }
 table.board .sub { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); }
+table.board td.time, table.board th[scope="row"] .sub { white-space: nowrap; }
 table.board strong.sub.late { color: var(--danger); font-weight: 700; }
 table.board tr.late > td:first-child { box-shadow: inset 6px 0 0 var(--danger); }
 table.board th[scope="row"] { text-transform: none; letter-spacing: normal; font-size: 1rem; background: var(--paper); }

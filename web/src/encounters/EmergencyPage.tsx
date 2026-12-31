@@ -63,7 +63,7 @@ export function EmergencyPage() {
                         {r.patient.document_type} {r.patient.document_number} · {r.admission_number}
                       </span>
                     </th>
-                    <td>{formatTime(r.arrived_at)}</td>
+                    <td className="time">{formatTime(r.arrived_at)}</td>
                     <td>
                       {minutes(r.waiting_minutes)}
                       {r.level === null ? (
