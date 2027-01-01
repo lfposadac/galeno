@@ -40,8 +40,8 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 
 - [x] Salas, programación quirúrgica y equipo (cirujano, anestesiólogo, ayudantes, instrumentación, circulante), sin cruces de sala ni de cirujano o anestesiólogo; el equipo entra al equipo de la atención
 - [x] Estados de la cirugía: programada, en sala, cumplida con su descripción quirúrgica (numeral 4 del anexo técnico 1 de la Res. 2284 de 2023), cancelada con motivo
-- [ ] Carro quirúrgico con plantillas de insumos por procedimiento
-- [ ] Hoja de gastos con descargue al kárdex y cargo a la cuenta del paciente
+- [x] Carro quirúrgico con plantillas de insumos por procedimiento
+- [x] Hoja de gastos con descargue al kárdex, devoluciones y cargo a la atención (lo factura la cuenta del paciente en la fase 5)
 - [x] Registro de anestesia (numeral 5 del mismo anexo), productividad por cirujano, ocupación de salas, inicio puntual y tasa de cancelación
 
 ## Fase 4: laboratorio, imágenes, farmacia e inventario

@@ -6,6 +6,7 @@ import { useAuth } from '../auth/AuthContext'
 import { formatDate, formatDateTime, t } from '../i18n'
 import { conditionLabel } from '../records/sections'
 import { ErrorBox, Field, Loading } from '../ui/ui'
+import { SupplySheet } from './SupplySheet'
 import { priorityLabel, surgeryRoleLabel, surgeryStatusLabel, techniqueLabel, useSurgery, type SurgeryDetail } from './api'
 
 const localInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
@@ -22,6 +23,8 @@ export function SurgeryPage() {
   const { user, can } = useAuth()
   const client = useQueryClient()
   const surgery = useSurgery(id)
+  // La hoja de gastos se registra hasta 24 horas después de terminar; el servidor lo vuelve a revisar.
+  const [openedAt] = useState(() => Date.now())
   const [form, setForm] = useState<'complete' | 'fix' | 'anesthesia' | 'fix-anesthesia' | 'cancel' | null>(null)
   const refresh = () => {
     void client.invalidateQueries({ queryKey: ['surgery'] })
@@ -157,6 +160,10 @@ export function SurgeryPage() {
           <p className="sub">{t('Sin registro de anestesia.')}</p>
         )}
       </article>
+      {g.status !== 'scheduled' && g.status !== 'cancelled' && (
+        <SupplySheet id={g.id} inTeam={!!role}
+          open={g.status === 'in_progress' || (g.status === 'completed' && !!g.ended_at && Date.parse(g.ended_at) >= openedAt - 24 * 3600_000)} />
+      )}
     </section>
   )
 }

@@ -42,6 +42,12 @@ func (m *Module) Routes() []httpx.Route {
 		{Method: "POST", Path: "/v1/surgeries/{id}/anesthesia", Handler: g(write, m.anesthesia)},
 		{Method: "GET", Path: "/v1/encounters/{id}/surgeries", Handler: g(read, m.forEncounter)},
 		{Method: "GET", Path: "/v1/reports/surgery", Handler: g(access.ReportsAggregate, m.report)},
+		{Method: "GET", Path: "/v1/surgery-kits", Handler: g(read, m.kits)},
+		{Method: "PUT", Path: "/v1/surgery-kits/{cups}", Handler: g(access.InventoryManage, m.saveKit)},
+		{Method: "GET", Path: "/v1/surgeries/{id}/supplies", Handler: g(read, m.sheet)},
+		{Method: "POST", Path: "/v1/surgeries/{id}/supplies", Handler: g(read, withBody(m, http.StatusCreated, m.recordSupplies))},
+		{Method: "POST", Path: "/v1/surgeries/{id}/supplies/returns", Handler: g(read, withBody(m, http.StatusCreated, m.returnSupplies))},
+		{Method: "GET", Path: "/v1/encounters/{id}/surgery-charges", Handler: g(access.BillingManage, withID(m, http.StatusOK, m.charges))},
 	}
 }
 
@@ -147,4 +153,40 @@ func (m *Module) anesthesia(w http.ResponseWriter, r *http.Request) {
 	withBody(m, http.StatusCreated, func(r *http.Request, id string, in AnesthesiaInput) (Anesthesia, error) {
 		return m.svc.RecordAnesthesia(r.Context(), id, in)
 	})(w, r)
+}
+
+func (m *Module) kits(w http.ResponseWriter, r *http.Request) {
+	out, err := m.svc.Kits(r.Context())
+	reply(m, w, r, http.StatusOK, out, err)
+}
+
+func (m *Module) saveKit(w http.ResponseWriter, r *http.Request) {
+	var in KitInput
+	var out Kit
+	err := httpx.Decode(r, &in)
+	if err == nil {
+		out, err = m.svc.SaveKit(r.Context(), r.PathValue("cups"), in)
+	}
+	reply(m, w, r, http.StatusOK, out, err)
+}
+
+func (m *Module) sheet(w http.ResponseWriter, r *http.Request) {
+	id, err := httpx.PathID(r, "id")
+	var out Sheet
+	if err == nil {
+		out, err = m.svc.Sheet(r.Context(), id, r.URL.Query().Get("warehouse_id"))
+	}
+	reply(m, w, r, http.StatusOK, out, err)
+}
+
+func (m *Module) recordSupplies(r *http.Request, id string, in SupplyInput) (Sheet, error) {
+	return m.svc.RecordSupplies(r.Context(), id, in)
+}
+
+func (m *Module) returnSupplies(r *http.Request, id string, in SupplyReturnInput) (Sheet, error) {
+	return m.svc.ReturnSupplies(r.Context(), id, in)
+}
+
+func (m *Module) charges(r *http.Request, id string) ([]Charge, error) {
+	return m.svc.Charges(r.Context(), id)
 }

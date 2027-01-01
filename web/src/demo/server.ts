@@ -10,6 +10,7 @@ import { kardex, type DemoAdministration } from './kardex'
 import { EPICRISIS_SECTIONS, ageAt, checkDischarge, closeBlocked, epicrisisMissing } from './epicrisis'
 import { apache, sofa, validateApache, validateSofa, type ApacheIn, type SofaIn } from './scores'
 import { FUR_CODES, FUR_VERSION, missingOf, payerOf, validateAccident, type AccidentInput } from './accidents'
+import { supplies, type DemoKit, type DemoSupply } from './supplies'
 import { pharmacy, type DemoDispensation, type DemoDispLine, type DemoReturn } from './pharmacy'
 import { inventory, StockError, type DemoItem, type DemoLot, type DemoMovement, type DemoWarehouse } from './inventory'
 import { surgery, type DemoAnesthesia, type DemoDescription, type DemoRoom, type DemoSurgery } from './surgery'
@@ -258,6 +259,8 @@ export class Store {
   dispensations: DemoDispensation[] = []
   dispLines: DemoDispLine[] = []
   pharmacyReturns: DemoReturn[] = []
+  kits: DemoKit[] = []
+  supplies: DemoSupply[] = []
   administrations: DemoAdministration[] = []
   assessments: DemoAssessment[] = []
   accidents: DemoAccident[] = []
@@ -767,6 +770,19 @@ export class DemoApi {
         },
       })
       if (ph) return json(ph.status, ph.body)
+      const sp = await supplies({
+        db, site: p.site, me: me.id, is, at, q, body,
+        need: (perm) => this.need(p, perm),
+        can: (perm) => this.can(me.id, perm, p.site),
+        readable: (patientId, resourceId) => this.readable(p, patientId, resourceId),
+        record: (action, type, id, patient) => this.record(p, action, type, id, patient),
+        name: (id) => this.name(id),
+        cups: (code) => {
+          const c = CUPS.find(([x]) => x === code)
+          return c && { description: c[1] }
+        },
+      })
+      if (sp) return json(sp.status, sp.body)
       const iv = await inventory({
         db, site: p.site, me: me.id, is, at, q, body,
         need: (perm) => this.need(p, perm),

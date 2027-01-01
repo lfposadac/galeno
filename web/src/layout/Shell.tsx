@@ -29,6 +29,7 @@ export function Shell() {
   const supply = [
     can('pharmacy.dispense') && <NavLink key="rx" to="/pharmacy">{t('Dispensación')}</NavLink>,
     can('inventory.manage') && <NavLink key="inv" to="/inventory">{t('Inventario')}</NavLink>,
+    can('inventory.manage') && <NavLink key="kits" to="/surgery-kits">{t('Carros quirúrgicos')}</NavLink>,
   ].filter(Boolean)
   const billing = [can('billing.manage') && <NavLink key="payers" to="/payers">{t('Pagadores')}</NavLink>].filter(Boolean)
   const control = [

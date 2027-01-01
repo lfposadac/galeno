@@ -81,6 +81,9 @@ tags:
       quirúrgica y registro de anestesia con los datos del anexo técnico 1 de la Resolución 2284
       de 2023 (sustituido por la Resolución 1885 de 2024, numerales 4 y 5), e indicadores de
       ocupación de salas y productividad. El equipo quirúrgico entra al equipo de la atención.
+      El carro quirúrgico sale de plantillas de insumos por procedimiento CUPS; la hoja de gastos
+      descarga del kárdex de la bodega de cirugía lo usado y recibe lo devuelto, y queda como
+      cargo de la atención para la cuenta del paciente.
   - name: Inventario
     description: |
       Bodegas por sede, productos (medicamentos asociados a su denominación común, con CUM y
@@ -2549,6 +2552,132 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /v1/surgery-kits:
+    get:
+      tags: [Cirugía]
+      summary: Plantillas del carro quirúrgico de la sede, por procedimiento CUPS
+      operationId: listSurgeryKits
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SurgeryKit" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/surgery-kits/{cups}:
+    put:
+      tags: [Cirugía]
+      summary: Crea o reemplaza la plantilla de insumos de un procedimiento (inventory.manage)
+      operationId: saveSurgeryKit
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: cups, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SurgeryKitInput" }
+      responses:
+        "200":
+          description: Guardada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SurgeryKit" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/surgeries/{id}/supplies:
+    get:
+      tags: [Cirugía]
+      summary: Hoja de gastos con el carro sugerido; con warehouse_id dice lo disponible (relación de cuidado)
+      operationId: getSurgerySupplies
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: warehouse_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplySheet" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Cirugía]
+      summary: Registra insumos usados (equipo quirúrgico, en sala o hasta 24 horas después de terminar)
+      operationId: recordSurgerySupplies
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SupplyInput" }
+      responses:
+        "201":
+          description: Registrados
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplySheet" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/surgeries/{id}/supplies/returns:
+    post:
+      tags: [Cirugía]
+      summary: Devuelve a la bodega insumos que salieron y no se usaron
+      operationId: returnSurgerySupplies
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SupplyReturnInput" }
+      responses:
+        "201":
+          description: Recibidos
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplySheet" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/encounters/{id}/surgery-charges:
+    get:
+      tags: [Cirugía]
+      summary: Insumos quirúrgicos de la atención por producto, para la cuenta del paciente (billing.manage)
+      operationId: surgeryCharges
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SurgeryCharge" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /v1/reports/surgery:
     get:
       tags: [Cirugía]
@@ -4098,6 +4227,126 @@ components:
             patient_sex: { type: string }
             description: { oneOf: [{ $ref: "#/components/schemas/SurgeryDescription" }, { type: "null" }] }
             anesthesia: { oneOf: [{ $ref: "#/components/schemas/AnesthesiaRecord" }, { type: "null" }] }
+    SurgeryKitItem:
+      type: object
+      required: [item_id, code, name, unit, quantity]
+      properties:
+        item_id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        unit: { type: string }
+        quantity: { type: number }
+    SurgeryKit:
+      type: object
+      required: [id, cups_code, description, name, updated_by, updated_at, items]
+      properties:
+        id: { type: string, format: uuid }
+        cups_code: { type: string }
+        description: { type: string }
+        name: { type: string }
+        updated_by: { type: string }
+        updated_at: { type: string, format: date-time }
+        items: { type: array, items: { $ref: "#/components/schemas/SurgeryKitItem" } }
+    SurgeryKitInput:
+      type: object
+      additionalProperties: false
+      required: [name, items]
+      properties:
+        name: { type: string, minLength: 3, maxLength: 120 }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 60
+          items:
+            type: object
+            additionalProperties: false
+            required: [item_id, quantity]
+            properties:
+              item_id: { type: string, format: uuid }
+              quantity: { type: number, exclusiveMinimum: 0 }
+    SupplyLine:
+      type: object
+      required: [id, item_id, code, name, unit, lot_number, expires_on, warehouse, quantity, unit_cost, total_cost, returned, returns_of, reason, recorded_by, recorded_at]
+      properties:
+        id: { type: string, format: uuid }
+        item_id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        unit: { type: string }
+        lot_number: { type: string }
+        expires_on: { type: string, format: date }
+        warehouse: { type: string }
+        quantity: { type: number, description: Negativa si es una devolución }
+        unit_cost: { type: number }
+        total_cost: { type: number }
+        returned: { type: number }
+        returns_of: { type: [string, "null"], format: uuid }
+        reason: { type: [string, "null"] }
+        recorded_by: { type: string }
+        recorded_at: { type: string, format: date-time }
+    PlannedSupply:
+      allOf:
+        - { $ref: "#/components/schemas/SurgeryKitItem" }
+        - type: object
+          required: [used, available]
+          properties:
+            used: { type: number }
+            available: { type: [number, "null"] }
+    SupplySheet:
+      type: object
+      required: [surgery_id, status, warehouses, kit, lines, total]
+      properties:
+        surgery_id: { type: string, format: uuid }
+        status: { type: string }
+        warehouses: { type: array, items: { $ref: "#/components/schemas/Warehouse" } }
+        kit: { type: array, items: { $ref: "#/components/schemas/PlannedSupply" } }
+        lines: { type: array, items: { $ref: "#/components/schemas/SupplyLine" } }
+        total: { type: number }
+    SupplyInput:
+      type: object
+      additionalProperties: false
+      required: [warehouse_id, lines]
+      properties:
+        warehouse_id: { type: string, format: uuid }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 60
+          items:
+            type: object
+            additionalProperties: false
+            required: [item_id, quantity]
+            properties:
+              item_id: { type: string, format: uuid }
+              quantity: { type: number, exclusiveMinimum: 0 }
+              lot_number: { type: [string, "null"], maxLength: 30 }
+    SupplyReturnInput:
+      type: object
+      additionalProperties: false
+      required: [reason, lines]
+      properties:
+        reason: { type: string, minLength: 10, maxLength: 500 }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 60
+          items:
+            type: object
+            additionalProperties: false
+            required: [supply_id, quantity]
+            properties:
+              supply_id: { type: string, format: uuid }
+              quantity: { type: number, exclusiveMinimum: 0 }
+    SurgeryCharge:
+      type: object
+      required: [item_id, code, name, unit, quantity, total_cost]
+      properties:
+        item_id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        unit: { type: string }
+        quantity: { type: number }
+        total_cost: { type: number }
     SurgeryReport:
       type: object
       required: [site_id, from, to, rooms, surgeons, cancellation_rate]

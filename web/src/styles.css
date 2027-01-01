@@ -486,3 +486,12 @@ table.stock .sub.overdue { color: var(--danger); font-weight: 700; }
 .deliveries > li { margin-bottom: 1rem; }
 .deliveries ul { margin: 0.25rem 0; padding-left: 1.2rem; }
 table.stock td .sub { display: block; font-size: 0.85rem; color: var(--muted); }
+
+/* Carro quirúrgico y hoja de gastos */
+.supply-sheet { margin-top: 2rem; }
+table.stock caption { text-align: left; font-weight: 700; padding: 0.5rem 0; }
+table.stock tr.returned th, table.stock tr.returned td { color: var(--muted); }
+table.stock tfoot th, table.stock tfoot td { border-top: 2px solid var(--line); }
+.kits { list-style: none; padding: 0; display: grid; gap: 1rem; }
+.kit-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.kits .sub { color: var(--muted); }

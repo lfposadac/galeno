@@ -1692,6 +1692,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/surgery-kits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plantillas del carro quirúrgico de la sede, por procedimiento CUPS */
+        get: operations["listSurgeryKits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/surgery-kits/{cups}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Crea o reemplaza la plantilla de insumos de un procedimiento (inventory.manage) */
+        put: operations["saveSurgeryKit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/surgeries/{id}/supplies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hoja de gastos con el carro sugerido; con warehouse_id dice lo disponible (relación de cuidado) */
+        get: operations["getSurgerySupplies"];
+        put?: never;
+        /** Registra insumos usados (equipo quirúrgico, en sala o hasta 24 horas después de terminar) */
+        post: operations["recordSurgerySupplies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/surgeries/{id}/supplies/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Devuelve a la bodega insumos que salieron y no se usaron */
+        post: operations["returnSurgerySupplies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/encounters/{id}/surgery-charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Insumos quirúrgicos de la atención por producto, para la cuenta del paciente (billing.manage) */
+        get: operations["surgeryCharges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/surgery": {
         parameters: {
             query?: never;
@@ -3187,6 +3273,97 @@ export interface components {
             patient_sex: string;
             description: components["schemas"]["SurgeryDescription"] | null;
             anesthesia: components["schemas"]["AnesthesiaRecord"] | null;
+        };
+        SurgeryKitItem: {
+            /** Format: uuid */
+            item_id: string;
+            code: string;
+            name: string;
+            unit: string;
+            quantity: number;
+        };
+        SurgeryKit: {
+            /** Format: uuid */
+            id: string;
+            cups_code: string;
+            description: string;
+            name: string;
+            updated_by: string;
+            /** Format: date-time */
+            updated_at: string;
+            items: components["schemas"]["SurgeryKitItem"][];
+        };
+        SurgeryKitInput: {
+            name: string;
+            items: {
+                /** Format: uuid */
+                item_id: string;
+                quantity: number;
+            }[];
+        };
+        SupplyLine: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            item_id: string;
+            code: string;
+            name: string;
+            unit: string;
+            lot_number: string;
+            /** Format: date */
+            expires_on: string;
+            warehouse: string;
+            /** @description Negativa si es una devolución */
+            quantity: number;
+            unit_cost: number;
+            total_cost: number;
+            returned: number;
+            /** Format: uuid */
+            returns_of: string | null;
+            reason: string | null;
+            recorded_by: string;
+            /** Format: date-time */
+            recorded_at: string;
+        };
+        PlannedSupply: components["schemas"]["SurgeryKitItem"] & {
+            used: number;
+            available: number | null;
+        };
+        SupplySheet: {
+            /** Format: uuid */
+            surgery_id: string;
+            status: string;
+            warehouses: components["schemas"]["Warehouse"][];
+            kit: components["schemas"]["PlannedSupply"][];
+            lines: components["schemas"]["SupplyLine"][];
+            total: number;
+        };
+        SupplyInput: {
+            /** Format: uuid */
+            warehouse_id: string;
+            lines: {
+                /** Format: uuid */
+                item_id: string;
+                quantity: number;
+                lot_number?: string | null;
+            }[];
+        };
+        SupplyReturnInput: {
+            reason: string;
+            lines: {
+                /** Format: uuid */
+                supply_id: string;
+                quantity: number;
+            }[];
+        };
+        SurgeryCharge: {
+            /** Format: uuid */
+            item_id: string;
+            code: string;
+            name: string;
+            unit: string;
+            quantity: number;
+            total_cost: number;
         };
         SurgeryReport: {
             /** Format: uuid */
@@ -7092,6 +7269,190 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Surgery"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listSurgeryKits: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurgeryKit"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    saveSurgeryKit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                cups: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurgeryKitInput"];
+            };
+        };
+        responses: {
+            /** @description Guardada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurgeryKit"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    getSurgerySupplies: {
+        parameters: {
+            query?: {
+                warehouse_id?: string;
+            };
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplySheet"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    recordSurgerySupplies: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplyInput"];
+            };
+        };
+        responses: {
+            /** @description Registrados */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplySheet"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    returnSurgerySupplies: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplyReturnInput"];
+            };
+        };
+        responses: {
+            /** @description Recibidos */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplySheet"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    surgeryCharges: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurgeryCharge"][];
                 };
             };
             401: components["responses"]["Problem"];

@@ -21,6 +21,7 @@ import { SurgeryPage } from './surgery/SurgeryPage'
 import { SurgeryReportPage } from './surgery/SurgeryReportPage'
 import { InventoryPage } from './inventory/InventoryPage'
 import { PharmacyPage } from './pharmacy/PharmacyPage'
+import { KitsPage } from './surgery/KitsPage'
 import { MyEncountersPage, SiteEncountersPage } from './encounters/WorklistPages'
 import { useLang } from './i18n'
 import { Home, Shell } from './layout/Shell'
@@ -61,6 +62,7 @@ export function App() {
           <Route path="reports/surgery" element={<SurgeryReportPage />} />
           <Route path="inventory" element={<InventoryPage />} />
           <Route path="pharmacy" element={<PharmacyPage />} />
+          <Route path="surgery-kits" element={<KitsPage />} />
           <Route path="emergency-access" element={<EmergencyReviewPage />} />
           <Route path="audit" element={<AuditPage />} />
           <Route path="admin/users" element={<UsersPage />} />

@@ -589,4 +589,35 @@ describe('la API de la demo de Galeno', () => {
     expect(book.map((m) => m.kind)).toEqual(['receipt', 'issue'])
     expect(book[1]!.balance_after).toBe(50)
   })
+
+  it('cirugía: carro por procedimiento, hoja de gastos con descargue al kárdex, devolución y cargo a la cuenta', async () => {
+    const nurse = await signIn('enfermero@clinica.example')
+    const pharma = await signIn('farmacia@clinica.example')
+    const billing = await signIn('facturacion@clinica.example')
+    type G = { id: string; status: string; encounter_id: string; procedures: { code: string }[] }
+    const days = [-1, 0, 1].map((d) => new Date(Date.now() + d * 86400_000).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }))
+    const all: G[] = []
+    for (const d of days) all.push(...(await call<G[]>('GET', `/v1/surgeries?date=${d}`, nurse)).data)
+    const done = all.find((g) => g.status === 'completed')!
+    type Sheet = { kit: { item_id: string; quantity: number; used: number; available: number | null }[]; lines: { id: string; quantity: number; code: string }[]; total: number; warehouses: { id: string }[] }
+    const sheet = await call<Sheet>('GET', `/v1/surgeries/${done.id}/supplies`, nurse)
+    expect(sheet.status).toBe(200)
+    expect(sheet.data.kit).toHaveLength(3)
+    expect(sheet.data.lines.filter((l) => l.quantity < 0)).toHaveLength(1)
+    const cir = sheet.data.warehouses[0]!.id
+    expect((await call('PUT', '/v1/surgery-kits/472101', { ...nurse, body: { name: 'Otro', items: [] } })).status).toBe(403)
+    const gasa = sheet.data.kit.find((k) => k.used === 10)!.item_id
+    expect((await call('POST', `/v1/surgeries/${done.id}/supplies`, { ...nurse, body: { warehouse_id: cir, lines: [{ item_id: gasa, quantity: 1 }] } })).status).toBe(409)
+    const surgeon = await signIn('ortopedia@clinica.example')
+    const live = all.find((g) => g.status === 'in_progress')!
+    const more = await call<Sheet>('POST', `/v1/surgeries/${live.id}/supplies`, { ...surgeon, body: { warehouse_id: cir, lines: [{ item_id: gasa, quantity: 3 }] } })
+    expect(more.status).toBe(201)
+    expect(more.data.lines.reduce((a, l) => a + l.quantity, 0)).toBe(11)
+    const charges = await call<{ code: string; quantity: number }[]>('GET', `/v1/encounters/${done.encounter_id}/surgery-charges`, billing)
+    expect(charges.status).toBe(200)
+    expect(charges.data.find((c) => c.code === 'GASA-10')!.quantity).toBe(10)
+    expect((await call('GET', `/v1/encounters/${done.encounter_id}/surgery-charges`, nurse)).status).toBe(403)
+    const kits = await call<{ cups_code: string }[]>('GET', '/v1/surgery-kits', pharma)
+    expect(kits.data.map((k) => k.cups_code)).toContain('472101')
+  })
 })

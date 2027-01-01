@@ -374,6 +374,30 @@ export function seed(db: Store, api: DemoApi) {
   db.levels.set(`${far.id}|${acet.id}`, { min_qty: 100, max_qty: 400 })
   db.levels.set(`${far.id}|${ibu.id}`, { min_qty: 80, max_qty: 300 })
   db.levels.set(`${far.id}|${los.id}`, { min_qty: 30, max_qty: 200 })
+  // Carros quirúrgicos por procedimiento y la hoja de gastos de la apendicectomía
+  // de Camilo (con dos gasas devueltas) y de la cirugía en sala de Hernando.
+  for (const [cups, name, items] of [
+    ['472101', 'Apendicectomía laparoscópica', [[gasa, 10], [sutura, 2], [trocar, 3]]],
+    ['512301', 'Colecistectomía laparoscópica', [[gasa, 10], [sutura, 2], [trocar, 4]]],
+    ['793501', 'Reducción abierta de fractura de fémur', [[gasa, 20], [sutura, 4]]],
+  ] as const) {
+    db.kits.push({ id: db.id(), site_id: centro.id, cups_code: cups, name, updated_by: diana.id, updated_at: ago(24 * 7),
+      items: items.map(([it, q]) => ({ item_id: it.id, quantity: q })) })
+  }
+  const consume = (g: typeof done, it: { id: string }, lot: string, qty: number, at: string, by = carlos.id) => {
+    const cost = move(db, by, cir.id, lotOf(it, lot), 'issue', -qty, 0, 'surgery', g.id, null)
+    const row = { id: db.id(), surgery_id: g.id, encounter_id: g.encounter_id, patient_id: g.patient_id, warehouse_id: cir.id, item_id: it.id,
+      lot_id: lotOf(it, lot), quantity: qty, unit_cost: cost, returns_of: null, reason: null, recorded_by: by, recorded_at: at }
+    db.supplies.push(row)
+    return row
+  }
+  const gasaDone = consume(done, gasa, 'G77', 12, done.ended_at)
+  consume(done, sutura, 'S3340', 2, done.ended_at)
+  consume(done, trocar, 'T118', 3, done.ended_at)
+  move(db, carlos.id, cir.id, gasaDone.lot_id, 'return', 2, gasaDone.unit_cost, 'surgery', done.id, null)
+  db.supplies.push({ ...gasaDone, id: db.id(), quantity: -2, returns_of: gasaDone.id, reason: 'Dos sobres sin abrir al cierre del carro', recorded_at: done.ended_at })
+  const inRoom = db.surgeries.find((g) => g.status === 'in_progress')!
+  consume(inRoom as typeof done, gasa, 'G77', 8, inRoom.started_at!, torres.id)
 
   // Números de ingreso en el orden en que se abrieron, como los asigna el servidor.
   for (const e of [...db.encounters].sort((a, b) => a.opened_at.localeCompare(b.opened_at))) e.admission_number = db.nextAdmission(e.site_id, e.opened_at)

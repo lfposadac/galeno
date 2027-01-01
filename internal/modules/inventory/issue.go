@@ -35,21 +35,35 @@ func Available(ctx context.Context, tx pgx.Tx, today, warehouseID, medicationCod
 }
 
 // Allocate reparte una salida de un medicamento entre los lotes de la bodega:
-// primero el que vence antes (FEFO) y nunca uno vencido. Si lotID no está
-// vacío (el número de lote leído del empaque), sale todo de ese lote. No mueve nada:
-// Issue lo hace lote por lote.
+// primero el que vence antes (FEFO) y nunca uno vencido. Si lotNumber no está
+// vacío (el número de lote leído del empaque), sale todo de ese lote. No mueve
+// nada: Issue lo hace lote por lote.
 func Allocate(ctx context.Context, tx pgx.Tx, today, warehouseID, medicationCode string, qty float64, lotNumber string) ([]Allocation, error) {
+	return allocate(ctx, tx, today, warehouseID, "i.medication_code = $2", medicationCode, qty, lotNumber)
+}
+
+// AllocateItem es Allocate para un producto (insumos, dispositivos o un
+// medicamento de una marca).
+func AllocateItem(ctx context.Context, tx pgx.Tx, today, warehouseID, itemID string, qty float64, lotNumber string) ([]Allocation, error) {
+	if !httpx.ValidUUID(itemID) {
+		return nil, bad("Producto inválido", "")
+	}
+	return allocate(ctx, tx, today, warehouseID, "i.id = $2::uuid", itemID, qty, lotNumber)
+}
+
+func allocate(ctx context.Context, tx pgx.Tx, today, warehouseID, filter, arg string, qty float64, lotNumber string) ([]Allocation, error) {
 	if !validQty(qty) {
 		return nil, bad("Cantidad inválida", "")
 	}
+	// filter es una de las dos condiciones fijas de arriba, nunca texto del cliente.
 	rows, err := tx.Query(ctx, `SELECT l.id, l.lot_number, to_char(l.expires_on, 'YYYY-MM-DD'), i.id, b.quantity, i.controlled
 		FROM inventory.balances b
 		JOIN inventory.lots l ON l.id = b.lot_id
 		JOIN inventory.items i ON i.id = l.item_id
-		WHERE b.warehouse_id = $1 AND i.medication_code = $2 AND i.active AND b.quantity > 0 AND l.expires_on > $3::date
+		WHERE b.warehouse_id = $1 AND `+filter+` AND i.active AND b.quantity > 0 AND l.expires_on > $3::date
 			AND ($4 = '' OR l.lot_number = $4)
 		ORDER BY l.expires_on, l.lot_number
-		FOR UPDATE OF b`, warehouseID, medicationCode, today, lotNumber)
+		FOR UPDATE OF b`, warehouseID, arg, today, lotNumber)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +77,7 @@ func Allocate(ctx context.Context, tx pgx.Tx, today, warehouseID, medicationCode
 	}
 	if lotNumber != "" && len(lots) == 0 {
 		return nil, conflict("Ese lote no sirve para esta línea",
-			"No es de este medicamento, está vencido o no tiene existencias en esta bodega")
+			"No es de este producto, está vencido o no tiene existencias en esta bodega")
 	}
 	var out []Allocation
 	left := qty
@@ -149,8 +163,14 @@ func (s *Service) Controlled(ctx context.Context, warehouseID, from, to string) 
 
 // DispensingWarehouse revisa que la bodega sea una farmacia activa de la sede.
 func DispensingWarehouse(ctx context.Context, tx pgx.Tx, warehouseID, siteID string) error {
+	return WarehouseOfKind(ctx, tx, warehouseID, siteID, "pharmacy")
+}
+
+// WarehouseOfKind revisa que la bodega sea de la sede, esté activa y sea del
+// tipo pedido (pharmacy, surgery…).
+func WarehouseOfKind(ctx context.Context, tx pgx.Tx, warehouseID, siteID, want string) error {
 	if !httpx.ValidUUID(warehouseID) {
-		return bad("Elige la farmacia", "")
+		return bad("Elige la bodega", "")
 	}
 	var kind string
 	var active bool
@@ -161,10 +181,68 @@ func DispensingWarehouse(ctx context.Context, tx pgx.Tx, warehouseID, siteID str
 	if err != nil {
 		return err
 	}
-	if kind != "pharmacy" || !active {
-		return bad("Bodega inválida", "Se dispensa desde una farmacia activa")
+	if kind != want || !active {
+		label := map[string]string{"pharmacy": "una farmacia activa", "surgery": "una bodega de cirugía activa"}[want]
+		return bad("Bodega inválida", "Se usa "+label)
 	}
 	return nil
+}
+
+// ItemLabel es el código, nombre y unidad de un producto.
+type ItemLabel struct {
+	Code   string `json:"code"`
+	Name   string `json:"name"`
+	Unit   string `json:"unit"`
+	Active bool   `json:"-"`
+}
+
+// ItemLabels da código, nombre y unidad de unos productos.
+func ItemLabels(ctx context.Context, q Querier, ids []string) (map[string]ItemLabel, error) {
+	rows, err := q.Query(ctx, `SELECT id, code, name, unit, active FROM inventory.items WHERE id = ANY($1::uuid[])`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]ItemLabel{}
+	for rows.Next() {
+		var id string
+		var l ItemLabel
+		if err := rows.Scan(&id, &l.Code, &l.Name, &l.Unit, &l.Active); err != nil {
+			return nil, err
+		}
+		out[id] = l
+	}
+	return out, rows.Err()
+}
+
+// WarehousesOfKind devuelve las bodegas activas de un tipo en una sede.
+func WarehousesOfKind(ctx context.Context, q Querier, siteID, kind string) ([]Warehouse, error) {
+	rows, err := q.Query(ctx, `SELECT id, code, name, kind, active FROM inventory.warehouses
+		WHERE site_id = $1 AND kind = $2 AND active ORDER BY code`, siteID, kind)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[Warehouse])
+}
+
+// OnHand da cuánto hay sin vencer de unos productos en una bodega.
+func OnHand(ctx context.Context, q Querier, today, warehouseID string, itemIDs []string) (map[string]float64, error) {
+	rows, err := q.Query(ctx, `SELECT l.item_id, sum(b.quantity) FROM inventory.balances b JOIN inventory.lots l ON l.id = b.lot_id
+		WHERE b.warehouse_id = $1 AND l.item_id = ANY($2::uuid[]) AND l.expires_on > $3::date GROUP BY l.item_id`, warehouseID, itemIDs, today)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]float64{}
+	for rows.Next() {
+		var id string
+		var q float64
+		if err := rows.Scan(&id, &q); err != nil {
+			return nil, err
+		}
+		out[id] = q
+	}
+	return out, rows.Err()
 }
 
 // Querier es lo que Labels necesita: un pool o una transacción.
@@ -216,10 +294,5 @@ func Labels(ctx context.Context, q Querier, lotIDs, warehouseIDs []string) (map[
 
 // Pharmacies devuelve las farmacias activas de una sede.
 func Pharmacies(ctx context.Context, q Querier, siteID string) ([]Warehouse, error) {
-	rows, err := q.Query(ctx, `SELECT id, code, name, kind, active FROM inventory.warehouses
-		WHERE site_id = $1 AND kind = 'pharmacy' AND active ORDER BY code`, siteID)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[Warehouse])
+	return WarehousesOfKind(ctx, q, siteID, "pharmacy")
 }
