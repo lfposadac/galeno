@@ -17,6 +17,7 @@ import (
 
 	"github.com/lfposadac/galeno"
 	"github.com/lfposadac/galeno/internal/modules/access"
+	"github.com/lfposadac/galeno/internal/modules/accidents"
 	"github.com/lfposadac/galeno/internal/modules/coverage"
 	"github.com/lfposadac/galeno/internal/modules/encounters"
 	"github.com/lfposadac/galeno/internal/modules/identity"
@@ -101,7 +102,7 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	id := identity.New(nil, log)
 	acc := access.New(nil, id, log)
-	all := &server{modules: []Module{id, acc, patients.New(nil, acc, log), coverage.New(nil, acc, log), scheduling.New(nil, acc, log), encounters.New(nil, acc, log), records.New(nil, acc, log), inpatient.New(nil, acc, log), interop.New(nil, acc, log)}}
+	all := &server{modules: []Module{id, acc, patients.New(nil, acc, log), coverage.New(nil, acc, log), scheduling.New(nil, acc, log), encounters.New(nil, acc, log), records.New(nil, acc, log), inpatient.New(nil, acc, log), accidents.New(nil, acc, log), interop.New(nil, acc, log)}}
 	for _, r := range all.Routes() {
 		routed = append(routed, r.Method+" "+r.Path)
 	}

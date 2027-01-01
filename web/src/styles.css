@@ -425,3 +425,17 @@ table.numbers tfoot th, table.numbers tfoot td { font-weight: 700; border-top: 2
 .score-parts tr { border-top: 1px solid var(--line); }
 .score-form { margin: 0.75rem 0; padding: 0.75rem; background: var(--wash); border-radius: var(--radius); }
 .score-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0 1rem; }
+
+/* Accidentes y eventos (FUR) */
+.fur { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: 1.5rem; align-items: start; }
+.fur-section { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem 1rem 1rem; margin: 0 0 1rem; background: var(--paper); }
+.fur-section legend { font-weight: 700; padding: 0 0.35rem; }
+.fur-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0 1rem; }
+.fur-status { position: sticky; top: 1rem; border: 1px solid var(--line); border-left: 6px solid var(--brand); border-radius: var(--radius); padding: 0.75rem 1rem; background: var(--paper); }
+.fur-status ul { margin: 0.25rem 0 0.75rem; padding-left: 1.1rem; }
+.fur-status li { margin: 0.2rem 0; }
+.fur-payer { display: flex; flex-direction: column; margin: 0 0 0.75rem; }
+.fur-payer strong { font-size: 1.35rem; }
+@media (max-width: 900px) { .fur { grid-template-columns: 1fr; } .fur-status { position: static; } }
+.check input { width: auto; margin: 0; flex: none; }
+.check { margin: 0.5rem 0; }

@@ -1479,6 +1479,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reference/fur-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listas de códigos del Formulario Único de Reclamación, en su versión vigente (patients.read) */
+        get: operations["furCodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bandeja de accidentes y eventos de la sede, con a quién se reclama y cuántos datos faltan (admissions.manage) */
+        get: operations["listAccidents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/encounters/{id}/accident": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Datos del accidente o evento de la atención (admissions.manage) */
+        get: operations["getAccident"];
+        /**
+         * Registra o reemplaza los datos del accidente o evento (admissions.manage); lo anterior queda en la historia
+         * @description Rechaza formatos inválidos y combinaciones que el instructivo no admite (400). Lo que solo falta para radicar no impide guardar: la respuesta lo lista en missing.
+         */
+        put: operations["saveAccident"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/encounters/{id}/kardex": {
         parameters: {
             query?: never;
@@ -2428,6 +2483,116 @@ export interface components {
             correction_reason: string | null;
             /** Format: uuid */
             superseded_by: string | null;
+        };
+        FurCode: {
+            /** @enum {string} */
+            list: "event_nature" | "victim_condition" | "insurance_status" | "vehicle_type" | "care_type" | "ambulance_service";
+            code: string;
+            name: string;
+            version: string;
+        };
+        AccidentPerson: {
+            document_type: string;
+            document_number: string;
+            /** @description Primer nombre o razón social */
+            first_name: string;
+            middle_name?: string | null;
+            first_surname?: string | null;
+            second_surname?: string | null;
+            address?: string | null;
+            /** @description 10 dígitos: celular (3…) o fijo 60 + indicativo + número */
+            phone?: string | null;
+            municipality_code?: string | null;
+        };
+        AccidentRemission: {
+            ambulance_plate: string;
+            /** @enum {string} */
+            service_type: "1" | "2";
+            /** @description Código de habilitación con la sede */
+            referring_provider: string;
+            /** @description Código de habilitación con la sede */
+            receiving_provider: string;
+            receiving_professional_document_type: string;
+            receiving_professional_document_number: string;
+            /** Format: date-time */
+            accepted_at: string;
+        };
+        AccidentTransport: {
+            /** @enum {string} */
+            service_type: "1" | "2";
+            ambulance_plate: string;
+            receiving_provider: string;
+            pickup_address: string;
+            destination_address: string;
+        };
+        AccidentInput: {
+            /** @description Naturaleza del evento (lista event_nature) */
+            nature: string;
+            other_description?: string | null;
+            victim_condition?: string | null;
+            /** Format: date */
+            occurred_on: string;
+            /**
+             * @description 01 rural
+             * @enum {string}
+             */
+            zone: "01" | "02";
+            municipality_code: string;
+            address: string;
+            /** @description Sin comas */
+            description: string;
+            /** @description Vehículo con SOAT vigente */
+            insured?: boolean;
+            /** @description Si no está asegurado (lista insurance_status) */
+            insurance_status?: string | null;
+            plate?: string | null;
+            vehicle_type?: string | null;
+            insurer_code?: string | null;
+            policy_number?: string | null;
+            /** Format: date */
+            policy_from?: string | null;
+            /** Format: date */
+            policy_to?: string | null;
+            siras_number?: string | null;
+            tope_exhausted?: boolean | null;
+            owner?: components["schemas"]["AccidentPerson"] | null;
+            driver?: components["schemas"]["AccidentPerson"] | null;
+            osteosynthesis?: boolean;
+            /** @description Tipo de atención (lista care_type) */
+            care_type: string;
+            remission?: components["schemas"]["AccidentRemission"] | null;
+            transport?: components["schemas"]["AccidentTransport"] | null;
+        };
+        AccidentEvent: components["schemas"]["AccidentInput"] & {
+            /** Format: uuid */
+            encounter_id: string;
+            /** Format: uuid */
+            patient_id: string;
+            code_version: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: uuid */
+            updated_by: string;
+            /** @enum {string} */
+            payer: "soat" | "adres";
+            /** @description Lo que falta para radicar */
+            missing: string[];
+        };
+        AccidentRow: {
+            /** Format: uuid */
+            encounter_id: string;
+            admission_number: string;
+            patient_name: string;
+            nature: string;
+            /** Format: date */
+            occurred_on: string;
+            /** @enum {string} */
+            payer: "soat" | "adres";
+            missing: number;
+            /** Format: date-time */
+            updated_at: string;
         };
         Prescription: {
             /** Format: uuid */
@@ -5647,6 +5812,117 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    furCodes: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Códigos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FurCode"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    listAccidents: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Eventos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccidentRow"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    getAccident: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: components["parameters"]["PathID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Evento */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccidentEvent"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    saveAccident: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: components["parameters"]["PathID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccidentInput"];
+            };
+        };
+        responses: {
+            /** @description Evento guardado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccidentEvent"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     kardex: {

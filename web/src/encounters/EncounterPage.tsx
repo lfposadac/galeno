@@ -81,6 +81,7 @@ export function EncounterPage() {
         <div className="actions">
           <Link className="button" to={`/patients/${e.patient_id}`}>{t('Datos del paciente')}</Link>
           {open && <Link className="button" to={`/encounters/${id}/wristband`}>{t('Manilla')}</Link>}
+          {can('admissions.manage') && <Link className="button" to={`/encounters/${id}/accident`}>{t('Accidente o evento')}</Link>}
           {attending && open && can('clinical.write') && (
             confirmClose ? (
               <>

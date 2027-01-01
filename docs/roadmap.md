@@ -34,7 +34,7 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [x] Órdenes médicas, administración de medicamentos (kárdex con dosis programadas, omisiones con motivo y correcciones) y notas de enfermería
 - [x] Indicadores de camas por unidad: porcentaje ocupacional, giro de cama y estancia promedio, para gerencia y sin datos de pacientes
 - [x] Epicrisis y egreso: epicrisis con los datos del anexo técnico 1 de la Res. 2284 de 2023 (sustituido por la Res. 1885 de 2024), precargada desde la nota de ingreso, con diagnósticos de ingreso y egreso, condición al egreso e incapacidad; una hospitalización no se cierra sin ella (pendiente: documento de identidad del profesional, que hoy se identifica con su registro ReTHUS)
-- [ ] Accidentes de tránsito y eventos catastróficos: formularios de reclamación ante la ADRES y aseguradoras SOAT
+- [x] Accidentes de tránsito y eventos catastróficos: datos del Formulario Único de Reclamación (Circular ADRES 3 de 2026) con sus listas versionadas, a quién se reclama (aseguradora SOAT o ADRES) y qué falta para radicar (pendiente: número de factura, FUR SERVICIOS y archivo de cargue, que llegan con facturación)
 
 ## Fase 3: cirugía
 

@@ -2,6 +2,7 @@
 // real, ni anonimizado). Documentos inventados en rangos que no se asignan.
 import { apache, sofa, type ApacheIn, type SofaIn } from './scores'
 import { ageAt } from './epicrisis'
+import { FUR_VERSION } from './accidents'
 import { addDays, bogota, bogotaDay, type Appointment, type Block, type ClinicService, type Room } from './scheduling'
 import { unitsInWords } from './orders'
 import type { Assignment, DemoApi, Encounter, Note, Patient, Payer, Role, Store, User } from './server'
@@ -287,6 +288,24 @@ export function seed(db: Store, api: DemoApi) {
     chronic_health: 'none' }, 48)
   assess('sofa', sofaIn(13, 0.06, 140, 210), 47.5)
   assess('sofa', sofaIn(15, 0, 165, 320), 23.5)
+  // Accidentes de tránsito de urgencias: una moto con SOAT y un peatón arrollado por un vehículo que huyó.
+  const day = (h: number) => new Date(Date.now() - h * hour).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
+  db.accidents.push({
+    encounter_id: urgencias.id, patient_id: julian.id, code_version: FUR_VERSION, nature: '01', victim_condition: '01', occurred_on: day(5.5),
+    zone: '02', municipality_code: '05001', address: 'CL 33 # 65-20',
+    description: 'El paciente conducía su motocicleta por la calle 33 cuando un automóvil que salía de un parqueadero lo golpeó por el costado derecho y cayó sobre el pavimento con trauma en la rodilla',
+    insured: true, plate: 'XYZ12F', vehicle_type: '10', insurer_code: 'AT1313', policy_number: 'SOAT-0099887766', policy_from: day(24 * 120),
+    policy_to: day(-24 * 245), siras_number: 'SIRAS-2026-771234', osteosynthesis: false, care_type: '1',
+    created_at: ago(4.8), updated_at: ago(4.8), updated_by: laura.id,
+  })
+  db.accidents.push({
+    encounter_id: espera[1]!.id, patient_id: tomas.id, code_version: FUR_VERSION, nature: '01', victim_condition: '02', occurred_on: day(1),
+    zone: '02', municipality_code: '05001', address: 'CR 52 # 44-10',
+    description: 'El paciente cruzaba la carrera 52 por la cebra cuando una camioneta que no se detuvo lo golpeó y siguió su camino sin que nadie tomara la placa',
+    insurance_status: '3', osteosynthesis: false, care_type: '6',
+    transport: { service_type: '1', ambulance_plate: 'OBA456', receiving_provider: '050010000101', pickup_address: 'CR 52 # 44-10', destination_address: 'CL 50 # 40-10' },
+    created_at: ago(0.7), updated_at: ago(0.7), updated_by: laura.id,
+  })
   note(hospEsteban, ana, 'consultation', {
     reason: 'Dolor de cabeza intenso y vómito', current_illness: 'Cefalea holocraneana de dos días, peor en la mañana, con dos vómitos.',
     history: 'Migraña desde la adolescencia.', review_of_systems: 'Sin fiebre, sin alteraciones visuales.',

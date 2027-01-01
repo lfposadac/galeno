@@ -428,4 +428,29 @@ describe('la API de la demo de Galeno', () => {
     const nurse = await signIn('enfermero@clinica.example')
     expect((await call('POST', path, { ...nurse, body: { scale: 'sofa', measured_at: now, sofa } })).status).toBe(403)
   })
+
+  it('accidentes y eventos: reglas del FUR, a quién se reclama y qué falta para radicar', async () => {
+    const adm = await signIn('admisiones@clinica.example')
+    type Row = { encounter_id: string; payer: string; missing: number }
+    const list = await call<Row[]>('GET', '/v1/accidents', adm)
+    expect(list.status).toBe(200)
+    expect(list.data.map((r) => r.payer).sort()).toEqual(['adres', 'soat'])
+    const phantom = list.data.find((r) => r.payer === 'adres')!
+    type Ev = { payer: string; missing: string[]; plate: string | null }
+    const got = await call<Ev>('GET', `/v1/encounters/${phantom.encounter_id}/accident`, adm)
+    expect(got.data.missing).toContain('el número de la factura, que llega con el módulo de facturación')
+    expect(got.data.missing).not.toContain('la placa del vehículo')
+    const story = 'Motociclista colisiona contra vehículo particular en la intersección y cae sobre la vía '.repeat(2)
+    const body = { nature: '01', victim_condition: '01', occurred_on: '2026-12-01', zone: '02', municipality_code: '05001', address: 'CL 10 # 43-20',
+      description: story, insured: false, insurance_status: '2', plate: 'abc-12d', vehicle_type: '10', osteosynthesis: false, care_type: '1' }
+    const saved = await call<Ev>('PUT', `/v1/encounters/${phantom.encounter_id}/accident`, { ...adm, body })
+    expect(saved.status).toBe(200)
+    expect(saved.data.plate).toBe('ABC12D')
+    expect(saved.data.missing).toContain('los datos del propietario')
+    for (const bad of [{ description: 'Choque' }, { description: `${story}, y más` }, { insured: true }, { care_type: '6' }, { nature: '02' }]) {
+      expect((await call('PUT', `/v1/encounters/${phantom.encounter_id}/accident`, { ...adm, body: { ...body, ...bad } })).status).toBe(400)
+    }
+    const doctor = await signIn('medica@clinica.example')
+    expect((await call('GET', '/v1/accidents', doctor)).status).toBe(403)
+  })
 })

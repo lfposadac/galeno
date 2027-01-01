@@ -23,6 +23,7 @@ import (
 
 	"github.com/lfposadac/galeno"
 	"github.com/lfposadac/galeno/internal/modules/access"
+	"github.com/lfposadac/galeno/internal/modules/accidents"
 	"github.com/lfposadac/galeno/internal/modules/coverage"
 	"github.com/lfposadac/galeno/internal/modules/encounters"
 	"github.com/lfposadac/galeno/internal/modules/identity"
@@ -144,6 +145,7 @@ func modules(cfg config.Config, pool *pgxpool.Pool, ids *identity.Service, log *
 	recSvc.UseCoverage(covSvc)
 	rec := records.New(recSvc, acc, log)
 	inp := inpatient.New(inpatient.NewService(pool, encSvc, patSvc, nil), acc, log)
+	acd := accidents.New(accidents.NewService(pool, encSvc, patSvc, nil), acc, log)
 
 	var sender interop.Sender
 	if cfg.RDAEndpoint != "" {
@@ -153,7 +155,7 @@ func modules(cfg config.Config, pool *pgxpool.Pool, ids *identity.Service, log *
 	}
 	dispatch := outbox.NewDispatcher(pool, log, nil)
 	interop.NewService(pool, encSvc, patSvc, recSvc, accSvc, sender, nil).Register(dispatch)
-	return []server.Module{id, acc, pat, cov, sch, enc, rec, inp, interop.New(pool, acc, log)}, dispatch
+	return []server.Module{id, acc, pat, cov, sch, enc, rec, inp, acd, interop.New(pool, acc, log)}, dispatch
 }
 
 func readPassword() (string, error) {

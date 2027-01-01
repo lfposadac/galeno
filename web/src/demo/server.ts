@@ -9,6 +9,7 @@ import { emergency, type DemoTargets, type DemoTriage } from './emergency'
 import { kardex, type DemoAdministration } from './kardex'
 import { EPICRISIS_SECTIONS, ageAt, checkDischarge, closeBlocked, epicrisisMissing } from './epicrisis'
 import { apache, sofa, validateApache, validateSofa, type ApacheIn, type SofaIn } from './scores'
+import { FUR_CODES, FUR_VERSION, missingOf, payerOf, validateAccident, type AccidentInput } from './accidents'
 import { discharge, inpatient, type DemoBed, type DemoStay, type DemoWard } from './inpatient'
 import { orders, type DemoOrder, type DemoPrescription } from './orders'
 import { seed } from './seed'
@@ -122,6 +123,9 @@ export interface Note {
   template?: { code: string; version: number } | null
   fields?: Record<string, string> | null
   discharge?: { condition: 'alive' | 'dead'; incapacity_days: number | null } | null
+}
+export type DemoAccident = AccidentInput & {
+  encounter_id: string; patient_id: string; code_version: string; created_at: string; updated_at: string; updated_by: string
 }
 export interface DemoAssessment {
   id: string
@@ -244,6 +248,7 @@ export class Store {
   prescriptions: DemoPrescription[] = []
   administrations: DemoAdministration[] = []
   assessments: DemoAssessment[] = []
+  accidents: DemoAccident[] = []
   /** Registro profesional (ReTHUS) de los profesionales de la demo. */
   rethus = new Map<string, string>()
   triage: DemoTriage[] = []
@@ -1089,6 +1094,51 @@ export class DemoApi {
       db.notes.push(amended)
       this.record(p, 'records.amend', 'clinical_note', amended.id, n.patient_id, reason)
       return json(201, this.noteOut(amended))
+    }
+
+    // Accidentes de tránsito y eventos catastróficos
+    const accidentOut = (a: DemoAccident) => {
+      const pt = db.patients.find((x) => x.id === a.patient_id)!
+      return { other_description: null, victim_condition: null, insurance_status: null, plate: null, vehicle_type: null, insurer_code: null,
+        policy_number: null, policy_from: null, policy_to: null, siras_number: null, tope_exhausted: null, owner: null, driver: null,
+        remission: null, transport: null, ...a, payer: payerOf(a), missing: missingOf(a, pt) }
+    }
+    if (is('GET', '/v1/reference/fur-codes')) {
+      this.need(p, 'patients.read')
+      return json(200, FUR_CODES.map(([list, code, name]) => ({ list, code, name, version: FUR_VERSION })))
+    }
+    if (is('GET', '/v1/accidents')) {
+      this.need(p, 'admissions.manage')
+      this.record(p, 'accidents.list', 'accident_event', null, null)
+      return json(200, db.accidents.filter((a) => db.encounters.some((e) => e.id === a.encounter_id && e.site_id === p.site))
+        .sort((a, b) => b.occurred_on.localeCompare(a.occurred_on) || b.updated_at.localeCompare(a.updated_at))
+        .map((a) => {
+          const e = db.encounters.find((x) => x.id === a.encounter_id)!
+          const pt = db.patients.find((x) => x.id === a.patient_id)!
+          return { encounter_id: a.encounter_id, admission_number: e.admission_number, patient_name: this.fullName(pt), nature: a.nature,
+            occurred_on: a.occurred_on, payer: payerOf(a), missing: missingOf(a, pt).length, updated_at: a.updated_at }
+        }))
+    }
+    if (is('GET', '/v1/encounters/:id/accident')) {
+      this.need(p, 'admissions.manage')
+      const e = encounter(at(2))
+      const a = db.accidents.find((x) => x.encounter_id === e.id)
+      if (!a) throw notFound()
+      this.record(p, 'accidents.read', 'accident_event', e.id, e.patient_id)
+      return json(200, accidentOut(a))
+    }
+    if (is('PUT', '/v1/encounters/:id/accident')) {
+      this.need(p, 'admissions.manage')
+      const e = encounter(at(2))
+      const input = await body<AccidentInput>()
+      const err = validateAccident(input, new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }))
+      if (err) throw bad(err)
+      const prev = db.accidents.find((x) => x.encounter_id === e.id)
+      const a: DemoAccident = { ...input, encounter_id: e.id, patient_id: e.patient_id, code_version: FUR_VERSION,
+        created_at: prev?.created_at ?? now(), updated_at: now(), updated_by: me.id }
+      db.accidents = db.accidents.filter((x) => x !== prev).concat(a)
+      this.record(p, prev ? 'accidents.update' : 'accidents.create', 'accident_event', e.id, e.patient_id)
+      return json(200, accidentOut(a))
     }
 
     // Escalas de riesgo

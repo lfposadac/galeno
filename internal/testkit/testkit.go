@@ -24,6 +24,7 @@ import (
 
 	"github.com/lfposadac/galeno"
 	"github.com/lfposadac/galeno/internal/modules/access"
+	"github.com/lfposadac/galeno/internal/modules/accidents"
 	"github.com/lfposadac/galeno/internal/modules/coverage"
 	"github.com/lfposadac/galeno/internal/modules/encounters"
 	"github.com/lfposadac/galeno/internal/modules/identity"
@@ -96,9 +97,10 @@ func New(t *testing.T) *Env {
 	recSvc.UseCoverage(covSvc)
 	rec := records.New(recSvc, acc, log)
 	inp := inpatient.New(inpatient.NewService(pool, encSvc, patSvc, c.Now), acc, log)
+	acd := accidents.New(accidents.NewService(pool, encSvc, patSvc, c.Now), acc, log)
 	e := &Env{T: t, Pool: pool, Clock: c, Access: accSvc, Encounters: encSvc, Records: recSvc, secrets: map[string][]byte{},
 		Handler: server.New(server.Deps{Log: log, DB: pool, Spec: galeno.Spec,
-			Modules: []server.Module{idm, acc, pat, cov, sch, enc, rec, inp, interop.New(pool, acc, log)}})}
+			Modules: []server.Module{idm, acc, pat, cov, sch, enc, rec, inp, acd, interop.New(pool, acc, log)}})}
 	e.Patients = patSvc
 	e.Coverage = covSvc
 	e.Scheduling = schSvc

@@ -67,6 +67,13 @@ tags:
       (disponible, en desinfección, en mantenimiento u ocupada), asignación y traslados
       con su historia, y censo diario. Admisiones asigna y traslada; cerrar la atención
       es el egreso: cierra la estancia y deja la cama en desinfección.
+  - name: Accidentes y eventos
+    description: |
+      Accidentes de tránsito y eventos catastróficos: datos del evento, del vehículo y su
+      seguro, del propietario, del conductor, de la atención, la remisión y el transporte,
+      con las listas de códigos del Formulario Único de Reclamación de la ADRES (Circular
+      ADRES 3 de 2026). Con vehículo asegurado se reclama a la aseguradora SOAT; en los demás
+      casos, a la ADRES. Solo admisiones: incluye datos personales de terceros.
   - name: Historia clínica
     description: |
       Notas por atención con diagnósticos CIE-10. Una nota se escribe en
@@ -2216,6 +2223,76 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /v1/reference/fur-codes:
+    get:
+      tags: [Accidentes y eventos]
+      summary: Listas de códigos del Formulario Único de Reclamación, en su versión vigente (patients.read)
+      operationId: furCodes
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      responses:
+        "200":
+          description: Códigos
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/FurCode" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/accidents:
+    get:
+      tags: [Accidentes y eventos]
+      summary: Bandeja de accidentes y eventos de la sede, con a quién se reclama y cuántos datos faltan (admissions.manage)
+      operationId: listAccidents
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }]
+      responses:
+        "200":
+          description: Eventos
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AccidentRow" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/encounters/{id}/accident:
+    get:
+      tags: [Accidentes y eventos]
+      summary: Datos del accidente o evento de la atención (admissions.manage)
+      operationId: getAccident
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PathID" }]
+      responses:
+        "200":
+          description: Evento
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccidentEvent" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [Accidentes y eventos]
+      summary: Registra o reemplaza los datos del accidente o evento (admissions.manage); lo anterior queda en la historia
+      description: >-
+        Rechaza formatos inválidos y combinaciones que el instructivo no admite (400). Lo que solo falta para
+        radicar no impide guardar: la respuesta lo lista en missing.
+      operationId: saveAccident
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PathID" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccidentInput" }
+      responses:
+        "200":
+          description: Evento guardado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccidentEvent" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /v1/encounters/{id}/kardex:
     get:
       tags: [Historia clínica]
@@ -3165,6 +3242,105 @@ components:
         supersedes: { type: [string, "null"], format: uuid }
         correction_reason: { type: [string, "null"] }
         superseded_by: { type: [string, "null"], format: uuid }
+    FurCode:
+      type: object
+      required: [list, code, name, version]
+      properties:
+        list: { type: string, enum: [event_nature, victim_condition, insurance_status, vehicle_type, care_type, ambulance_service] }
+        code: { type: string }
+        name: { type: string }
+        version: { type: string }
+    AccidentPerson:
+      type: object
+      additionalProperties: false
+      required: [document_type, document_number, first_name]
+      properties:
+        document_type: { type: string }
+        document_number: { type: string }
+        first_name: { type: string, maxLength: 30, description: Primer nombre o razón social }
+        middle_name: { type: [string, "null"], maxLength: 30 }
+        first_surname: { type: [string, "null"], maxLength: 30 }
+        second_surname: { type: [string, "null"], maxLength: 30 }
+        address: { type: [string, "null"], maxLength: 100 }
+        phone: { type: [string, "null"], description: "10 dígitos: celular (3…) o fijo 60 + indicativo + número" }
+        municipality_code: { type: [string, "null"], pattern: "^[0-9]{5}$" }
+    AccidentRemission:
+      type: object
+      additionalProperties: false
+      required: [ambulance_plate, service_type, referring_provider, receiving_provider, receiving_professional_document_type, receiving_professional_document_number, accepted_at]
+      properties:
+        ambulance_plate: { type: string }
+        service_type: { type: string, enum: ["1", "2"] }
+        referring_provider: { type: string, description: Código de habilitación con la sede }
+        receiving_provider: { type: string, description: Código de habilitación con la sede }
+        receiving_professional_document_type: { type: string }
+        receiving_professional_document_number: { type: string }
+        accepted_at: { type: string, format: date-time }
+    AccidentTransport:
+      type: object
+      additionalProperties: false
+      required: [service_type, ambulance_plate, receiving_provider, pickup_address, destination_address]
+      properties:
+        service_type: { type: string, enum: ["1", "2"] }
+        ambulance_plate: { type: string }
+        receiving_provider: { type: string }
+        pickup_address: { type: string, maxLength: 100 }
+        destination_address: { type: string, maxLength: 100 }
+    AccidentInput:
+      type: object
+      additionalProperties: false
+      required: [nature, occurred_on, zone, municipality_code, address, description, care_type]
+      properties:
+        nature: { type: string, description: Naturaleza del evento (lista event_nature) }
+        other_description: { type: [string, "null"], maxLength: 40 }
+        victim_condition: { type: [string, "null"] }
+        occurred_on: { type: string, format: date }
+        zone: { type: string, enum: ["01", "02"], description: 01 rural, 02 urbana }
+        municipality_code: { type: string, pattern: "^[0-9]{5}$" }
+        address: { type: string, maxLength: 100 }
+        description: { type: string, minLength: 100, maxLength: 1000, description: Sin comas }
+        insured: { type: boolean, description: Vehículo con SOAT vigente }
+        insurance_status: { type: [string, "null"], description: Si no está asegurado (lista insurance_status) }
+        plate: { type: [string, "null"] }
+        vehicle_type: { type: [string, "null"] }
+        insurer_code: { type: [string, "null"] }
+        policy_number: { type: [string, "null"] }
+        policy_from: { type: [string, "null"], format: date }
+        policy_to: { type: [string, "null"], format: date }
+        siras_number: { type: [string, "null"] }
+        tope_exhausted: { type: [boolean, "null"] }
+        owner: { oneOf: [{ $ref: "#/components/schemas/AccidentPerson" }, { type: "null" }] }
+        driver: { oneOf: [{ $ref: "#/components/schemas/AccidentPerson" }, { type: "null" }] }
+        osteosynthesis: { type: boolean }
+        care_type: { type: string, description: Tipo de atención (lista care_type) }
+        remission: { oneOf: [{ $ref: "#/components/schemas/AccidentRemission" }, { type: "null" }] }
+        transport: { oneOf: [{ $ref: "#/components/schemas/AccidentTransport" }, { type: "null" }] }
+    AccidentEvent:
+      allOf:
+        - $ref: "#/components/schemas/AccidentInput"
+        - type: object
+          required: [encounter_id, patient_id, code_version, created_at, updated_at, updated_by, payer, missing, insured, osteosynthesis]
+          properties:
+            encounter_id: { type: string, format: uuid }
+            patient_id: { type: string, format: uuid }
+            code_version: { type: string }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+            updated_by: { type: string, format: uuid }
+            payer: { type: string, enum: [soat, adres] }
+            missing: { type: array, items: { type: string }, description: Lo que falta para radicar }
+    AccidentRow:
+      type: object
+      required: [encounter_id, admission_number, patient_name, nature, occurred_on, payer, missing, updated_at]
+      properties:
+        encounter_id: { type: string, format: uuid }
+        admission_number: { type: string }
+        patient_name: { type: string }
+        nature: { type: string }
+        occurred_on: { type: string, format: date }
+        payer: { type: string, enum: [soat, adres] }
+        missing: { type: integer }
+        updated_at: { type: string, format: date-time }
     Prescription:
       type: object
       required: [id, encounter_id, patient_id, patient_name, patient_document, site_name, author_id, prescriber_name, prescriber_rethus, user_type, diagnosis_code, valid_until, notes, created_at, items, cancellation]

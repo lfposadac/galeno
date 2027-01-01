@@ -18,6 +18,7 @@ export function Shell() {
     can('admissions.manage') && <NavLink key="agendas" to="/agendas">{t('Agendas')}</NavLink>,
     can('admissions.manage') && <NavLink key="opp" to="/reports/opportunity">{t('Oportunidad de citas')}</NavLink>,
     can('admissions.manage') && <NavLink key="census" to="/reports/census">{t('Censo diario')}</NavLink>,
+    can('admissions.manage') && <NavLink key="accidents" to="/accidents">{t('Accidentes y eventos')}</NavLink>,
   ].filter(Boolean)
   const management = [
     can('reports.aggregate') && <NavLink key="ert" to="/reports/emergency">{t('Tiempos de urgencias')}</NavLink>,
