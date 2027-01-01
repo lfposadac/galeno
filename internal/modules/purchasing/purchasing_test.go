@@ -91,6 +91,8 @@ func TestPurchaseOrderToPayment(t *testing.T) {
 		wh, gauze).Scan(&cost))
 	assert.EqualValues(t, 476, cost, "entra al costo con IVA: la IPS no lo descuenta")
 
+	w.Clock.Advance(time.Minute) // las recepciones se listan en orden de llegada
+	w.buyer = w.Login("compras@clinica.example")
 	o = w.ok(t, "POST", "/v1/purchase-orders/"+id+"/receipts", w.buyer, map[string]any{"warehouse_id": wh, "document": "REM-78",
 		"lines": []map[string]any{{"line": 2, "quantity": 600, "lot_number": "A2", "expires_on": year}}}, http.StatusCreated)
 	assert.Equal(t, "received", o["status"])
