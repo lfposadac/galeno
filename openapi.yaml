@@ -3953,6 +3953,86 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /v1/receivables:
+    get:
+      tags: [Cuentas]
+      summary: Facturas con saldo a cargo de los pagadores (cartera)
+      operationId: listReceivables
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: payer_id, in: query, schema: { type: string, format: uuid } }
+        - { name: all, in: query, schema: { type: string, enum: ["true"] } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Receivable" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/receivables/aging:
+    get:
+      tags: [Cuentas]
+      summary: Cartera por pagador y edades desde la radicación
+      operationId: receivablesAging
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ReceivablesAging" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/receivables/{id}/filing:
+    post:
+      tags: [Cuentas]
+      summary: Radica la factura ante el pagador
+      operationId: fileInvoice
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid }, description: Id de la factura }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FilingInput" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receivable" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/receivables/{id}/collections:
+    post:
+      tags: [Cuentas]
+      summary: Registra un pago del pagador
+      operationId: collectInvoice
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid }, description: Id de la factura }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CollectionInput" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receivable" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /v1/items:
     get:
       tags: [Inventario]
@@ -4543,6 +4623,52 @@ components:
         pending: { type: number, description: Suma de los cargos sin facturar ni anular }
         charges: { type: array, items: { $ref: "#/components/schemas/AccountCharge" } }
         invoices: { type: array, items: { $ref: "#/components/schemas/AccountInvoice" } }
+    Receivable:
+      type: object
+      required: [invoice_id, number, site_id, payer_id, payer_name, issued_at, payer_total, collected, balance, filing_number, filed_on, age_days, last_paid_on]
+      properties:
+        invoice_id: { type: string, format: uuid }
+        number: { type: string }
+        site_id: { type: string, format: uuid }
+        payer_id: { type: string, format: uuid }
+        payer_name: { type: string }
+        issued_at: { type: string, format: date-time }
+        payer_total: { type: number }
+        collected: { type: number }
+        balance: { type: number }
+        filing_number: { type: [string, "null"] }
+        filed_on: { type: [string, "null"], format: date }
+        age_days: { type: [integer, "null"], description: Días desde la radicación }
+        last_paid_on: { type: [string, "null"], format: date }
+    ReceivablesAging:
+      type: object
+      required: [payer_id, payer_name, unfiled, days_0_30, days_31_60, days_61_90, days_91_180, days_181_360, over_360, total]
+      properties:
+        payer_id: { type: string, format: uuid }
+        payer_name: { type: string }
+        unfiled: { type: number }
+        days_0_30: { type: number }
+        days_31_60: { type: number }
+        days_61_90: { type: number }
+        days_91_180: { type: number }
+        days_181_360: { type: number }
+        over_360: { type: number }
+        total: { type: number }
+    FilingInput:
+      type: object
+      additionalProperties: false
+      required: [filing_number, filed_on]
+      properties:
+        filing_number: { type: string, maxLength: 40 }
+        filed_on: { type: string, format: date }
+    CollectionInput:
+      type: object
+      additionalProperties: false
+      required: [amount, paid_on, reference]
+      properties:
+        amount: { type: number, exclusiveMinimum: 0 }
+        paid_on: { type: string, format: date }
+        reference: { type: string, maxLength: 60 }
     PatientSummary:
       type: object
       required: [id, document_type, document_number, full_name, birth_date, sex, has_photo]

@@ -831,4 +831,19 @@ describe('la API de la demo de Galeno', () => {
     const fin = await call<A>('POST', `/v1/accounts/${rosa!.id}/invoices`, { ...billing, body: { kind: 'final', cost_sharing: 'none', exemption: 'Cierre de la cuenta sin cargos nuevos' } })
     expect(fin.data.status).toBe('closed')
   })
+
+  it('cartera: edades por pagador, radicación y pagos sin pasar del saldo', async () => {
+    const cartera = await signIn('cartera@clinica.example')
+    const billing = await signIn('facturacion@clinica.example')
+    expect((await call('GET', '/v1/receivables', billing)).status).toBe(403)
+    type R = { invoice_id: string; balance: number; filed_on: string | null; payer_name: string }
+    const list = (await call<R[]>('GET', '/v1/receivables', cartera)).data
+    const filed = list.find((r) => r.filed_on)!
+    expect(filed.balance).toBe(304320 - 34997 - 150000)
+    expect((await call('POST', `/v1/receivables/${filed.invoice_id}/collections`, { ...cartera, body: { amount: filed.balance + 1, paid_on: new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }), reference: 'TRF-X' } })).status).toBe(409)
+    type A = { payer_name: string; total: number }
+    const aging = (await call<A[]>('GET', '/v1/receivables/aging', cartera)).data
+    expect(aging.find((a) => a.payer_name === filed.payer_name)!.total).toBeGreaterThanOrEqual(filed.balance)
+    expect((await call('POST', `/v1/receivables/${filed.invoice_id}/filing`, { ...cartera, body: { filing_number: 'RAD-2', filed_on: '2026-12-31' } })).status).toBe(409)
+  })
 })

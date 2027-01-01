@@ -28,6 +28,7 @@ import { PurchasingPage } from './purchasing/PurchasingPage'
 import { TraceabilityPage } from './traceability/TraceabilityPage'
 import { ContractsPage } from './contracts/ContractsPage'
 import { AccountsPage } from './billing/AccountsPage'
+import { ReceivablesPage } from './billing/ReceivablesPage'
 import { MyEncountersPage, SiteEncountersPage } from './encounters/WorklistPages'
 import { useLang } from './i18n'
 import { Home, Shell } from './layout/Shell'
@@ -75,6 +76,7 @@ export function App() {
           <Route path="traceability" element={<TraceabilityPage />} />
           <Route path="contracts" element={<ContractsPage />} />
           <Route path="accounts" element={<AccountsPage />} />
+          <Route path="receivables" element={<ReceivablesPage />} />
           <Route path="emergency-access" element={<EmergencyReviewPage />} />
           <Route path="audit" element={<AuditPage />} />
           <Route path="admin/users" element={<UsersPage />} />

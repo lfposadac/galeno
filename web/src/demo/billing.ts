@@ -28,8 +28,10 @@ export interface DemoAccount {
   user_type: string | null; regime: 'contributory' | 'subsidized' | null; income_band: number | null; status: 'open' | 'closed'
   opened_by: string; opened_at: string
 }
+export interface DemoFiling { invoice_id: string; filing_number: string; filed_on: string; filed_by: string; filed_at: string }
+export interface DemoCollection { id: string; invoice_id: string; amount: number; paid_on: string; reference: string; recorded_by: string; recorded_at: string }
 export interface BillingStore {
-  accounts: DemoAccount[]; charges: DemoCharge[]; invoices: DemoInvoice[]; contracts: DemoContract[]
+  accounts: DemoAccount[]; charges: DemoCharge[]; invoices: DemoInvoice[]; contracts: DemoContract[]; filings: DemoFiling[]; collections: DemoCollection[]
   encounters: { id: string; admission_number: string; patient_id: string; site_id: string }[]
   affiliations: { patient_id: string; payer_id: string | null; user_type: string; valid_from: string; valid_to: string | null }[]
   payers: { id: string; name: string }[]
@@ -84,6 +86,75 @@ export async function billing(c: BillingCtx): Promise<{ status: number; body?: u
     db.charges.push({ ...x, id: db.id(), seq: db.charges.length + 1, account_id: a.id, created_by: c.me, created_at: new Date().toISOString(),
       invoice_id: null, void_reason: null, voided_at: null })
 
+  const days = (a: string, b: string) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400_000)
+  const receivable = (i: DemoInvoice) => {
+    const a = db.accounts.find((x) => x.id === i.account_id)!
+    const f = db.filings.find((x) => x.invoice_id === i.id)
+    const cs = db.collections.filter((x) => x.invoice_id === i.id)
+    const payerTotal = r2(i.subtotal - i.patient_share), collected = r2(cs.reduce((t, x) => t + x.amount, 0))
+    return { invoice_id: i.id, number: i.number, site_id: a.site_id, payer_id: a.payer_id!, payer_name: db.payers.find((p) => p.id === a.payer_id)?.name ?? '',
+      issued_at: i.issued_at, payer_total: payerTotal, collected, balance: r2(payerTotal - collected), filing_number: f?.filing_number ?? null,
+      filed_on: f?.filed_on ?? null, age_days: f ? days(today(), f.filed_on) : null, last_paid_on: cs.map((x) => x.paid_on).sort().at(-1) ?? null }
+  }
+  const receivables = () => db.invoices.filter((i) => db.accounts.find((a) => a.id === i.account_id)?.payer_id && i.subtotal - i.patient_share > 0)
+    .sort((x, y) => x.issued_at.localeCompare(y.issued_at)).map(receivable)
+  const invoiceOf = (id: string) => {
+    const i = db.invoices.find((x) => x.id === id && db.accounts.find((a) => a.id === x.account_id)?.payer_id)
+    if (!i || i.subtotal - i.patient_share <= 0) throw c.error(404, 'No encontrado')
+    return i
+  }
+  const dateOk = (d: string | undefined, title: string) => {
+    const t = today()
+    if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d) || d > t || days(t, d) > 5 * 366) throw bad(title, 'No puede ser futura ni de hace más de cinco años')
+    return d
+  }
+  if (is('GET', '/v1/receivables')) {
+    c.need('receivables.manage')
+    const payer = c.q('payer_id'), all = c.q('all') === 'true'
+    return { status: 200, body: receivables().filter((x) => (!payer || x.payer_id === payer) && (all || x.balance > 0)) }
+  }
+  if (is('GET', '/v1/receivables/aging')) {
+    c.need('receivables.manage')
+    const by = new Map<string, Record<string, number | string>>()
+    for (const x of receivables().filter((r) => r.balance > 0)) {
+      const a = by.get(x.payer_id) ?? { payer_id: x.payer_id, payer_name: x.payer_name, unfiled: 0, days_0_30: 0, days_31_60: 0, days_61_90: 0, days_91_180: 0, days_181_360: 0, over_360: 0, total: 0 }
+      const d = x.age_days
+      const k = d === null ? 'unfiled' : d <= 30 ? 'days_0_30' : d <= 60 ? 'days_31_60' : d <= 90 ? 'days_61_90' : d <= 180 ? 'days_91_180' : d <= 360 ? 'days_181_360' : 'over_360'
+      a[k] = r2((a[k] as number) + x.balance)
+      a.total = r2((a.total as number) + x.balance)
+      by.set(x.payer_id, a)
+    }
+    return { status: 200, body: [...by.values()] }
+  }
+  if (is('POST', '/v1/receivables/:id/filing')) {
+    c.need('receivables.manage')
+    const i = invoiceOf(at(2))
+    const b = await c.body<{ filing_number?: string; filed_on?: string }>()
+    const n = (b.filing_number ?? '').trim()
+    if (n.length < 3 || n.length > 40) throw bad('Número de radicado inválido', '3 a 40 caracteres')
+    const d = dateOk(b.filed_on, 'Fecha de radicación inválida')
+    if (d < new Date(i.issued_at).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })) throw bad('Fecha de radicación inválida', 'No puede ser anterior a la factura')
+    if (db.filings.some((x) => x.invoice_id === i.id)) throw conflict('La factura ya está radicada')
+    db.filings.push({ invoice_id: i.id, filing_number: n, filed_on: d, filed_by: c.me, filed_at: new Date().toISOString() })
+    c.record('receivables.file', 'invoice', i.id, null)
+    return { status: 201, body: receivable(i) }
+  }
+  if (is('POST', '/v1/receivables/:id/collections')) {
+    c.need('receivables.manage')
+    const i = invoiceOf(at(2))
+    const b = await c.body<{ amount?: number; paid_on?: string; reference?: string }>()
+    const amount = r2(b.amount ?? 0), ref = (b.reference ?? '').trim()
+    if (!(amount > 0)) throw bad('Valor inválido')
+    if (ref.length < 3 || ref.length > 60) throw bad('Referencia del pago inválida', '3 a 60 caracteres')
+    const d = dateOk(b.paid_on, 'Fecha de pago inválida')
+    const f = db.filings.find((x) => x.invoice_id === i.id)
+    if (!f) throw conflict('Radica la factura antes de registrar pagos')
+    if (d < f.filed_on) throw bad('Fecha de pago inválida', 'No puede ser anterior a la radicación')
+    if (amount > receivable(i).balance) throw conflict('El pago supera el saldo de la factura')
+    db.collections.push({ id: db.id(), invoice_id: i.id, amount, paid_on: d, reference: ref, recorded_by: c.me, recorded_at: new Date().toISOString() })
+    c.record('receivables.collect', 'invoice', i.id, null)
+    return { status: 201, body: receivable(i) }
+  }
   if (is('GET', '/v1/cost-sharing')) {
     c.need('billing.manage')
     return { status: 200, body: COST_SHARING }

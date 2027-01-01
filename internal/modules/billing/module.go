@@ -37,6 +37,10 @@ func (m *Module) Routes() []httpx.Route {
 		{Method: "POST", Path: "/v1/accounts/{id}/supplies", Handler: g(b, withID(m, http.StatusCreated, m.svc.ImportSupplies))},
 		{Method: "POST", Path: "/v1/accounts/{id}/invoices", Handler: g(b, m.issue)},
 		{Method: "POST", Path: "/v1/charges/{id}/void", Handler: g(b, m.void)},
+		{Method: "GET", Path: "/v1/receivables", Handler: g(access.ReceivablesManage, m.receivables)},
+		{Method: "GET", Path: "/v1/receivables/aging", Handler: g(access.ReceivablesManage, m.aging)},
+		{Method: "POST", Path: "/v1/receivables/{id}/filing", Handler: g(access.ReceivablesManage, m.file)},
+		{Method: "POST", Path: "/v1/receivables/{id}/collections", Handler: g(access.ReceivablesManage, m.collect)},
 	}
 }
 
@@ -108,5 +112,36 @@ func (m *Module) void(w http.ResponseWriter, r *http.Request) {
 			return Account{}, err
 		}
 		return m.svc.VoidCharge(ctx, id, in.Reason)
+	})(w, r)
+}
+
+func (m *Module) receivables(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	out, err := m.svc.Receivables(r.Context(), q.Get("payer_id"), q.Get("all") == "true")
+	reply(m, w, r, http.StatusOK, out, err)
+}
+
+func (m *Module) aging(w http.ResponseWriter, r *http.Request) {
+	out, err := m.svc.AgingReport(r.Context())
+	reply(m, w, r, http.StatusOK, out, err)
+}
+
+func (m *Module) file(w http.ResponseWriter, r *http.Request) {
+	withID(m, http.StatusCreated, func(ctx context.Context, id string) (Receivable, error) {
+		var in FilingInput
+		if err := httpx.Decode(r, &in); err != nil {
+			return Receivable{}, err
+		}
+		return m.svc.File(ctx, id, in)
+	})(w, r)
+}
+
+func (m *Module) collect(w http.ResponseWriter, r *http.Request) {
+	withID(m, http.StatusCreated, func(ctx context.Context, id string) (Receivable, error) {
+		var in CollectionInput
+		if err := httpx.Decode(r, &in); err != nil {
+			return Receivable{}, err
+		}
+		return m.svc.Collect(ctx, id, in)
 	})(w, r)
 }

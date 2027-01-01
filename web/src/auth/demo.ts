@@ -24,5 +24,6 @@ export const PERSONAS = [
   { email: 'laboratorio@clinica.example', name: 'Natalia Cárdenas', label: () => t('Laboratorio') },
   { email: 'imagenes@clinica.example', name: 'Andrés Mora', label: () => t('Imágenes') },
   { email: 'compras@clinica.example', name: 'Mónica Rojas', label: () => t('Compras') },
+  { email: 'cartera@clinica.example', name: 'Lucía Herrera', label: () => t('Cartera') },
   { email: 'admin@clinica.example', name: 'Administración del sistema', label: () => t('Administración') },
 ]

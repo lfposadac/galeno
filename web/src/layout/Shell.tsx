@@ -45,6 +45,7 @@ export function Shell() {
     can('billing.manage') && <NavLink key="payers" to="/payers">{t('Pagadores')}</NavLink>,
     can('billing.manage') && <NavLink key="accounts" to="/accounts">{t('Cuentas')}</NavLink>,
     can('billing.manage') && <NavLink key="contracts" to="/contracts">{t('Contratos')}</NavLink>,
+    can('receivables.manage') && <NavLink key="receivables" to="/receivables">{t('Cartera')}</NavLink>,
   ].filter(Boolean)
   const control = [
     can('audit.read') && <NavLink key="em" to="/emergency-access">{t('Accesos de emergencia')}</NavLink>,

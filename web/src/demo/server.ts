@@ -15,7 +15,7 @@ import { lab, type DemoResult, type DemoSample } from './lab'
 import { supplies, type DemoKit, type DemoSupply } from './supplies'
 import { traceability } from './traceability'
 import { contracts, type DemoContract } from './contracts'
-import { billing, type DemoAccount, type DemoCharge, type DemoInvoice } from './billing'
+import { billing, type DemoAccount, type DemoCharge, type DemoCollection, type DemoFiling, type DemoInvoice } from './billing'
 import { purchasing, type DemoPO, type DemoPOReceipt, type DemoSupplier, type DemoSupplierInvoice } from './purchasing'
 import { pharmacy, type DemoDispensation, type DemoDispLine, type DemoReturn } from './pharmacy'
 import { inventory, StockError, type DemoItem, type DemoLot, type DemoMovement, type DemoWarehouse } from './inventory'
@@ -272,6 +272,8 @@ export class Store {
   accounts: DemoAccount[] = []
   charges: DemoCharge[] = []
   invoices: DemoInvoice[] = []
+  filings: DemoFiling[] = []
+  collections: DemoCollection[] = []
   purchaseOrders: DemoPO[] = []
   poReceipts: DemoPOReceipt[] = []
   supplierInvoices: DemoSupplierInvoice[] = []

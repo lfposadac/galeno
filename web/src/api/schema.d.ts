@@ -2713,6 +2713,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/receivables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Facturas con saldo a cargo de los pagadores (cartera) */
+        get: operations["listReceivables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/receivables/aging": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cartera por pagador y edades desde la radicación */
+        get: operations["receivablesAging"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/receivables/{id}/filing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Radica la factura ante el pagador */
+        post: operations["fileInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/receivables/{id}/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registra un pago del pagador */
+        post: operations["collectInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/items": {
         parameters: {
             query?: never;
@@ -3239,6 +3307,52 @@ export interface components {
             pending: number;
             charges: components["schemas"]["AccountCharge"][];
             invoices: components["schemas"]["AccountInvoice"][];
+        };
+        Receivable: {
+            /** Format: uuid */
+            invoice_id: string;
+            number: string;
+            /** Format: uuid */
+            site_id: string;
+            /** Format: uuid */
+            payer_id: string;
+            payer_name: string;
+            /** Format: date-time */
+            issued_at: string;
+            payer_total: number;
+            collected: number;
+            balance: number;
+            filing_number: string | null;
+            /** Format: date */
+            filed_on: string | null;
+            /** @description Días desde la radicación */
+            age_days: number | null;
+            /** Format: date */
+            last_paid_on: string | null;
+        };
+        ReceivablesAging: {
+            /** Format: uuid */
+            payer_id: string;
+            payer_name: string;
+            unfiled: number;
+            days_0_30: number;
+            days_31_60: number;
+            days_61_90: number;
+            days_91_180: number;
+            days_181_360: number;
+            over_360: number;
+            total: number;
+        };
+        FilingInput: {
+            filing_number: string;
+            /** Format: date */
+            filed_on: string;
+        };
+        CollectionInput: {
+            amount: number;
+            /** Format: date */
+            paid_on: string;
+            reference: string;
         };
         PatientSummary: {
             /** Format: uuid */
@@ -10666,6 +10780,118 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Account"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    listReceivables: {
+        parameters: {
+            query?: {
+                payer_id?: string;
+                all?: "true";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receivable"][];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    receivablesAging: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivablesAging"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    fileInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id de la factura */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilingInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receivable"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    collectInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id de la factura */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receivable"];
                 };
             };
             400: components["responses"]["Problem"];

@@ -24,6 +24,7 @@ export const PERSONAS = [
   { email: 'laboratorio@clinica.example', name: 'Natalia Cárdenas', role: 'lab_scientist' },
   { email: 'imagenes@clinica.example', name: 'Andrés Mora', role: 'imaging_technologist' },
   { email: 'compras@clinica.example', name: 'Mónica Rojas', role: 'purchasing' },
+  { email: 'cartera@clinica.example', name: 'Lucía Herrera', role: 'receivables' },
 ] as const
 
 export function seed(db: Store, api: DemoApi) {
@@ -40,7 +41,7 @@ export function seed(db: Store, api: DemoApi) {
     const a: Assignment = { id: db.id(), user_id: u.id, site_id: site, role, starts_at: ago(24 * 200), ends_at: null }
     db.assignments.push(a)
   }
-  const [ana, carlos, laura, jorge, sofia, patricia, admin, diana, natalia, andres, monica] = PERSONAS.map((p) => user(p.email, p.name)) as [User, User, User, User, User, User, User, User, User, User, User]
+  const [ana, carlos, laura, jorge, sofia, patricia, admin, diana, natalia, andres, monica, lucia] = PERSONAS.map((p) => user(p.email, p.name)) as [User, User, User, User, User, User, User, User, User, User, User, User]
   // Otra persona de compras: elabora órdenes que Mónica aprueba.
   const oscar = user('compras2@clinica.example', 'Óscar Pérez')
   const pablo = user('medico.envigado@clinica.example', 'Pablo Henao')
@@ -57,6 +58,7 @@ export function seed(db: Store, api: DemoApi) {
   grant(andres, 'imaging_technologist', centro.id)
   grant(monica, 'purchasing', centro.id)
   grant(oscar, 'purchasing', centro.id)
+  grant(lucia, 'receivables', centro.id)
   grant(pablo, 'doctor', envigado.id)
 
   const patient = (doc: string, first: string, surname: string, second: string | null, birth: string, sex: Patient['sex']): Patient => {
@@ -107,6 +109,7 @@ export function seed(db: Store, api: DemoApi) {
   affiliate(julian, andina.id, '02', '2019-06-01', '2024-08-31')
   affiliate(julian, caribe.id, '04', '2024-09-01')
   affiliate(marta, null, '12', '2023-01-15')
+  affiliate(esteban, andina.id, '02', '2020-03-01')
 
   // Consulta externa: la médica atiende medicina general en las mañanas de
   // lunes a viernes y pediatría los martes y jueves en la tarde, desde dos
@@ -462,6 +465,20 @@ export function seed(db: Store, api: DemoApi) {
     created_at: ago(1.4), invoice_id: null, void_reason: null, voided_at: null })
   charge('890201', 'Consulta de primera vez por medicina general', 45000, 'own')
   charge('903841', 'Glucosa en suero u otro fluido diferente a orina', 8740, 'manual')
+  // Cuenta de la hospitalización de Esteban con una factura parcial radicada
+  // ayer y un abono de la EPS: aparece en la cartera de Andina.
+  const estebanAccount = { id: db.id(), encounter_id: hospEsteban.id, admission_number: hospEsteban.admission_number, patient_id: esteban.id,
+    site_id: centro.id, payer_id: andina.id, contract_id: andinaContract.id, user_type: '02', regime: 'contributory' as const, income_band: 1,
+    status: 'open' as const, opened_by: sofia.id, opened_at: ago(48) }
+  db.accounts.push(estebanAccount)
+  const estebanInvoice = { id: db.id(), account_id: estebanAccount.id, number: `PF-${today.slice(0, 4)}-00001`, kind: 'partial' as const, cost_sharing: 'copay',
+    exemption: null, subtotal: 304320, patient_share: 34997, issued_by: sofia.id, issued_at: ago(30) }
+  db.invoices.push(estebanInvoice)
+  for (const [cups, description, unit_price, price_source] of [['879111', 'Tomografía computada de cráneo simple', 285000, 'own'], ['902210', 'Hemograma IV automatizado', 19320, 'manual']] as const)
+    db.charges.push({ id: db.id(), seq: db.charges.length + 1, account_id: estebanAccount.id, source: 'service', cups_code: cups, item_id: null, description,
+      quantity: 1, unit_price, price_source, created_by: sofia.id, created_at: ago(40), invoice_id: estebanInvoice.id, void_reason: null, voided_at: null })
+  db.filings.push({ invoice_id: estebanInvoice.id, filing_number: 'RAD-AND-55210', filed_on: bogotaDay(new Date(Date.now() - 20 * hour)), filed_by: lucia.id, filed_at: ago(20) })
+  db.collections.push({ id: db.id(), invoice_id: estebanInvoice.id, amount: 150000, paid_on: bogotaDay(new Date(Date.now() - 2 * hour)), reference: 'TRF-AND-9931', recorded_by: lucia.id, recorded_at: ago(2) })
   // Escalas de su paso por cuidado intensivo: APACHE II al ingreso y SOFA diaria.
   const sofaIn = (gcs: number, nor: number, plt: number, pf: number): SofaIn => ({ pao2_mmhg: pf * 0.4, fio2: 0.4, respiratory_support: pf < 250,
     platelets_k_ul: plt, bilirubin_mg_dl: 1.1, map_mmhg: 68, norepinephrine_ug_kg_min: nor, gcs, creatinine_mg_dl: 1.3, urine_output_ml_day: 1400 })

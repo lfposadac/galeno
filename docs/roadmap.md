@@ -67,7 +67,7 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [x] Cuotas moderadoras y copagos con topes por evento y por año según la tabla del año (pendiente: distribución de la cuenta entre pagadores SOAT, ADRES y EPS)
 - [ ] Factura electrónica en salud con RIPS (Res. 948 de 2026) y validación en el mecanismo del Ministerio
 - [ ] Radicación, devoluciones, glosas y respuestas
-- [ ] Cartera por pagador y edades, extractos, acuerdos de pago y cartera de difícil recaudo
+- [x] Cartera por pagador con radicación, recaudos que no pasan del saldo y edades desde la radicación (pendiente: extractos, acuerdos de pago y cartera de difícil recaudo)
 - [ ] Deterioro de cartera bajo NIIF
 
 ## Fase 6: contabilidad, tesorería y nómina
