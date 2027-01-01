@@ -1,5 +1,6 @@
 import type React from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { useState } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { setLang, t, useLang } from '../i18n'
 
@@ -8,6 +9,11 @@ import { setLang, t, useLang } from '../i18n'
 export function Shell() {
   const { user, sites, site, chooseSite, can, signOut } = useAuth()
   const lang = useLang()
+  // En pantallas angostas el menú se abre con un botón y se cierra al navegar.
+  const { pathname } = useLocation()
+  const [openedAt, setOpenedAt] = useState<string | null>(null)
+  const menu = openedAt === pathname
+  const setMenu = (open: boolean) => setOpenedAt(open ? pathname : null)
   const care = [
     can('emergency.triage') && <NavLink key="er" to="/emergency">{t('Urgencias')}</NavLink>,
     (can('clinical.write') || can('nursing.write')) && <NavLink key="my" to="/my">{t('Mis atenciones')}</NavLink>,
@@ -55,11 +61,16 @@ export function Shell() {
       <a className="skip" href="#main">
         {t('Ir al contenido')}
       </a>
-      <aside className="side">
-        <NavLink to="/" className="brand" end>
-          <span className="mark" aria-hidden="true">+</span> Galeno
-        </NavLink>
-        <nav aria-label={t('Secciones')}>
+      <aside className={menu ? 'side open' : 'side'}>
+        <div className="side-bar">
+          <NavLink to="/" className="brand" end>
+            <span className="mark" aria-hidden="true">+</span> Galeno
+          </NavLink>
+          <button type="button" className="menu-toggle" aria-expanded={menu} aria-controls="side-nav" onClick={() => setMenu(!menu)}>
+            {menu ? t('Cerrar') : t('Menú')}
+          </button>
+        </div>
+        <nav id="side-nav" aria-label={t('Secciones')}>
           {group(t('Atención'), care)}
           {group(t('Farmacia e inventario'), supply)}
           {group(t('Gerencia'), management)}

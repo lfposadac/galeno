@@ -216,19 +216,39 @@ blockquote { margin: 0.5rem 0; padding-left: 0.75rem; border-left: 4px solid var
 .diagnoses .options button { width: 100%; text-align: left; border: none; border-bottom: 1px solid var(--line); border-radius: 0; font-weight: 400; color: var(--ink); }
 .diagnoses .options button:hover:not(:disabled) { background: #e8f1fa; }
 
+/* El botón del menú solo aparece en pantallas angostas. */
+.side-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.menu-toggle { display: none; }
+
 @media (max-width: 900px) {
-  .shell { grid-template-columns: 1fr; background: none; }
-  .side { grid-row: auto; position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; }
-  .side nav { flex-direction: row; flex-wrap: wrap; gap: 0.5rem; }
-  .nav-title, .side .fiction { display: none; }
+  /* Una columna: barra de marca con el botón del menú, la sede y la sesión, y el contenido. */
+  .shell { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr; background: none; }
+  .side { grid-row: auto; position: sticky; top: 0; z-index: 20; height: auto; padding: 0.5rem 0.75rem; gap: 0; }
+  .menu-toggle { display: inline-block; background: transparent; color: #fff; border: 1px solid #5d7a92; padding: 0.35rem 0.9rem; }
+  .menu-toggle:hover, .menu-toggle[aria-expanded="true"] { background: #14304d; color: #fff; }
+  .side nav, .side .fiction { display: none; }
+  .side.open nav { display: flex; flex-direction: column; gap: 0.9rem; padding: 0.75rem 0 0.5rem; max-height: calc(100vh - 3.5rem); overflow-y: auto; }
+  .side.open .fiction { display: block; margin: 0.5rem 0 0; }
+  .top { padding: 0.5rem 0.75rem; gap: 0.4rem 0.75rem; }
+  .top .session { gap: 0.4rem; flex: 1 1 auto; justify-content: flex-end; min-width: 0; }
+  .top .user { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .top .ghost { padding: 0.3rem 0.6rem; }
+  main#main { padding: 1rem 0.75rem 2.5rem; }
+  .page-head h1 { font-size: 1.5rem; }
   .search { grid-template-columns: 1fr; }
   .facts, .note dl { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 480px) {
+  .login { padding: 0.75rem; }
+  .login .card { padding: 1.25rem; width: 100%; }
 }
 
 /* Demo pública: elegir a quién se encarna y el código del segundo factor. */
 .personas { display: grid; gap: 0.4rem; border: 0; padding: 0; margin: 0 0 1rem; }
 .personas legend { font-weight: 600; margin-bottom: 0.4rem; }
-.personas button { display: flex; justify-content: space-between; gap: 0.75rem; text-align: left; }
+.personas button { display: flex; justify-content: space-between; gap: 0.25rem 0.75rem; flex-wrap: wrap; text-align: left; min-width: 0; }
+.personas button > * { min-width: 0; overflow-wrap: anywhere; }
 .personas button[aria-pressed='true'] { outline: 2px solid currentColor; }
 .demo-code code { font-size: 1.1em; letter-spacing: 0.1em; }
 

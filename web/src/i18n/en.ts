@@ -1063,4 +1063,5 @@ export const en: Record<string, string> = {
   "Número de prescripción MIPRES": "MIPRES prescription number",
   "No se financia con la UPC: se prescribe primero en MIPRES (20 dígitos)": "Not funded by the UPC: prescribe it in MIPRES first (20 digits)",
   "MIPRES {n}": "MIPRES {n}",
+  "Menú": "Menu",
 }
