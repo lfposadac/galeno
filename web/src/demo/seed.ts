@@ -21,6 +21,7 @@ export const PERSONAS = [
   { email: 'admin@clinica.example', name: 'Administración del sistema', role: 'system_admin' },
   { email: 'farmacia@clinica.example', name: 'Diana Ospina', role: 'pharmacist' },
   { email: 'laboratorio@clinica.example', name: 'Natalia Cárdenas', role: 'lab_scientist' },
+  { email: 'imagenes@clinica.example', name: 'Andrés Mora', role: 'imaging_technologist' },
 ] as const
 
 export function seed(db: Store, api: DemoApi) {
@@ -37,7 +38,7 @@ export function seed(db: Store, api: DemoApi) {
     const a: Assignment = { id: db.id(), user_id: u.id, site_id: site, role, starts_at: ago(24 * 200), ends_at: null }
     db.assignments.push(a)
   }
-  const [ana, carlos, laura, jorge, sofia, patricia, admin, diana, natalia] = PERSONAS.map((p) => user(p.email, p.name)) as [User, User, User, User, User, User, User, User, User]
+  const [ana, carlos, laura, jorge, sofia, patricia, admin, diana, natalia, andres] = PERSONAS.map((p) => user(p.email, p.name)) as [User, User, User, User, User, User, User, User, User, User]
   const pablo = user('medico.envigado@clinica.example', 'Pablo Henao')
   grant(ana, 'doctor', centro.id)
   grant(carlos, 'nurse', centro.id)
@@ -49,6 +50,7 @@ export function seed(db: Store, api: DemoApi) {
   grant(admin, 'system_admin', centro.id)
   grant(diana, 'pharmacist', centro.id)
   grant(natalia, 'lab_scientist', centro.id)
+  grant(andres, 'imaging_technologist', centro.id)
   grant(pablo, 'doctor', envigado.id)
 
   const patient = (doc: string, first: string, surname: string, second: string | null, birth: string, sex: Patient['sex']): Patient => {
@@ -492,6 +494,20 @@ export function seed(db: Store, api: DemoApi) {
     validated_by: null, validated_at: null, critical_notified_to: null,
     values: [{ parameter: 'CREA', numeric_value: 1.9, text_value: null, unit: 'mg/dL', low: 0.7, high: 1.3, flag: 'H', range_version: 'muestra' }] })
   labOrder(consulta, rosa, '906249', 'routine', 1, 'Tamización ofrecida en la consulta; acepta tras la asesoría')
+  // Imágenes: TAC de cráneo urgente de Julián por realizar, radiografía de tórax
+  // de Esteban realizada sin informe y ecografía de Gloria informada.
+  labOrder(urgencias, julian, '879111', 'urgent', 2, 'Trauma craneoencefálico leve con cefalea persistente')
+  const chest = labOrder(hospEsteban, esteban, '871121', 'routine', 7, 'Tos y fiebre: descartar neumonía')
+  db.studies.push({ id: db.id(), order_id: chest.id, patient_id: esteban.id, encounter_id: hospEsteban.id, site_id: centro.id, cups_code: '871121',
+    accession: `I${labDay(5)}-0001`, study_uid: '1.2.826.0.1.3680043.8.498.1', technique: 'PA y lateral de pie', dose_mgy: 0.1,
+    performed_by: andres.id, performed_at: ago(5) })
+  const echo = labOrder(hospGloria, gloria, '881302', 'routine', 5, 'Dolor en hipocondrio derecho')
+  const echoStudy = { id: db.id(), order_id: echo.id, patient_id: gloria.id, encounter_id: hospGloria.id, site_id: centro.id, cups_code: '881302',
+    accession: `I${labDay(4)}-0002`, study_uid: '1.2.826.0.1.3680043.8.498.2', technique: null, dose_mgy: null, performed_by: andres.id, performed_at: ago(4) }
+  db.studies.push(echoStudy)
+  db.imagingReports.push({ id: db.id(), study_id: echoStudy.id, version: 1, author_id: ana.id, signed_at: ago(3),
+    findings: 'Vesícula distendida con múltiples imágenes ecogénicas con sombra acústica posterior, la mayor de 14 mm. Pared de 2 mm. Vía biliar de calibre normal. Hígado, páncreas y riñones sin alteraciones.',
+    impression: 'Colelitiasis sin signos de colecistitis aguda', reason: null })
   // Fórmula de la hospitalización de Esteban con su kárdex: dipirona cada 6 horas
   // desde hace 20 horas; tres dosis registradas (una no dada, en ayuno) y la cuarta atrasada.
   const rxEsteban = db.id()

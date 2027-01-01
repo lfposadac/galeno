@@ -50,7 +50,7 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [x] Tipo de muestra, tubo y condiciones de toma; número de accesión y rechazo con motivo (pendiente: técnicas por examen)
 - [x] Resultados con parámetros, valores de referencia y críticos por edad y sexo, versiones con motivo y validación; aviso de críticos
 - [ ] Plantillas de descripción (microbiología, patología) e interfaz HL7 v2 con el LIS
-- [ ] Imágenes diagnósticas: órdenes, informe y visor DICOMweb conectado al PACS
+- [x] Imágenes diagnósticas: lista del tecnólogo con accesión, StudyInstanceUID y dosis, lista de lectura, informe firmado con versiones y enlace al visor DICOMweb del PACS (`VIEWER_URL`)
 - [x] Bodegas, lotes, vencimientos, mínimos y máximos; kárdex con costo promedio ponderado
 - [x] Dispensación por lote leído del empaque o el que vence antes, entregas parciales y pendientes a 48 horas, devoluciones, medicamentos de control especial con libro de control
 - [ ] Trazabilidad con CUM y registro INVIMA; reporte de precios de medicamentos al SISMED

@@ -503,3 +503,4 @@ table.stock tfoot th, table.stock tfoot td { border-top: 2px solid var(--line); 
 table.lab-values tr.critical > th { box-shadow: inset 6px 0 0 var(--danger); }
 .lab-panel { margin-top: 2rem; }
 .lab-result form { margin-top: 1rem; }
+.lab-result.superseded { opacity: 0.85; }

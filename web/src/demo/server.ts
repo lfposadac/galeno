@@ -10,6 +10,7 @@ import { kardex, type DemoAdministration } from './kardex'
 import { EPICRISIS_SECTIONS, ageAt, checkDischarge, closeBlocked, epicrisisMissing } from './epicrisis'
 import { apache, sofa, validateApache, validateSofa, type ApacheIn, type SofaIn } from './scores'
 import { FUR_CODES, FUR_VERSION, missingOf, payerOf, validateAccident, type AccidentInput } from './accidents'
+import { imaging, type DemoImagingReport, type DemoStudy } from './imaging'
 import { lab, type DemoResult, type DemoSample } from './lab'
 import { supplies, type DemoKit, type DemoSupply } from './supplies'
 import { pharmacy, type DemoDispensation, type DemoDispLine, type DemoReturn } from './pharmacy'
@@ -21,7 +22,7 @@ import { seed } from './seed'
 import { fillTemplate, TEMPLATES } from './templates'
 
 export type Role =
-  | 'doctor' | 'nurse' | 'nursing_assistant' | 'lab_scientist' | 'pharmacist' | 'pharmacy_technician' | 'admissions' | 'billing'
+  | 'doctor' | 'nurse' | 'nursing_assistant' | 'lab_scientist' | 'pharmacist' | 'pharmacy_technician' | 'imaging_technologist' | 'admissions' | 'billing'
   | 'claims_auditor' | 'receivables' | 'accounting' | 'purchasing' | 'human_resources' | 'legal' | 'management'
   | 'internal_audit' | 'system_admin'
 
@@ -38,6 +39,7 @@ export const GRANTS: Record<Role, string[]> = {
   lab_scientist: ['patients.read', 'lab.results'],
   pharmacist: ['patients.read', 'pharmacy.dispense', 'pharmacy.controlled', 'inventory.manage'],
   pharmacy_technician: ['patients.read', 'pharmacy.dispense'],
+  imaging_technologist: ['patients.read', 'imaging.perform'],
   admissions: ['patients.read', 'patients.register', 'admissions.manage'],
   billing: ['patients.read', 'billing.manage'],
   claims_auditor: ['claims.review'],
@@ -263,6 +265,8 @@ export class Store {
   kits: DemoKit[] = []
   samples: DemoSample[] = []
   labResults: DemoResult[] = []
+  studies: DemoStudy[] = []
+  imagingReports: DemoImagingReport[] = []
   supplies: DemoSupply[] = []
   administrations: DemoAdministration[] = []
   assessments: DemoAssessment[] = []
@@ -813,6 +817,22 @@ export class DemoApi {
       error: (status, title, detail) => new HttpError(status, title, detail),
     })
     if (lb) return json(lb.status, lb.body)
+
+    // Imágenes diagnósticas
+    const im = await imaging({
+      db, site: p.site, me: me.id, is, at, body,
+      need: (perm) => this.need(p, perm),
+      can: (perm) => this.can(me.id, perm, p.site),
+      care: (patientId) => this.care(me.id, patientId, p.site) || null,
+      record: (action, type, id, patient) => this.record(p, action, type, id, patient),
+      name: (id) => this.name(id),
+      patient: (id) => {
+        const x = db.patients.find((y) => y.id === id)!
+        return { full_name: this.fullName(x), document_type: x.document_type, document_number: x.document_number }
+      },
+      error: (status, title, detail) => new HttpError(status, title, detail),
+    })
+    if (im) return json(im.status, im.body)
 
     // Cirugía
     const sx = await surgery({

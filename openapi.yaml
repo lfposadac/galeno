@@ -99,6 +99,13 @@ tags:
       o crítico y lo valida; un crítico exige decir a quién se avisó. Un resultado validado no
       cambia: se corrige con una versión nueva que explica por qué. El médico con relación de
       cuidado lee los resultados validados.
+  - name: Imágenes diagnósticas
+    description: |
+      El tecnólogo (`imaging.perform`) ve las órdenes de imágenes de su sede y registra el estudio
+      con número de accesión, el StudyInstanceUID del PACS, la técnica y la dosis cuando hay
+      radiación ionizante. El médico (`clinical.write`) ve los estudios sin informe y firma el
+      informe, que no cambia: se amplía o corrige con una versión nueva que dice por qué. Si el
+      servidor tiene `VIEWER_URL`, cada estudio trae el enlace a su visor DICOMweb.
   - name: Farmacia
     description: |
       Dispensación de las fórmulas de la sede desde una farmacia: por línea y por lote (primero
@@ -3098,6 +3105,140 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /v1/imaging/catalog:
+    get:
+      tags: [Imágenes diagnósticas]
+      summary: Estudios de imágenes del catálogo
+      operationId: imagingCatalog
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ImagingKind" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/imaging/worklist:
+    get:
+      tags: [Imágenes diagnósticas]
+      summary: Órdenes de imágenes de la sede sin estudio (imaging.perform); primero lo urgente
+      operationId: imagingWorklist
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ImagingWorkItem" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/imaging/reading-list:
+    get:
+      tags: [Imágenes diagnósticas]
+      summary: Estudios de la sede sin informe (clinical.write)
+      operationId: imagingReadingList
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ImagingWorkItem" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/orders/{id}/studies:
+    post:
+      tags: [Imágenes diagnósticas]
+      summary: Registra el estudio de una orden de la sede
+      operationId: performStudy
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PerformInput" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImagingStudy" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/studies/{id}:
+    get:
+      tags: [Imágenes diagnósticas]
+      summary: Un estudio con sus informes (tecnólogo, quien lo informa o relación de cuidado)
+      operationId: getStudy
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImagingStudy" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/studies/{id}/reports:
+    post:
+      tags: [Imágenes diagnósticas]
+      summary: Firma el informe; desde la segunda versión, con motivo
+      operationId: signImagingReport
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImagingReportInput" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImagingStudy" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/patients/{id}/imaging:
+    get:
+      tags: [Imágenes diagnósticas]
+      summary: Estudios del paciente en la sede (clinical.read y relación de cuidado)
+      operationId: patientImaging
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ImagingStudy" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /v1/items:
     get:
       tags: [Inventario]
@@ -3321,7 +3462,7 @@ components:
         status: { type: string, enum: [ok] }
     Role:
       type: string
-      enum: [doctor, nurse, nursing_assistant, lab_scientist, pharmacist, pharmacy_technician, admissions, billing, claims_auditor, receivables, accounting, purchasing, human_resources, legal, management, internal_audit, system_admin]
+      enum: [doctor, nurse, nursing_assistant, lab_scientist, pharmacist, pharmacy_technician, imaging_technologist, admissions, billing, claims_auditor, receivables, accounting, purchasing, human_resources, legal, management, internal_audit, system_admin]
     RoleInfo:
       type: object
       required: [role, permissions]
@@ -4909,6 +5050,85 @@ components:
       additionalProperties: false
       properties:
         critical_notified_to: { type: [string, "null"], maxLength: 120 }
+    ImagingKind:
+      type: object
+      required: [cups_code, description, modality, body_part, ionizing]
+      properties:
+        cups_code: { type: string }
+        description: { type: string }
+        modality: { type: string, enum: [CR, CT, US, MR, MG, XA] }
+        body_part: { type: string }
+        ionizing: { type: boolean }
+    ImagingStudyRef:
+      type: object
+      required: [id, accession, performed_at, reported]
+      properties:
+        id: { type: string, format: uuid }
+        accession: { type: string }
+        performed_at: { type: string, format: date-time }
+        reported: { type: boolean }
+    ImagingWorkItem:
+      allOf:
+        - { $ref: "#/components/schemas/ImagingKind" }
+        - type: object
+          required: [order_id, patient_name, patient_document, priority, ordered_by, ordered_at, indication, study]
+          properties:
+            order_id: { type: string, format: uuid }
+            patient_name: { type: string }
+            patient_document: { type: string }
+            priority: { type: string, enum: [routine, urgent] }
+            ordered_by: { type: string }
+            ordered_at: { type: string, format: date-time }
+            indication: { type: string }
+            study: { oneOf: [{ $ref: "#/components/schemas/ImagingStudyRef" }, { type: "null" }] }
+    ImagingReport:
+      type: object
+      required: [id, version, author_name, findings, impression, reason, signed_at]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+        author_name: { type: string }
+        findings: { type: string }
+        impression: { type: string }
+        reason: { type: [string, "null"] }
+        signed_at: { type: string, format: date-time }
+    ImagingStudy:
+      allOf:
+        - { $ref: "#/components/schemas/ImagingKind" }
+        - type: object
+          required: [id, order_id, encounter_id, patient_id, patient_name, patient_document, accession, study_uid, technique, dose_mgy, performed_by, performed_at, indication, ordered_by, viewer_url, reports]
+          properties:
+            id: { type: string, format: uuid }
+            order_id: { type: string, format: uuid }
+            encounter_id: { type: string, format: uuid }
+            patient_id: { type: string, format: uuid }
+            patient_name: { type: string }
+            patient_document: { type: string }
+            accession: { type: string }
+            study_uid: { type: [string, "null"], description: StudyInstanceUID del PACS }
+            technique: { type: [string, "null"] }
+            dose_mgy: { type: [number, "null"] }
+            performed_by: { type: string }
+            performed_at: { type: string, format: date-time }
+            indication: { type: string }
+            ordered_by: { type: string }
+            viewer_url: { type: [string, "null"], description: Enlace al visor DICOMweb, si el servidor lo tiene configurado }
+            reports: { type: array, items: { $ref: "#/components/schemas/ImagingReport" }, description: De la versión más reciente a la más antigua }
+    PerformInput:
+      type: object
+      additionalProperties: false
+      properties:
+        study_uid: { type: [string, "null"], maxLength: 64 }
+        technique: { type: [string, "null"], maxLength: 500 }
+        dose_mgy: { type: [number, "null"], minimum: 0 }
+    ImagingReportInput:
+      type: object
+      additionalProperties: false
+      required: [findings, impression]
+      properties:
+        findings: { type: string, minLength: 10, maxLength: 8000 }
+        impression: { type: string, minLength: 3, maxLength: 2000 }
+        reason: { type: [string, "null"], maxLength: 500 }
     StockReceiptInput:
       type: object
       additionalProperties: false

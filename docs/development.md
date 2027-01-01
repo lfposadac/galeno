@@ -78,4 +78,5 @@ make e2e            # Playwright contra una API real con base nueva (scripts/e2e
 | `JWT_PRIVATE_KEY` | temporal en desarrollo | Semilla Ed25519 en base64 (`openssl rand -base64 32`); obligatoria en producción |
 | `MFA_KEY` | fija de desarrollo | Clave AES-256 en base64 para los secretos TOTP; obligatoria en producción |
 | `RDA_ENDPOINT` | vacía | URL base del servidor FHIR que recibe el RDA (`POST {base}/Bundle`). Vacía, el RDA se arma y se guarda en `interop.documents` sin enviarse. En producción solo `https://` |
+| `VIEWER_URL` | vacía | Plantilla del visor DICOMweb del PACS con `{study}` donde va el StudyInstanceUID (por ejemplo `https://pacs.ejemplo/viewer?StudyInstanceUIDs={study}`). Vacía, la consola no ofrece abrir las imágenes. En producción solo `https://` |
 | `RDA_TOKEN` | vacía | Credencial Bearer para ese servidor; nunca se registra |

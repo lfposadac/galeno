@@ -27,6 +27,7 @@ import (
 	"github.com/lfposadac/galeno/internal/modules/coverage"
 	"github.com/lfposadac/galeno/internal/modules/encounters"
 	"github.com/lfposadac/galeno/internal/modules/identity"
+	"github.com/lfposadac/galeno/internal/modules/imaging"
 	"github.com/lfposadac/galeno/internal/modules/inpatient"
 	"github.com/lfposadac/galeno/internal/modules/interop"
 	"github.com/lfposadac/galeno/internal/modules/inventory"
@@ -154,6 +155,7 @@ func modules(cfg config.Config, pool *pgxpool.Pool, ids *identity.Service, log *
 	inv := inventory.New(inventory.NewService(pool, nil), acc, log)
 	phm := pharmacy.New(pharmacy.NewService(pool, recSvc, accSvc, nil), acc, log)
 	lbm := lab.New(lab.NewService(pool, recSvc, patSvc, encSvc, nil), acc, log)
+	img := imaging.New(imaging.NewService(pool, recSvc, patSvc, encSvc, accSvc, cfg.ViewerURL, nil), acc, log)
 
 	var sender interop.Sender
 	if cfg.RDAEndpoint != "" {
@@ -163,7 +165,7 @@ func modules(cfg config.Config, pool *pgxpool.Pool, ids *identity.Service, log *
 	}
 	dispatch := outbox.NewDispatcher(pool, log, nil)
 	interop.NewService(pool, encSvc, patSvc, recSvc, accSvc, sender, nil).Register(dispatch)
-	return []server.Module{id, acc, pat, cov, sch, enc, rec, inp, acd, sur, inv, phm, lbm, interop.New(pool, acc, log)}, dispatch
+	return []server.Module{id, acc, pat, cov, sch, enc, rec, inp, acd, sur, inv, phm, lbm, img, interop.New(pool, acc, log)}, dispatch
 }
 
 func readPassword() (string, error) {

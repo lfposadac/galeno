@@ -23,6 +23,7 @@ func TestProductionRejectsInsecureSettings(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://u:p@db:5432/galeno?sslmode=disable")
 	t.Setenv("CORS_ORIGINS", "http://consola.galeno.example, https://ok.galeno.example")
 	t.Setenv("RDA_ENDPOINT", "http://fhir.galeno.example/")
+	t.Setenv("VIEWER_URL", "http://pacs.galeno.example/viewer?StudyInstanceUIDs={study}")
 	_, err := Load()
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "sslmode")
@@ -31,6 +32,15 @@ func TestProductionRejectsInsecureSettings(t *testing.T) {
 	assert.Contains(t, err.Error(), "http://consola.galeno.example")
 	assert.NotContains(t, err.Error(), "https://ok.galeno.example")
 	assert.Contains(t, err.Error(), "RDA_ENDPOINT", "los RDA solo viajan cifrados")
+	assert.Contains(t, err.Error(), "VIEWER_URL", "las imágenes solo viajan cifradas")
+}
+
+func TestViewerURLNeedsTheStudyPlaceholder(t *testing.T) {
+	t.Setenv("APP_ENV", "")
+	t.Setenv("VIEWER_URL", "https://pacs.galeno.example/viewer")
+	_, err := Load()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "{study}")
 }
 
 func TestProductionAcceptsSecureSettings(t *testing.T) {

@@ -18,6 +18,7 @@ Cada lectura y cada cambio de la historia clínica queda en la bitácora de acce
 | Bacteriología | Recibir muestras, registrar y validar resultados de laboratorio |
 | Química farmacéutica / regencia de farmacia | Dispensar, validar fórmulas, manejar medicamentos de control especial |
 | Auxiliar de farmacia | Dispensar fórmulas, sin medicamentos de control especial |
+| Tecnólogo de imágenes | Realizar los estudios ordenados y registrarlos con su identificador del PACS, sin leer la historia |
 | Admisiones | Registrar pacientes, citas y admisiones; ve datos demográficos y de aseguramiento, no la historia clínica |
 | Facturación | Cargos, facturas y RIPS; ve lo facturable de la atención, no las notas clínicas |
 | Auditoría de cuentas médicas | Revisar soportes clínicos de una factura glosada, con acceso limitado a esa atención |
@@ -44,6 +45,7 @@ Los módulos piden **permisos**, no roles. La tabla rol → permisos vive en `in
 | `lab_scientist` | `patients.read`, `lab.results` |
 | `pharmacist` | `patients.read`, `pharmacy.dispense`, `pharmacy.controlled`, `inventory.manage` |
 | `pharmacy_technician` | `patients.read`, `pharmacy.dispense` (sin control especial) |
+| `imaging_technologist` | `patients.read`, `imaging.perform` |
 | `admissions` | `patients.read`, `patients.register`, `admissions.manage` |
 | `billing` | `patients.read`, `billing.manage` |
 | `claims_auditor` | `claims.review` |

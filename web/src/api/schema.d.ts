@@ -2105,6 +2105,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/imaging/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Estudios de imágenes del catálogo */
+        get: operations["imagingCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imaging/worklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Órdenes de imágenes de la sede sin estudio (imaging.perform); primero lo urgente */
+        get: operations["imagingWorklist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imaging/reading-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Estudios de la sede sin informe (clinical.write) */
+        get: operations["imagingReadingList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/studies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registra el estudio de una orden de la sede */
+        post: operations["performStudy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Un estudio con sus informes (tecnólogo, quien lo informa o relación de cuidado) */
+        get: operations["getStudy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studies/{id}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Firma el informe; desde la segunda versión, con motivo */
+        post: operations["signImagingReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/patients/{id}/imaging": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Estudios del paciente en la sede (clinical.read y relación de cuidado) */
+        get: operations["patientImaging"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/items": {
         parameters: {
             query?: never;
@@ -2259,7 +2378,7 @@ export interface components {
             status: "ok";
         };
         /** @enum {string} */
-        Role: "doctor" | "nurse" | "nursing_assistant" | "lab_scientist" | "pharmacist" | "pharmacy_technician" | "admissions" | "billing" | "claims_auditor" | "receivables" | "accounting" | "purchasing" | "human_resources" | "legal" | "management" | "internal_audit" | "system_admin";
+        Role: "doctor" | "nurse" | "nursing_assistant" | "lab_scientist" | "pharmacist" | "pharmacy_technician" | "imaging_technologist" | "admissions" | "billing" | "claims_auditor" | "receivables" | "accounting" | "purchasing" | "human_resources" | "legal" | "management" | "internal_audit" | "system_admin";
         RoleInfo: {
             role: components["schemas"]["Role"];
             permissions: string[];
@@ -3852,6 +3971,82 @@ export interface components {
         };
         ValidateInput: {
             critical_notified_to?: string | null;
+        };
+        ImagingKind: {
+            cups_code: string;
+            description: string;
+            /** @enum {string} */
+            modality: "CR" | "CT" | "US" | "MR" | "MG" | "XA";
+            body_part: string;
+            ionizing: boolean;
+        };
+        ImagingStudyRef: {
+            /** Format: uuid */
+            id: string;
+            accession: string;
+            /** Format: date-time */
+            performed_at: string;
+            reported: boolean;
+        };
+        ImagingWorkItem: components["schemas"]["ImagingKind"] & {
+            /** Format: uuid */
+            order_id: string;
+            patient_name: string;
+            patient_document: string;
+            /** @enum {string} */
+            priority: "routine" | "urgent";
+            ordered_by: string;
+            /** Format: date-time */
+            ordered_at: string;
+            indication: string;
+            study: components["schemas"]["ImagingStudyRef"] | null;
+        };
+        ImagingReport: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            author_name: string;
+            findings: string;
+            impression: string;
+            reason: string | null;
+            /** Format: date-time */
+            signed_at: string;
+        };
+        ImagingStudy: components["schemas"]["ImagingKind"] & {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            order_id: string;
+            /** Format: uuid */
+            encounter_id: string;
+            /** Format: uuid */
+            patient_id: string;
+            patient_name: string;
+            patient_document: string;
+            accession: string;
+            /** @description StudyInstanceUID del PACS */
+            study_uid: string | null;
+            technique: string | null;
+            dose_mgy: number | null;
+            performed_by: string;
+            /** Format: date-time */
+            performed_at: string;
+            indication: string;
+            ordered_by: string;
+            /** @description Enlace al visor DICOMweb */
+            viewer_url: string | null;
+            /** @description De la versión más reciente a la más antigua */
+            reports: components["schemas"]["ImagingReport"][];
+        };
+        PerformInput: {
+            study_uid?: string | null;
+            technique?: string | null;
+            dose_mgy?: number | null;
+        };
+        ImagingReportInput: {
+            findings: string;
+            impression: string;
+            reason?: string | null;
         };
         StockReceiptInput: {
             /** Format: uuid */
@@ -8334,6 +8529,205 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LabReport"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    imagingCatalog: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImagingKind"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    imagingWorklist: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImagingWorkItem"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    imagingReadingList: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImagingWorkItem"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    performStudy: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PerformInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImagingStudy"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    getStudy: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImagingStudy"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    signImagingReport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImagingReportInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImagingStudy"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    patientImaging: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImagingStudy"][];
                 };
             };
             401: components["responses"]["Problem"];

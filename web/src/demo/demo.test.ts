@@ -649,4 +649,26 @@ describe('la API de la demo de Galeno', () => {
     expect(results.status).toBe(200)
     expect(results.data[0]!.result.values[0]!.numeric_value).toBe(6.8)
   })
+
+  it('imágenes: el tecnólogo realiza con dosis, el médico informa y corrige con motivo', async () => {
+    const tech = await signIn('imagenes@clinica.example')
+    const doctor = await signIn('medica@clinica.example')
+    expect((await call('GET', '/v1/imaging/worklist', doctor)).status).toBe(403)
+    type W = { order_id: string; cups_code: string; priority: string; ionizing: boolean; study: { id: string } | null }
+    const work = (await call<W[]>('GET', '/v1/imaging/worklist', tech)).data
+    expect(work[0]).toMatchObject({ cups_code: '879111', priority: 'urgent', ionizing: true })
+    expect((await call('POST', `/v1/orders/${work[0]!.order_id}/studies`, { ...tech, body: {} })).status).toBe(400)
+    type S = { id: string; accession: string; reports: { version: number }[]; viewer_url: string | null }
+    const st = await call<S>('POST', `/v1/orders/${work[0]!.order_id}/studies`, { ...tech, body: { study_uid: '1.2.3.4', dose_mgy: 52 } })
+    expect(st.status).toBe(201)
+    expect(st.data.viewer_url).toBeNull()
+    const reading = (await call<W[]>('GET', '/v1/imaging/reading-list', doctor)).data
+    expect(reading.some((w) => w.study?.id === st.data.id)).toBe(true)
+    expect((await call('POST', `/v1/studies/${st.data.id}/reports`, { ...tech, body: { findings: 'Sin hallazgos relevantes', impression: 'Normal' } })).status).toBe(403)
+    const body = { findings: 'Sin colecciones ni desviación de la línea media.', impression: 'Normal' }
+    expect((await call<S>('POST', `/v1/studies/${st.data.id}/reports`, { ...doctor, body })).status).toBe(201)
+    expect((await call('POST', `/v1/studies/${st.data.id}/reports`, { ...doctor, body })).status).toBe(400)
+    const v2 = await call<S>('POST', `/v1/studies/${st.data.id}/reports`, { ...doctor, body: { ...body, reason: 'Se revisó la ventana ósea sin fracturas' } })
+    expect(v2.data.reports[0]!.version).toBe(2)
+  })
 })

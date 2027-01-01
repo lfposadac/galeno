@@ -28,6 +28,7 @@ import (
 	"github.com/lfposadac/galeno/internal/modules/coverage"
 	"github.com/lfposadac/galeno/internal/modules/encounters"
 	"github.com/lfposadac/galeno/internal/modules/identity"
+	"github.com/lfposadac/galeno/internal/modules/imaging"
 	"github.com/lfposadac/galeno/internal/modules/inpatient"
 	"github.com/lfposadac/galeno/internal/modules/interop"
 	"github.com/lfposadac/galeno/internal/modules/inventory"
@@ -106,9 +107,10 @@ func New(t *testing.T) *Env {
 	inv := inventory.New(inventory.NewService(pool, c.Now), acc, log)
 	phm := pharmacy.New(pharmacy.NewService(pool, recSvc, accSvc, c.Now), acc, log)
 	lbm := lab.New(lab.NewService(pool, recSvc, patSvc, encSvc, c.Now), acc, log)
+	img := imaging.New(imaging.NewService(pool, recSvc, patSvc, encSvc, accSvc, "https://visor.example/viewer?StudyInstanceUIDs={study}", c.Now), acc, log)
 	e := &Env{T: t, Pool: pool, Clock: c, Access: accSvc, Encounters: encSvc, Records: recSvc, secrets: map[string][]byte{},
 		Handler: server.New(server.Deps{Log: log, DB: pool, Spec: galeno.Spec,
-			Modules: []server.Module{idm, acc, pat, cov, sch, enc, rec, inp, acd, sur, inv, phm, lbm, interop.New(pool, acc, log)}})}
+			Modules: []server.Module{idm, acc, pat, cov, sch, enc, rec, inp, acd, sur, inv, phm, lbm, img, interop.New(pool, acc, log)}})}
 	e.Patients = patSvc
 	e.Coverage = covSvc
 	e.Scheduling = schSvc

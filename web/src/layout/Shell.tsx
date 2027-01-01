@@ -16,6 +16,7 @@ export function Shell() {
     can('patients.read') && <NavLink key="beds" to="/beds">{t('Camas')}</NavLink>,
     can('patients.read') && <NavLink key="surgery" to="/surgery">{t('Cirugía')}</NavLink>,
     can('lab.results') && <NavLink key="lab" to="/lab">{t('Laboratorio')}</NavLink>,
+    (can('imaging.perform') || can('clinical.write')) && <NavLink key="img" to="/imaging">{t('Imágenes')}</NavLink>,
     can('patients.read') && <NavLink key="appts" to="/appointments">{t('Citas')}</NavLink>,
     can('admissions.manage') && <NavLink key="agendas" to="/agendas">{t('Agendas')}</NavLink>,
     can('admissions.manage') && <NavLink key="opp" to="/reports/opportunity">{t('Oportunidad de citas')}</NavLink>,

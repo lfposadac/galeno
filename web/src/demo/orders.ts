@@ -12,6 +12,10 @@ export const CUPS: [string, string][] = [
   ['907106', 'Uroanálisis'],
   ['871121', 'Radiografía de tórax (PA o AP y lateral, decúbito lateral, oblicuas o lateral)'],
   ['895100', 'Electrocardiograma de ritmo o de superficie'],
+  // De las migraciones 0025 y 0026 (laboratorio e imágenes).
+  ['906249', 'Virus de inmunodeficiencia humana 1 y 2, anticuerpos'],
+  ['879111', 'Tomografía computada de cráneo simple'],
+  ['881302', 'Ecografía de abdomen total'],
   // Procedimientos quirúrgicos de muestra (migración 0021).
   ['470101', 'Apendicectomía por laparotomía'],
   ['472101', 'Apendicectomía por laparoscopia'],

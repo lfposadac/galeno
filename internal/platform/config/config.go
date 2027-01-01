@@ -27,6 +27,9 @@ type Config struct {
 	RDAToken string
 	// OutboxInterval: cada cuánto se despachan los envíos pendientes.
 	OutboxInterval time.Duration
+	// ViewerURL: plantilla del visor DICOMweb del PACS, con {study} donde va
+	// el StudyInstanceUID. Vacía, la consola no ofrece abrir las imágenes.
+	ViewerURL string
 }
 
 func Load() (Config, error) {
@@ -41,6 +44,7 @@ func Load() (Config, error) {
 		RDAEndpoint:     strings.TrimRight(env("RDA_ENDPOINT", ""), "/"),
 		RDAToken:        os.Getenv("RDA_TOKEN"),
 		OutboxInterval:  5 * time.Second,
+		ViewerURL:       env("VIEWER_URL", ""),
 	}
 	return c, c.Validate()
 }
@@ -52,7 +56,13 @@ func (c Config) Validate() error {
 	if c.DatabaseURL == "" {
 		problems = append(problems, "DATABASE_URL es obligatoria")
 	}
+	if c.ViewerURL != "" && !strings.Contains(c.ViewerURL, "{study}") {
+		problems = append(problems, "VIEWER_URL debe llevar {study} donde va el StudyInstanceUID")
+	}
 	if c.Production {
+		if c.ViewerURL != "" && !strings.HasPrefix(c.ViewerURL, "https://") {
+			problems = append(problems, "VIEWER_URL solo admite https:// en producción")
+		}
 		if !strings.Contains(c.DatabaseURL, "sslmode=require") && !strings.Contains(c.DatabaseURL, "sslmode=verify") {
 			problems = append(problems, "DATABASE_URL debe usar sslmode=require o verify-full en producción")
 		}
