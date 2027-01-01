@@ -13,6 +13,7 @@ import { useClinicians, useEncounter, useRecord } from './api'
 import { OrdersPanel } from '../orders/OrdersPanel'
 import { TriagePanel } from './triage'
 import { BedPanel } from '../inpatient/BedPanel'
+import { KardexPanel } from '../records/KardexPanel'
 
 const teamRoles = ['consultant', 'nursing', 'support'] as const
 
@@ -119,6 +120,9 @@ export function EncounterPage() {
               <NoteView key={n.id} note={n} canWrite={inTeam && !editor}
                 onEdit={() => setEditor({ kind: 'draft', note: n })} onAmend={() => setEditor({ kind: 'amend', note: n })} />
             ))
+          )}
+          {(e.scope === 'inpatient' || e.scope === 'emergency') && (
+            <KardexPanel encounterId={id} writable={open && inTeam && can('nursing.write')} />
           )}
           {can('clinical.read') && <OrdersPanel encounterId={id} patientId={e.patient_id} writable={open && inTeam} />}
         </>

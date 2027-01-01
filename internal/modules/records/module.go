@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/lfposadac/galeno/internal/modules/access"
 	"github.com/lfposadac/galeno/internal/platform/httpx"
@@ -46,6 +47,8 @@ func (m *Module) Routes() []httpx.Route {
 		{Method: "GET", Path: "/v1/patients/{id}/prescriptions", Handler: g(access.ClinicalRead, m.patientPrescriptions)},
 		{Method: "POST", Path: "/v1/orders/{id}/cancel", Handler: g(access.ClinicalOrder, m.cancel("order"))},
 		{Method: "POST", Path: "/v1/prescriptions/{id}/cancel", Handler: g(access.ClinicalPrescribe, m.cancel("prescription"))},
+		{Method: "POST", Path: "/v1/prescriptions/{id}/items/{line}/administrations", Handler: g(access.NursingWrite, m.administer)},
+		{Method: "GET", Path: "/v1/encounters/{id}/kardex", Handler: g(access.PatientsRead, m.kardex)},
 	}
 }
 
@@ -220,6 +223,45 @@ func (m *Module) templateVersion(w http.ResponseWriter, r *http.Request) {
 		err = errNotFound
 	} else {
 		out, err = m.svc.TemplateVersion(r.Context(), r.PathValue("code"), v)
+	}
+	m.reply(w, r, http.StatusOK, out, err)
+}
+
+func (m *Module) administer(w http.ResponseWriter, r *http.Request) {
+	id, err := httpx.PathID(r, "id")
+	line, lerr := strconv.Atoi(r.PathValue("line"))
+	if err == nil && (lerr != nil || line < 1 || line > 20) {
+		err = errNotFound
+	}
+	var in AdministrationInput
+	if err == nil {
+		err = httpx.Decode(r, &in)
+	}
+	var out Administration
+	if err == nil {
+		out, err = m.svc.Administer(r.Context(), id, line, in)
+	}
+	m.reply(w, r, http.StatusCreated, out, err)
+}
+
+// kardex: por omisión, de 12 horas atrás a 12 adelante.
+func (m *Module) kardex(w http.ResponseWriter, r *http.Request) {
+	id, err := httpx.PathID(r, "id")
+	now := m.svc.now()
+	from, to := now.Add(-12*time.Hour), now.Add(12*time.Hour)
+	q := r.URL.Query()
+	if v := q.Get("from"); v != "" && err == nil {
+		from, err = time.Parse(time.RFC3339, v)
+	}
+	if v := q.Get("to"); v != "" && err == nil {
+		to, err = time.Parse(time.RFC3339, v)
+	}
+	if _, ok := err.(*time.ParseError); ok {
+		err = bad("Fecha inválida", "RFC 3339")
+	}
+	var out []KardexItem
+	if err == nil {
+		out, err = m.svc.Kardex(r.Context(), id, from, to)
 	}
 	m.reply(w, r, http.StatusOK, out, err)
 }

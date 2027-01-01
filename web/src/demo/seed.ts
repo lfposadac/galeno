@@ -146,7 +146,7 @@ export function seed(db: Store, api: DemoApi) {
     encounter(luisa, centro.id, 'emergency', 'Urgencias', 1, [{ user_id: ana.id, role: 'attending' }, { user_id: carlos.id, role: 'triage' }]),
   ]
   const hospMarta = encounter(marta, envigado.id, 'inpatient', 'Medicina interna', 30, [{ user_id: pablo.id, role: 'attending' }])
-  const hospEsteban = encounter(esteban, centro.id, 'inpatient', 'Medicina interna', 50, [{ user_id: ana.id, role: 'attending' }])
+  const hospEsteban = encounter(esteban, centro.id, 'inpatient', 'Medicina interna', 50, [{ user_id: ana.id, role: 'attending' }, { user_id: carlos.id, role: 'nursing' }])
   const hospGloria = encounter(gloria, centro.id, 'inpatient', 'Medicina interna', 6, [{ user_id: ana.id, role: 'attending' }])
   const vieja = encounter(esteban, centro.id, 'outpatient', 'Medicina general', 24 * 6, [{ user_id: ana.id, role: 'attending' }], 24 * 6 - 1)
   // Números de ingreso en el orden en que se abrieron, como los asigna el servidor.
@@ -271,6 +271,23 @@ export function seed(db: Store, api: DemoApi) {
     items: [{ line: 1, medication_code: 'MUESTRA-003', medication_version: 'muestra', dci: 'Losartán potásico', concentration: '50 mg', form: 'Tableta',
       route: 'oral', dose: '1 tableta', frequency_hours: 24, duration_days: 30, total_units: 30, total_units_words: unitsInWords(30), indications: 'En la mañana' }],
   })
+  // Fórmula de la hospitalización de Esteban con su kárdex: dipirona cada 6 horas
+  // desde hace 20 horas; tres dosis registradas (una no dada, en ayuno) y la cuarta atrasada.
+  const rxEsteban = db.id()
+  db.prescriptions.push({
+    id: rxEsteban, encounter_id: hospEsteban.id, patient_id: esteban.id, site_id: centro.id, author_id: ana.id, prescriber_name: ana.full_name,
+    prescriber_rethus: 'RM-12345', user_type: null, diagnosis_code: 'R51X', valid_until: until.toISOString().slice(0, 10), notes: null,
+    created_at: ago(20), cancellation: null,
+    items: [{ line: 1, medication_code: 'MUESTRA-002', medication_version: 'muestra', dci: 'Dipirona', concentration: '1 g/2 mL', form: 'Solución inyectable',
+      route: 'intravenous', dose: '1 g', frequency_hours: 6, duration_days: 3, total_units: 12, total_units_words: unitsInWords(12), indications: 'Si hay dolor o fiebre' }],
+  })
+  const given = (n: number, h: number, status: 'given' | 'not_given' = 'given') =>
+    db.administrations.push({ id: db.id(), prescription_id: rxEsteban, line: 1, dose_number: n, encounter_id: hospEsteban.id, status,
+      given_at: status === 'given' ? ago(h) : null, dose_given: status === 'given' ? '1 g' : null, reason: status === 'given' ? null : 'npo',
+      notes: null, recorded_by: carlos.id, recorded_at: ago(h), supersedes: null, correction_reason: null })
+  given(0, 19.9)
+  given(1, 14, 'not_given')
+  given(2, 7.8)
   api.record(as(carlos), 'records.sign', 'clinical_note', null, rosa.id)
   api.record(as(ana), 'records.sign', 'clinical_note', null, rosa.id)
   api.record(as(carlos), 'emergency_access.open', 'emergency_access', null, marta.id, 'Paciente trasladada desde Envigado')

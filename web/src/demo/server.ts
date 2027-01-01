@@ -6,6 +6,7 @@
 // Nada sale del navegador.
 import { scheduling, type Appointment, type Block, type ClinicService, type Room, type Unmet } from './scheduling'
 import { emergency, type DemoTargets, type DemoTriage } from './emergency'
+import { kardex, type DemoAdministration } from './kardex'
 import { discharge, inpatient, type DemoBed, type DemoStay, type DemoWard } from './inpatient'
 import { orders, type DemoOrder, type DemoPrescription } from './orders'
 import { seed } from './seed'
@@ -224,6 +225,7 @@ export class Store {
   photos = new Map<string, ArrayBuffer>()
   orders: DemoOrder[] = []
   prescriptions: DemoPrescription[] = []
+  administrations: DemoAdministration[] = []
   /** Registro profesional (ReTHUS) de los profesionales de la demo. */
   rethus = new Map<string, string>()
   triage: DemoTriage[] = []
@@ -700,6 +702,17 @@ export class DemoApi {
       error: (status, title, detail) => new HttpError(status, title, detail),
     })
     if (inp) return json(inp.status, inp.body)
+
+    // Kárdex de enfermería
+    const kx = await kardex({
+      db, site: p.site, me: me.id, is, at, q, body,
+      need: (perm) => this.need(p, perm),
+      readable: (patientId) => this.readable(p, patientId, patientId),
+      record: (action, type, id, patient) => this.record(p, action, type, id, patient),
+      name: (id) => this.name(id),
+      error: (status, title, detail) => new HttpError(status, title, detail),
+    })
+    if (kx) return json(kx.status, kx.body)
 
     // Órdenes y fórmula médica
     const ord = await orders({

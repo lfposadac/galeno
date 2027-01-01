@@ -378,3 +378,28 @@ table.board tr.expand > td { background: var(--wash); }
 table.numbers tbody th[scope="row"] { text-transform: none; letter-spacing: normal; font-size: 0.95rem; }
 table.numbers th[scope="row"] .sub { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); text-transform: none; letter-spacing: normal; }
 table.numbers tfoot th, table.numbers tfoot td { font-weight: 700; border-top: 2px solid var(--ink); }
+
+/* Kárdex */
+.kardex-alert { font-weight: 700; color: var(--danger); }
+.kardex-item { border-top: 1px solid var(--line); padding: 0.75rem 0; }
+.kardex-drug { display: flex; flex-direction: column; gap: 0.1rem; margin-bottom: 0.5rem; }
+.doses { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.dose > button, .dose > div {
+  display: flex; flex-direction: column; align-items: flex-start; min-width: 7.5rem; padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line); border-left: 6px solid var(--muted); border-radius: var(--radius); background: var(--paper);
+  color: var(--ink); text-align: left; box-shadow: none; font: inherit;
+}
+.dose .dose-time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.dose .dose-state { font-size: 0.9rem; }
+.dose .dose-by { font-size: 0.8rem; color: var(--muted); }
+.dose.given > * { border-left-color: var(--ok); }
+.dose.late > *, .dose.not_given > * { border-left-color: var(--warn); }
+.dose.due > * { border-left-color: var(--brand); background: #eef5fb; }
+.dose.overdue > * { border-left-color: var(--danger); background: #fdf0f1; }
+.dose.overdue .dose-state { color: var(--danger); font-weight: 700; }
+.dose.picked > button { outline: 3px solid var(--brand); outline-offset: 1px; }
+.dose-form { margin-top: 0.75rem; padding: 0.75rem; background: var(--wash); border-radius: var(--radius); }
+.dose-form .choice { border: 0; padding: 0; margin: 0 0 0.5rem; display: flex; gap: 1.25rem; flex-wrap: wrap; }
+.dose-form .choice legend { font-weight: 600; margin-bottom: 0.25rem; }
+.dose-form .choice label { display: inline-flex; align-items: center; gap: 0.4rem; }
+.dose-form .choice input { width: auto; margin: 0; }

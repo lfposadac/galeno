@@ -157,9 +157,11 @@ describe('la API de la demo de Galeno', () => {
     expect(found.data.id).toBe(target.id)
     expect((await call('GET', '/v1/admissions/1000000002', adm)).status).toBe(400)
 
-    // La atención más antigua abierta en la sede es la de urgencias, sin enfermería en su equipo.
+    // El enfermero encuentra por número solo las atenciones en cuyo equipo está.
     const nurse = await signIn('enfermero@clinica.example')
-    expect((await call('GET', `/v1/admissions/${target.admission_number}`, nurse)).status).toBe(404)
+    const seen = await Promise.all(sorted.map((e) => call('GET', `/v1/admissions/${e.admission_number}`, nurse)))
+    expect(seen.some((r) => r.status === 404)).toBe(true)
+    expect(seen.some((r) => r.status === 200)).toBe(true)
 
     const patient = (await call<Summary[]>('GET', '/v1/patients?name=marta', adm)).data[0]!
     const next = await call<Enc>('POST', '/v1/encounters', {
@@ -331,5 +333,34 @@ describe('la API de la demo de Galeno', () => {
     const adm = await signIn('admisiones@clinica.example')
     expect((await call('GET', `/v1/reports/bed-indicators?site_id=${adm.site}&from=${day(29)}&to=${day(0)}`, adm)).status).toBe(403)
     expect((await call('GET', `/v1/reports/bed-indicators?site_id=${boss.site}&from=${day(0)}&to=${day(3)}`, boss)).status).toBe(400)
+  })
+
+  it('kárdex: dosis programadas, registro de enfermería, corrección y reglas', async () => {
+    const nurse = await signIn('enfermero@clinica.example')
+    const adm = await signIn('admisiones@clinica.example')
+    type Enc = { id: string; scope: string; opened_at: string }
+    const hosp = (await call<Enc[]>('GET', '/v1/encounters', adm)).data.filter((e) => e.scope === 'inpatient')
+      .sort((a, b) => a.opened_at.localeCompare(b.opened_at))[0]!
+    type Dose = { number: number; state: string; corrections: number }
+    type Item = { prescription_id: string; line: number; dci: string; doses: Dose[] }
+    const k = await call<Item[]>('GET', `/v1/encounters/${hosp.id}/kardex`, nurse)
+    expect(k.status).toBe(200)
+    const item = k.data[0]!
+    expect(item.dci).toBe('Dipirona')
+    expect(item.doses.map((d) => d.state)).toContain('given')
+    expect(item.doses.map((d) => d.state)).toContain('overdue')
+    const overdue = item.doses.find((d) => d.state === 'overdue')!
+    const path = `/v1/prescriptions/${item.prescription_id}/items/${item.line}/administrations`
+    expect((await call('POST', path, { ...nurse, body: { dose_number: overdue.number, status: 'given', dose_given: '1 g' } })).status).toBe(400)
+    const doctor = await signIn('medica@clinica.example')
+    expect((await call('POST', path, { ...doctor, body: { dose_number: overdue.number, status: 'given', given_at: new Date().toISOString(), dose_given: '1 g' } })).status).toBe(403)
+    const rec = await call<{ id: string }>('POST', path, { ...nurse, body: { dose_number: overdue.number, status: 'given', given_at: new Date().toISOString(), dose_given: '1 g' } })
+    expect(rec.status).toBe(201)
+    expect((await call('POST', path, { ...nurse, body: { dose_number: overdue.number, status: 'not_given', reason: 'refused' } })).status).toBe(409)
+    const fix = await call<{ supersedes: string }>('POST', path, { ...nurse, body: { dose_number: overdue.number, status: 'not_given', reason: 'refused',
+      correction_reason: 'La paciente la rechazó; se había registrado por error' } })
+    expect(fix.data.supersedes).toBe(rec.data.id)
+    const again = (await call<Item[]>('GET', `/v1/encounters/${hosp.id}/kardex`, nurse)).data[0]!.doses.find((d) => d.number === overdue.number)!
+    expect(again).toMatchObject({ state: 'not_given', corrections: 1 })
   })
 })

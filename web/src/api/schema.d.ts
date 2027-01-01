@@ -1415,6 +1415,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/prescriptions/{id}/items/{line}/administrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registra o corrige la administración de una dosis (nursing.write y equipo de cuidado)
+         * @description Solo en hospitalización y urgencias, sobre fórmulas vigentes. La dosis k se programa a la hora de la fórmula más k veces la frecuencia. Dada lleva hora y dosis; no dada, el motivo (antes de su hora solo "held", suspendida por orden médica). Una dosis se registra una vez: para cambiarla se envía correction_reason y queda una fila nueva que apunta a la anterior.
+         */
+        post: operations["administerDose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/encounters/{id}/kardex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kárdex de la atención, con las mismas reglas de lectura que la historia
+         * @description Medicamentos de las fórmulas vigentes de la atención y sus dosis en la ventana (por omisión de 12 horas atrás a 12 adelante, hasta 7 días). Estado de cada dosis: given (a tiempo), late (más de una hora tarde), not_given, due (dentro de una hora de su hora), overdue (pasó la hora sin registro) o pending.
+         */
+        get: operations["kardex"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/patients/{id}/record": {
         parameters: {
             query?: never;
@@ -2169,6 +2209,65 @@ export interface components {
             /** @example quince */
             total_units_words: string;
             indications: string | null;
+        };
+        AdministrationInput: {
+            dose_number: number;
+            /** @enum {string} */
+            status: "given" | "not_given";
+            /** Format: date-time */
+            given_at?: string | null;
+            dose_given?: string | null;
+            /** @enum {string|null} */
+            reason?: "refused" | "npo" | "unavailable" | "held" | "absent" | "other" | null;
+            notes?: string | null;
+            correction_reason?: string | null;
+        };
+        Administration: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "given" | "not_given";
+            /** Format: date-time */
+            given_at: string | null;
+            dose_given: string | null;
+            /** @enum {string|null} */
+            reason: "refused" | "npo" | "unavailable" | "held" | "absent" | "other" | null;
+            notes: string | null;
+            /** Format: uuid */
+            recorded_by: string;
+            recorded_by_name: string;
+            /** Format: date-time */
+            recorded_at: string;
+            /** Format: uuid */
+            supersedes: string | null;
+            correction_reason: string | null;
+        };
+        KardexItem: {
+            /** Format: uuid */
+            prescription_id: string;
+            line: number;
+            dci: string;
+            concentration: string;
+            form: string;
+            route: string;
+            dose: string;
+            frequency_hours: number;
+            duration_days: number;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            prescriber_name: string;
+            total_doses: number;
+            doses: {
+                number: number;
+                /** Format: date-time */
+                scheduled_at: string;
+                /** @enum {string} */
+                state: "given" | "late" | "not_given" | "due" | "overdue" | "pending";
+                record: null | components["schemas"]["Administration"];
+                corrections: number;
+            }[];
         };
         Prescription: {
             /** Format: uuid */
@@ -5262,6 +5361,73 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    administerDose: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+                line: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdministrationInput"];
+            };
+        };
+        responses: {
+            /** @description Registro vigente de la dosis */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Administration"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    kardex: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kárdex */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KardexItem"][];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     patientRecord: {

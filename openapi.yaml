@@ -2112,6 +2112,62 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /v1/prescriptions/{id}/items/{line}/administrations:
+    post:
+      tags: [Historia clínica]
+      summary: Registra o corrige la administración de una dosis (nursing.write y equipo de cuidado)
+      description: >-
+        Solo en hospitalización y urgencias, sobre fórmulas vigentes. La dosis k se programa a la hora de la
+        fórmula más k veces la frecuencia. Dada lleva hora y dosis; no dada, el motivo (antes de su hora solo
+        "held", suspendida por orden médica). Una dosis se registra una vez: para cambiarla se envía
+        correction_reason y queda una fila nueva que apunta a la anterior.
+      operationId: administerDose
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: line, in: path, required: true, schema: { type: integer, minimum: 1, maximum: 20 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdministrationInput" }
+      responses:
+        "201":
+          description: Registro vigente de la dosis
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Administration" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/encounters/{id}/kardex:
+    get:
+      tags: [Historia clínica]
+      summary: Kárdex de la atención, con las mismas reglas de lectura que la historia
+      description: >-
+        Medicamentos de las fórmulas vigentes de la atención y sus dosis en la ventana (por omisión de 12 horas
+        atrás a 12 adelante, hasta 7 días). Estado de cada dosis: given (a tiempo), late (más de una hora tarde),
+        not_given, due (dentro de una hora de su hora), overdue (pasó la hora sin registro) o pending.
+      operationId: kardex
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        "200":
+          description: Kárdex
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/KardexItem" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /v1/patients/{id}/record:
     get:
       tags: [Historia clínica]
@@ -2870,6 +2926,64 @@ components:
         total_units: { type: integer }
         total_units_words: { type: string, example: quince }
         indications: { type: [string, "null"] }
+    AdministrationInput:
+      type: object
+      additionalProperties: false
+      required: [dose_number, status]
+      properties:
+        dose_number: { type: integer, minimum: 0 }
+        status: { type: string, enum: [given, not_given] }
+        given_at: { type: [string, "null"], format: date-time }
+        dose_given: { type: [string, "null"], maxLength: 60 }
+        reason: { type: [string, "null"], enum: [refused, npo, unavailable, held, absent, other, null] }
+        notes: { type: [string, "null"], maxLength: 500 }
+        correction_reason: { type: [string, "null"], minLength: 10, maxLength: 500 }
+    Administration:
+      type: object
+      required: [id, status, given_at, dose_given, reason, notes, recorded_by, recorded_by_name, recorded_at, supersedes, correction_reason]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [given, not_given] }
+        given_at: { type: [string, "null"], format: date-time }
+        dose_given: { type: [string, "null"] }
+        reason: { type: [string, "null"], enum: [refused, npo, unavailable, held, absent, other, null] }
+        notes: { type: [string, "null"] }
+        recorded_by: { type: string, format: uuid }
+        recorded_by_name: { type: string }
+        recorded_at: { type: string, format: date-time }
+        supersedes: { type: [string, "null"], format: uuid }
+        correction_reason: { type: [string, "null"] }
+    KardexItem:
+      type: object
+      required: [prescription_id, line, dci, concentration, form, route, dose, frequency_hours, duration_days, starts_at, ends_at, prescriber_name, total_doses, doses]
+      properties:
+        prescription_id: { type: string, format: uuid }
+        line: { type: integer }
+        dci: { type: string }
+        concentration: { type: string }
+        form: { type: string }
+        route: { type: string }
+        dose: { type: string }
+        frequency_hours: { type: integer }
+        duration_days: { type: integer }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        prescriber_name: { type: string }
+        total_doses: { type: integer }
+        doses:
+          type: array
+          items:
+            type: object
+            required: [number, scheduled_at, state, record, corrections]
+            properties:
+              number: { type: integer }
+              scheduled_at: { type: string, format: date-time }
+              state: { type: string, enum: [given, late, not_given, due, overdue, pending] }
+              record:
+                oneOf:
+                  - type: "null"
+                  - $ref: "#/components/schemas/Administration"
+              corrections: { type: integer }
     Prescription:
       type: object
       required: [id, encounter_id, patient_id, patient_name, patient_document, site_name, author_id, prescriber_name, prescriber_rethus, user_type, diagnosis_code, valid_until, notes, created_at, items, cancellation]
