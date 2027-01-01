@@ -37,11 +37,14 @@ func (w *world) put(token string, body any) (int, any) {
 	return w.Do(testkit.Request{Method: "PUT", Path: "/v1/encounters/" + w.encounter + "/accident", Token: token, Site: w.SiteID, Body: body})
 }
 
+// today es la fecha civil de Colombia: el servidor rechaza eventos futuros en esa zona.
+func today() string { return time.Now().In(time.FixedZone("COT", -5*3600)).Format(time.DateOnly) }
+
 var story = strings.Repeat("Motociclista colisiona contra vehículo particular en la intersección y cae sobre la vía ", 2)
 
 func accident() map[string]any {
 	return map[string]any{
-		"nature": "01", "victim_condition": "01", "occurred_on": time.Now().Format(time.DateOnly), "zone": "02",
+		"nature": "01", "victim_condition": "01", "occurred_on": today(), "zone": "02",
 		"municipality_code": "05001", "address": "CL 10 # 43-20", "description": story,
 		"insurance_status": "2", "plate": "abc-12d", "vehicle_type": "10", "siras_number": "SIR-2026-0001",
 		"owner": map[string]any{"document_type": "CC", "document_number": "1000000901", "first_name": "Propietario", "first_surname": "Ficticio",
@@ -107,7 +110,7 @@ func TestAccidentClaimData(t *testing.T) {
 	}
 
 	// Un evento catastrófico no lleva vehículo y se reclama a la ADRES.
-	quake := map[string]any{"nature": "02", "occurred_on": time.Now().Format(time.DateOnly), "zone": "01", "municipality_code": "05001",
+	quake := map[string]any{"nature": "02", "occurred_on": today(), "zone": "01", "municipality_code": "05001",
 		"address": "Vereda El Carmen", "description": story, "care_type": "1", "osteosynthesis": true}
 	code, out = w.put(w.adm, quake)
 	require.Equal(t, http.StatusOK, code, out)
