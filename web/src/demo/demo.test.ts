@@ -534,4 +534,59 @@ describe('la API de la demo de Galeno', () => {
     const all = (await call<S[]>('GET', `/v1/warehouses/${far.id}/stock`, pharma)).data
     expect(all.some((r) => r.below_min)).toBe(true)
   })
+
+  it('farmacia: cola, lote que vence antes, pendiente a 48 horas, control especial y devoluciones', async () => {
+    const pharma = await signIn('farmacia@clinica.example')
+    const doctor = await signIn('medica@clinica.example')
+    expect((await call('GET', '/v1/pharmacy/queue', doctor)).status).toBe(403)
+    type Q = { prescription_id: string; patient_name: string; overdue: boolean; started: boolean; pending_units: number }
+    const queue = (await call<Q[]>('GET', '/v1/pharmacy/queue', pharma)).data
+    expect(queue[0]).toMatchObject({ overdue: true, started: true, pending_units: 7 })
+    type W = { id: string; code: string }
+    const far = (await call<W[]>('GET', '/v1/warehouses', pharma)).data.find((w) => w.code === 'FAR')!
+    type L = { pending: number; dispensed: number; returned: number; due_at: string | null; available: number | null; controlled: boolean; dci: string }
+    type D = { complete: boolean; lines: L[]; dispensations: { id: string; control_document: string | null; lines: { id: string; lot_number: string | null; quantity: number }[] }[] }
+    const find = async (dci: string) => {
+      for (const r of queue) {
+        const d = (await call<D>('GET', `/v1/prescriptions/${r.prescription_id}/dispensing?warehouse_id=${far.id}`, pharma)).data
+        if (d.lines[0]!.dci === dci) return { id: r.prescription_id, d }
+      }
+      throw new Error(dci)
+    }
+    const los = await find('Losartán potásico')
+    expect(los.d.lines[0]).toMatchObject({ pending: 30, available: 40, controlled: false })
+    const give = (id: string, quantity: number, extra: object = {}) => call<D>('POST', `/v1/prescriptions/${id}/dispensations`,
+      { ...pharma, body: { warehouse_id: far.id, received_by: 'Rosa Elena', lines: [{ line: 1, quantity }], ...extra } })
+    expect((await give(los.id, 31)).status).toBe(409)
+    const partial = await give(los.id, 25)
+    expect(partial.status).toBe(201)
+    expect(partial.data.lines[0]).toMatchObject({ dispensed: 25, pending: 5 })
+    expect(partial.data.lines[0]!.due_at).not.toBeNull()
+    const rest = await give(los.id, 5)
+    expect((await give(los.id, 1)).status).toBe(409)
+    expect(rest.data.complete).toBe(true)
+    const full = (await call<D>('GET', `/v1/prescriptions/${los.id}/dispensing`, pharma)).data
+    expect(full.complete).toBe(true)
+
+    // Devolución: vuelve al lote, no reabre el pendiente.
+    const line = full.dispensations[0]!.lines[0]!
+    expect((await call('POST', `/v1/dispensations/${full.dispensations[0]!.id}/returns`, { ...pharma, body: { reason: 'corto', lines: [{ line_id: line.id, quantity: 1 }] } })).status).toBe(400)
+    const back = await call<D>('POST', `/v1/dispensations/${full.dispensations[0]!.id}/returns`,
+      { ...pharma, body: { reason: 'Cambio de tratamiento en el control', lines: [{ line_id: line.id, quantity: 3 }] } })
+    expect(back.status).toBe(201)
+    expect(back.data.lines[0]).toMatchObject({ returned: 3, pending: 0 })
+
+    // Control especial: recetario obligatorio.
+    const clz = await find('Clonazepam')
+    expect(clz.d.lines[0]!.controlled).toBe(true)
+    expect((await give(clz.id, 10)).status).toBe(400)
+    const ok = await give(clz.id, 10, { control_document: 'ro-778' })
+    expect(ok.status).toBe(201)
+    expect(ok.data.dispensations[0]!.control_document).toBe('RO-778')
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
+    type B = { kind: string; balance_after: number }
+    const book = (await call<B[]>('GET', `/v1/warehouses/${far.id}/controlled?from=2020-01-01&to=${today}`, pharma)).data
+    expect(book.map((m) => m.kind)).toEqual(['receipt', 'issue'])
+    expect(book[1]!.balance_after).toBe(50)
+  })
 })

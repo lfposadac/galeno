@@ -403,12 +403,12 @@ func (s *Service) orders(ctx context.Context, where string, arg string) ([]Order
 	})
 }
 
-func (s *Service) prescriptions(ctx context.Context, where string, arg string) ([]Prescription, error) {
+func (s *Service) prescriptions(ctx context.Context, where string, args ...any) ([]Prescription, error) {
 	rows, err := s.db.Query(ctx, `SELECT p.id, p.encounter_id, p.patient_id, st.name, p.author_id, p.prescriber_name, p.prescriber_rethus,
 			p.user_type, p.diagnosis_code, to_char(p.valid_until, 'YYYY-MM-DD'), p.notes, p.created_at, x.reason, x.cancelled_by, x.cancelled_at
 		FROM records.prescriptions p JOIN platform.sites st ON st.id = p.site_id
 		LEFT JOIN records.cancellations x ON x.target_type = 'prescription' AND x.target_id = p.id
-		WHERE `+where+` ORDER BY p.created_at DESC LIMIT 200`, arg)
+		WHERE `+where+` ORDER BY p.created_at DESC LIMIT 200`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -433,7 +433,11 @@ func (s *Service) prescriptions(ctx context.Context, where string, arg string) (
 		ids = append(ids, list[i].ID)
 		byID[list[i].ID] = &list[i]
 	}
-	people, err := s.patients.Summaries(ctx, []string{list[0].PatientID})
+	pids := make([]string, 0, len(list))
+	for i := range list {
+		pids = append(pids, list[i].PatientID)
+	}
+	people, err := s.patients.Summaries(ctx, pids)
 	if err != nil {
 		return nil, err
 	}

@@ -51,7 +51,7 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [ ] Resultados con parámetros, valores de referencia por edad y sexo, plantillas de descripción y validación; HL7 v2 con el LIS
 - [ ] Imágenes diagnósticas: órdenes, informe y visor DICOMweb conectado al PACS
 - [x] Bodegas, lotes, vencimientos, mínimos y máximos; kárdex con costo promedio ponderado
-- [ ] Dispensación con código de barras, entregas parciales y pendientes, devoluciones, medicamentos de control especial
+- [x] Dispensación por lote leído del empaque o el que vence antes, entregas parciales y pendientes a 48 horas, devoluciones, medicamentos de control especial con libro de control
 - [ ] Trazabilidad con CUM y registro INVIMA; reporte de precios de medicamentos al SISMED
 - [ ] MIPRES
 - [ ] Proveedores, órdenes de compra, recepción y legalización con cuentas por pagar

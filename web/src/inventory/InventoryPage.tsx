@@ -177,12 +177,12 @@ function ItemForm({ onDone }: { onDone: () => void }) {
     queryKey: ['medications'],
     queryFn: async () => unwrap(await api.GET('/v1/reference/medications', { params: { header: siteHeader(), query: { q: '' } } })),
   })
-  const [v, setV] = useState({ code: '', name: '', kind: 'supply' as Schemas['InventoryItemInput']['kind'], unit: '', medication_code: '', cum: '', invima: '' })
+  const [v, setV] = useState({ code: '', name: '', kind: 'supply' as Schemas['InventoryItemInput']['kind'], unit: '', medication_code: '', cum: '', invima: '', controlled: false })
   const save = useMutation({
     mutationFn: async () => unwrap(await api.POST('/v1/items', {
       params: { header: siteHeader() },
       body: { code: v.code, name: v.name, kind: v.kind, unit: v.unit, medication_code: v.kind === 'medication' ? v.medication_code : null,
-        cum: v.cum.trim() || null, invima: v.invima.trim() || null, controlled: false },
+        cum: v.cum.trim() || null, invima: v.invima.trim() || null, controlled: v.kind === 'medication' && v.controlled },
     })),
     onSuccess: () => { refresh(); onDone() },
   })
@@ -211,6 +211,12 @@ function ItemForm({ onDone }: { onDone: () => void }) {
         )}
         <Field label={t('Registro INVIMA')}><input value={v.invima} onChange={(e) => setV({ ...v, invima: e.target.value })} /></Field>
       </div>
+      {v.kind === 'medication' && (
+        <label className="check">
+          <input type="checkbox" checked={v.controlled} onChange={(e) => setV({ ...v, controlled: e.target.checked })} />
+          {t('Medicamento de control especial')}
+        </label>
+      )}
       <div className="actions">
         <button type="submit" className="primary" disabled={save.isPending}>{t('Crear producto')}</button>
         <button type="button" onClick={onDone}>{t('Cancelar')}</button>

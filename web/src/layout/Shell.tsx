@@ -26,7 +26,10 @@ export function Shell() {
     can('reports.aggregate') && <NavLink key="beds" to="/reports/beds">{t('Indicadores de camas')}</NavLink>,
     can('reports.aggregate') && <NavLink key="surgery" to="/reports/surgery">{t('Indicadores de cirugía')}</NavLink>,
   ].filter(Boolean)
-  const supply = [can('inventory.manage') && <NavLink key="inv" to="/inventory">{t('Inventario')}</NavLink>].filter(Boolean)
+  const supply = [
+    can('pharmacy.dispense') && <NavLink key="rx" to="/pharmacy">{t('Dispensación')}</NavLink>,
+    can('inventory.manage') && <NavLink key="inv" to="/inventory">{t('Inventario')}</NavLink>,
+  ].filter(Boolean)
   const billing = [can('billing.manage') && <NavLink key="payers" to="/payers">{t('Pagadores')}</NavLink>].filter(Boolean)
   const control = [
     can('audit.read') && <NavLink key="em" to="/emergency-access">{t('Accesos de emergencia')}</NavLink>,

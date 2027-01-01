@@ -10,6 +10,7 @@ const (
 	NursingAssistant Role = "nursing_assistant"
 	LabScientist     Role = "lab_scientist"
 	Pharmacist       Role = "pharmacist"
+	PharmacyTech     Role = "pharmacy_technician"
 	Admissions       Role = "admissions"
 	Billing          Role = "billing"
 	ClaimsAuditor    Role = "claims_auditor"
@@ -73,6 +74,7 @@ var grants = map[Role][]Permission{
 	NursingAssistant: {PatientsRead, NursingWrite},
 	LabScientist:     {PatientsRead, LabResults},
 	Pharmacist:       {PatientsRead, PharmacyDispense, ControlledDrugs, InventoryManage},
+	PharmacyTech:     {PatientsRead, PharmacyDispense},
 	Admissions:       {PatientsRead, PatientsRegister, AdmissionsManage},
 	Billing:          {PatientsRead, BillingManage},
 	ClaimsAuditor:    {ClaimsReview},
@@ -88,7 +90,7 @@ var grants = map[Role][]Permission{
 
 // Roles devuelve el catálogo en un orden estable.
 func Roles() []Role {
-	return []Role{Doctor, Nurse, NursingAssistant, LabScientist, Pharmacist, Admissions, Billing, ClaimsAuditor,
+	return []Role{Doctor, Nurse, NursingAssistant, LabScientist, Pharmacist, PharmacyTech, Admissions, Billing, ClaimsAuditor,
 		Receivables, Accounting, Purchasing, HumanResources, Legal, Management, InternalAudit, SystemAdmin}
 }
 

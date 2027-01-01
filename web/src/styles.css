@@ -474,3 +474,15 @@ table.stock tr.low > th { box-shadow: inset 6px 0 0 var(--warn); }
 table.stock tbody th { text-transform: none; letter-spacing: normal; background: var(--paper); font-weight: 400; color: var(--ink); font-size: 1rem; }
 table.stock tbody th .sub, table.numbers tbody th .sub { display: block; font-size: 0.85rem; color: var(--muted); }
 table.stock tbody th .link { padding: 0; text-align: left; font-weight: 600; }
+
+/* Dispensación */
+.tag.danger { background: #fde8ea; color: var(--danger); }
+.rx-head { display: grid; gap: 0.75rem; }
+.rx-head .sub { margin: 0.2rem 0 0; color: var(--muted); }
+table.stock input.qty { width: 6rem; text-align: right; }
+table.stock input.lot { width: 12rem; text-transform: uppercase; }
+table.stock .sub.overdue { color: var(--danger); font-weight: 700; }
+.deliveries { padding-left: 1.2rem; }
+.deliveries > li { margin-bottom: 1rem; }
+.deliveries ul { margin: 0.25rem 0; padding-left: 1.2rem; }
+table.stock td .sub { display: block; font-size: 0.85rem; color: var(--muted); }

@@ -28,6 +28,7 @@ export const MEDICATIONS: { code: string; dci: string; concentration: string; fo
   { code: 'MUESTRA-004', dci: 'Metformina clorhidrato', concentration: '850 mg', form: 'Tableta' },
   { code: 'MUESTRA-005', dci: 'Amoxicilina', concentration: '500 mg', form: 'Cápsula' },
   { code: 'MUESTRA-006', dci: 'Sales de rehidratación oral', concentration: '27,9 g', form: 'Polvo para solución oral' },
+  { code: 'MUESTRA-007', dci: 'Clonazepam', concentration: '2 mg', form: 'Tableta' },
 ]
 
 const ROUTES = ['oral', 'sublingual', 'topical', 'inhaled', 'intravenous', 'intramuscular', 'subcutaneous', 'rectal', 'vaginal', 'ophthalmic', 'otic', 'nasal']

@@ -32,6 +32,7 @@ import (
 	"github.com/lfposadac/galeno/internal/modules/interop"
 	"github.com/lfposadac/galeno/internal/modules/inventory"
 	"github.com/lfposadac/galeno/internal/modules/patients"
+	"github.com/lfposadac/galeno/internal/modules/pharmacy"
 	"github.com/lfposadac/galeno/internal/modules/records"
 	"github.com/lfposadac/galeno/internal/modules/scheduling"
 	"github.com/lfposadac/galeno/internal/modules/surgery"
@@ -102,9 +103,10 @@ func New(t *testing.T) *Env {
 	acd := accidents.New(accidents.NewService(pool, encSvc, patSvc, c.Now), acc, log)
 	sur := surgery.New(surgery.NewService(pool, encSvc, patSvc, accSvc, c.Now), acc, log)
 	inv := inventory.New(inventory.NewService(pool, c.Now), acc, log)
+	phm := pharmacy.New(pharmacy.NewService(pool, recSvc, accSvc, c.Now), acc, log)
 	e := &Env{T: t, Pool: pool, Clock: c, Access: accSvc, Encounters: encSvc, Records: recSvc, secrets: map[string][]byte{},
 		Handler: server.New(server.Deps{Log: log, DB: pool, Spec: galeno.Spec,
-			Modules: []server.Module{idm, acc, pat, cov, sch, enc, rec, inp, acd, sur, inv, interop.New(pool, acc, log)}})}
+			Modules: []server.Module{idm, acc, pat, cov, sch, enc, rec, inp, acd, sur, inv, phm, interop.New(pool, acc, log)}})}
 	e.Patients = patSvc
 	e.Coverage = covSvc
 	e.Scheduling = schSvc

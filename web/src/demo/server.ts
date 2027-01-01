@@ -10,6 +10,7 @@ import { kardex, type DemoAdministration } from './kardex'
 import { EPICRISIS_SECTIONS, ageAt, checkDischarge, closeBlocked, epicrisisMissing } from './epicrisis'
 import { apache, sofa, validateApache, validateSofa, type ApacheIn, type SofaIn } from './scores'
 import { FUR_CODES, FUR_VERSION, missingOf, payerOf, validateAccident, type AccidentInput } from './accidents'
+import { pharmacy, type DemoDispensation, type DemoDispLine, type DemoReturn } from './pharmacy'
 import { inventory, StockError, type DemoItem, type DemoLot, type DemoMovement, type DemoWarehouse } from './inventory'
 import { surgery, type DemoAnesthesia, type DemoDescription, type DemoRoom, type DemoSurgery } from './surgery'
 import { discharge, inpatient, type DemoBed, type DemoStay, type DemoWard } from './inpatient'
@@ -18,7 +19,7 @@ import { seed } from './seed'
 import { fillTemplate, TEMPLATES } from './templates'
 
 export type Role =
-  | 'doctor' | 'nurse' | 'nursing_assistant' | 'lab_scientist' | 'pharmacist' | 'admissions' | 'billing'
+  | 'doctor' | 'nurse' | 'nursing_assistant' | 'lab_scientist' | 'pharmacist' | 'pharmacy_technician' | 'admissions' | 'billing'
   | 'claims_auditor' | 'receivables' | 'accounting' | 'purchasing' | 'human_resources' | 'legal' | 'management'
   | 'internal_audit' | 'system_admin'
 
@@ -34,6 +35,7 @@ export const GRANTS: Record<Role, string[]> = {
   nursing_assistant: ['patients.read', 'nursing.write'],
   lab_scientist: ['patients.read', 'lab.results'],
   pharmacist: ['patients.read', 'pharmacy.dispense', 'pharmacy.controlled', 'inventory.manage'],
+  pharmacy_technician: ['patients.read', 'pharmacy.dispense'],
   admissions: ['patients.read', 'patients.register', 'admissions.manage'],
   billing: ['patients.read', 'billing.manage'],
   claims_auditor: ['claims.review'],
@@ -253,6 +255,9 @@ export class Store {
   photos = new Map<string, ArrayBuffer>()
   orders: DemoOrder[] = []
   prescriptions: DemoPrescription[] = []
+  dispensations: DemoDispensation[] = []
+  dispLines: DemoDispLine[] = []
+  pharmacyReturns: DemoReturn[] = []
   administrations: DemoAdministration[] = []
   assessments: DemoAssessment[] = []
   accidents: DemoAccident[] = []
@@ -747,8 +752,21 @@ export class DemoApi {
     })
     if (inp) return json(inp.status, inp.body)
 
-    // Inventario
+    // Farmacia e inventario
     try {
+      const ph = await pharmacy({
+        db, site: p.site, me: me.id, is, at, q, body,
+        need: (perm) => this.need(p, perm),
+        can: (perm) => this.can(me.id, perm, p.site),
+        record: (action, type, id, patient) => this.record(p, action, type, id, patient),
+        name: (id) => this.name(id),
+        prescriptionOut: (rx) => {
+          const x = db.patients.find((y) => y.id === rx.patient_id)
+          return { ...rx, patient_name: x ? this.fullName(x) : '', patient_document: x ? `${x.document_type} ${x.document_number}` : '',
+            site_name: db.sites.find((y) => y.id === rx.site_id)?.name ?? '' }
+        },
+      })
+      if (ph) return json(ph.status, ph.body)
       const iv = await inventory({
         db, site: p.site, me: me.id, is, at, q, body,
         need: (perm) => this.need(p, perm),

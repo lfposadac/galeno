@@ -1781,6 +1781,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/warehouses/{id}/controlled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Libro de control de medicamentos de control especial de una bodega (pharmacy.controlled) */
+        get: operations["controlledBook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pharmacy/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fórmulas vigentes de la sede con algo por entregar; primero los pendientes vencidos */
+        get: operations["pharmacyQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pharmacy/warehouses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Farmacias activas de la sede, desde donde se dispensa */
+        get: operations["listPharmacies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/prescriptions/{id}/dispensing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Una fórmula de la sede con lo entregado, lo pendiente y lo disponible en una farmacia */
+        get: operations["getDispensing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/prescriptions/{id}/dispensations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dispensa una fórmula vigente de la sede; cantidad cero deja constancia de la reclamación sin existencias */
+        post: operations["dispense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispensations/{id}/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recibe lo que el paciente no usó; vuelve al mismo lote al costo con que salió */
+        post: operations["returnDispensation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/items": {
         parameters: {
             query?: never;
@@ -1935,7 +2037,7 @@ export interface components {
             status: "ok";
         };
         /** @enum {string} */
-        Role: "doctor" | "nurse" | "nursing_assistant" | "lab_scientist" | "pharmacist" | "admissions" | "billing" | "claims_auditor" | "receivables" | "accounting" | "purchasing" | "human_resources" | "legal" | "management" | "internal_audit" | "system_admin";
+        Role: "doctor" | "nurse" | "nursing_assistant" | "lab_scientist" | "pharmacist" | "pharmacy_technician" | "admissions" | "billing" | "claims_auditor" | "receivables" | "accounting" | "purchasing" | "human_resources" | "legal" | "management" | "internal_audit" | "system_admin";
         RoleInfo: {
             role: components["schemas"]["Role"];
             permissions: string[];
@@ -3194,6 +3296,100 @@ export interface components {
             created_by: string;
             /** Format: date-time */
             created_at: string;
+        };
+        ControlledMovement: components["schemas"]["StockMovement"] & {
+            item_code: string;
+            item_name: string;
+        };
+        PharmacyQueueRow: {
+            /** Format: uuid */
+            prescription_id: string;
+            patient_name: string;
+            patient_document: string;
+            prescriber_name: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date */
+            valid_until: string;
+            lines: number;
+            pending_units: number;
+            /** @description Ya se reclamó al menos una vez */
+            started: boolean;
+            /**
+             * Format: date-time
+             * @description El pendiente más próximo a vencer
+             */
+            due_at: string | null;
+            overdue: boolean;
+        };
+        DispensingLine: components["schemas"]["PrescriptionItem"] & {
+            dispensed: number;
+            returned: number;
+            pending: number;
+            /** Format: date-time */
+            pending_since: string | null;
+            /**
+             * Format: date-time
+             * @description 48 horas después de la primera reclamación incompleta
+             */
+            due_at: string | null;
+            overdue: boolean;
+            /** @description Sin vencer en la farmacia elegida */
+            available: number | null;
+            controlled: boolean;
+        };
+        DispensedLine: {
+            /** Format: uuid */
+            id: string;
+            line: number;
+            lot_number: string | null;
+            /** Format: date */
+            expires_on: string | null;
+            quantity: number;
+            unit_cost: number;
+            total_cost: number;
+            returned: number;
+            pending_after: number;
+        };
+        Dispensation: {
+            /** Format: uuid */
+            id: string;
+            warehouse: string;
+            received_by: string;
+            control_document: string | null;
+            dispensed_by: string;
+            /** Format: date-time */
+            dispensed_at: string;
+            lines: components["schemas"]["DispensedLine"][];
+        };
+        Dispensing: {
+            prescription: components["schemas"]["Prescription"];
+            expired: boolean;
+            complete: boolean;
+            lines: components["schemas"]["DispensingLine"][];
+            dispensations: components["schemas"]["Dispensation"][];
+        };
+        DispenseInput: {
+            /** Format: uuid */
+            warehouse_id: string;
+            /** @description El paciente o quien reclama por él */
+            received_by: string;
+            /** @description Número del recetario oficial (control especial) */
+            control_document?: string | null;
+            lines: {
+                line: number;
+                quantity: number;
+                /** @description Lote leído del empaque; sin él sale primero el que vence antes */
+                lot_number?: string | null;
+            }[];
+        };
+        DispensationReturnInput: {
+            reason: string;
+            lines: {
+                /** Format: uuid */
+                line_id: string;
+                quantity: number;
+            }[];
         };
         StockReceiptInput: {
             /** Format: uuid */
@@ -7072,6 +7268,187 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    controlledBook: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Movimientos por producto, con el saldo después de cada uno */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlledMovement"][];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    pharmacyQueue: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PharmacyQueueRow"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    listPharmacies: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Warehouse"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    getDispensing: {
+        parameters: {
+            query?: {
+                warehouse_id?: string;
+            };
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dispensing"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    dispense: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispenseInput"];
+            };
+        };
+        responses: {
+            /** @description Dispensada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dispensing"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    returnDispensation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispensationReturnInput"];
+            };
+        };
+        responses: {
+            /** @description Recibida */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dispensing"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     listItems: {

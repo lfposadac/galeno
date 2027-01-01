@@ -87,6 +87,14 @@ tags:
       registro INVIMA, e insumos), lotes con vencimiento, entradas, traslados y ajustes con
       motivo. Las existencias solo cambian por movimientos; el kárdex no se modifica y lleva
       el costo promedio ponderado por bodega, que calcula la base (inventory.manage).
+  - name: Farmacia
+    description: |
+      Dispensación de las fórmulas de la sede desde una farmacia: por línea y por lote (primero
+      el que vence antes, o el lote leído del empaque), al costo promedio. Lo que no se entrega
+      queda pendiente y vence a las 48 horas de la reclamación (Resolución 1604 de 2013). Los
+      medicamentos de control especial piden `pharmacy.controlled`, el número del recetario
+      oficial y que no hayan pasado 15 días desde la fecha de la fórmula (Resolución 1478 de
+      2006). Lo devuelto vuelve al mismo lote. Todo es de solo inserción (pharmacy.dispense).
   - name: Historia clínica
     description: |
       Notas por atención con diagnósticos CIE-10. Una nota se escribe en
@@ -2660,6 +2668,129 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /v1/warehouses/{id}/controlled:
+    get:
+      tags: [Inventario]
+      summary: Libro de control de medicamentos de control especial de una bodega (pharmacy.controlled)
+      operationId: controlledBook
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: Movimientos por producto, con el saldo después de cada uno
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ControlledMovement" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/pharmacy/queue:
+    get:
+      tags: [Farmacia]
+      summary: Fórmulas vigentes de la sede con algo por entregar; primero los pendientes vencidos
+      operationId: pharmacyQueue
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PharmacyQueueRow" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/pharmacy/warehouses:
+    get:
+      tags: [Farmacia]
+      summary: Farmacias activas de la sede, desde donde se dispensa
+      operationId: listPharmacies
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Warehouse" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/prescriptions/{id}/dispensing:
+    get:
+      tags: [Farmacia]
+      summary: Una fórmula de la sede con lo entregado, lo pendiente y lo disponible en una farmacia
+      operationId: getDispensing
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: warehouse_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dispensing" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/prescriptions/{id}/dispensations:
+    post:
+      tags: [Farmacia]
+      summary: Dispensa una fórmula vigente de la sede; cantidad cero deja constancia de la reclamación sin existencias
+      operationId: dispense
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DispenseInput" }
+      responses:
+        "201":
+          description: Dispensada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dispensing" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/dispensations/{id}/returns:
+    post:
+      tags: [Farmacia]
+      summary: Recibe lo que el paciente no usó; vuelve al mismo lote al costo con que salió
+      operationId: returnDispensation
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DispensationReturnInput" }
+      responses:
+        "201":
+          description: Recibida
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dispensing" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /v1/items:
     get:
       tags: [Inventario]
@@ -2883,7 +3014,7 @@ components:
         status: { type: string, enum: [ok] }
     Role:
       type: string
-      enum: [doctor, nurse, nursing_assistant, lab_scientist, pharmacist, admissions, billing, claims_auditor, receivables, accounting, purchasing, human_resources, legal, management, internal_audit, system_admin]
+      enum: [doctor, nurse, nursing_assistant, lab_scientist, pharmacist, pharmacy_technician, admissions, billing, claims_auditor, receivables, accounting, purchasing, human_resources, legal, management, internal_audit, system_admin]
     RoleInfo:
       type: object
       required: [role, permissions]
@@ -4088,6 +4219,113 @@ components:
         reason: { type: [string, "null"] }
         created_by: { type: string, description: Nombre de quien registró }
         created_at: { type: string, format: date-time }
+    ControlledMovement:
+      allOf:
+        - { $ref: "#/components/schemas/StockMovement" }
+        - type: object
+          required: [item_code, item_name]
+          properties:
+            item_code: { type: string }
+            item_name: { type: string }
+    PharmacyQueueRow:
+      type: object
+      required: [prescription_id, patient_name, patient_document, prescriber_name, created_at, valid_until, lines, pending_units, started, due_at, overdue]
+      properties:
+        prescription_id: { type: string, format: uuid }
+        patient_name: { type: string }
+        patient_document: { type: string }
+        prescriber_name: { type: string }
+        created_at: { type: string, format: date-time }
+        valid_until: { type: string, format: date }
+        lines: { type: integer }
+        pending_units: { type: number }
+        started: { type: boolean, description: Ya se reclamó al menos una vez }
+        due_at: { type: [string, "null"], format: date-time, description: El pendiente más próximo a vencer }
+        overdue: { type: boolean }
+    DispensingLine:
+      allOf:
+        - { $ref: "#/components/schemas/PrescriptionItem" }
+        - type: object
+          required: [dispensed, returned, pending, pending_since, due_at, overdue, available, controlled]
+          properties:
+            dispensed: { type: number }
+            returned: { type: number }
+            pending: { type: number }
+            pending_since: { type: [string, "null"], format: date-time }
+            due_at: { type: [string, "null"], format: date-time, description: 48 horas después de la primera reclamación incompleta }
+            overdue: { type: boolean }
+            available: { type: [number, "null"], description: Sin vencer en la farmacia elegida }
+            controlled: { type: boolean }
+    DispensedLine:
+      type: object
+      required: [id, line, lot_number, expires_on, quantity, unit_cost, total_cost, returned, pending_after]
+      properties:
+        id: { type: string, format: uuid }
+        line: { type: integer }
+        lot_number: { type: [string, "null"] }
+        expires_on: { type: [string, "null"], format: date }
+        quantity: { type: number }
+        unit_cost: { type: number }
+        total_cost: { type: number }
+        returned: { type: number }
+        pending_after: { type: number }
+    Dispensation:
+      type: object
+      required: [id, warehouse, received_by, control_document, dispensed_by, dispensed_at, lines]
+      properties:
+        id: { type: string, format: uuid }
+        warehouse: { type: string }
+        received_by: { type: string }
+        control_document: { type: [string, "null"] }
+        dispensed_by: { type: string }
+        dispensed_at: { type: string, format: date-time }
+        lines: { type: array, items: { $ref: "#/components/schemas/DispensedLine" } }
+    Dispensing:
+      type: object
+      required: [prescription, expired, complete, lines, dispensations]
+      properties:
+        prescription: { $ref: "#/components/schemas/Prescription" }
+        expired: { type: boolean }
+        complete: { type: boolean }
+        lines: { type: array, items: { $ref: "#/components/schemas/DispensingLine" } }
+        dispensations: { type: array, items: { $ref: "#/components/schemas/Dispensation" } }
+    DispenseInput:
+      type: object
+      additionalProperties: false
+      required: [warehouse_id, received_by, lines]
+      properties:
+        warehouse_id: { type: string, format: uuid }
+        received_by: { type: string, minLength: 3, maxLength: 120, description: El paciente o quien reclama por él }
+        control_document: { type: [string, "null"], maxLength: 30, description: Número del recetario oficial (control especial) }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [line, quantity]
+            properties:
+              line: { type: integer }
+              quantity: { type: integer, minimum: 0, maximum: 9999 }
+              lot_number: { type: [string, "null"], maxLength: 30, description: Lote leído del empaque; sin él sale primero el que vence antes }
+    DispensationReturnInput:
+      type: object
+      additionalProperties: false
+      required: [reason, lines]
+      properties:
+        reason: { type: string, minLength: 10, maxLength: 500 }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [line_id, quantity]
+            properties:
+              line_id: { type: string, format: uuid }
+              quantity: { type: integer, minimum: 1, maximum: 9999 }
     StockReceiptInput:
       type: object
       additionalProperties: false

@@ -32,6 +32,7 @@ func (m *Module) Routes() []httpx.Route {
 		{Method: "GET", Path: "/v1/warehouses/{id}/stock", Handler: g(p, m.stock)},
 		{Method: "PUT", Path: "/v1/warehouses/{id}/levels", Handler: g(p, m.setLevel)},
 		{Method: "GET", Path: "/v1/warehouses/{id}/items/{item}/kardex", Handler: g(p, m.kardex)},
+		{Method: "GET", Path: "/v1/warehouses/{id}/controlled", Handler: g(access.ControlledDrugs, m.controlled)},
 		{Method: "GET", Path: "/v1/items", Handler: g(p, m.items)},
 		{Method: "POST", Path: "/v1/items", Handler: g(p, m.createItem)},
 		{Method: "POST", Path: "/v1/inventory/receipts", Handler: g(p, m.receive)},
@@ -102,6 +103,16 @@ func (m *Module) kardex(w http.ResponseWriter, r *http.Request) {
 	var out []Movement
 	if err == nil {
 		out, err = m.svc.Kardex(r.Context(), id, item)
+	}
+	reply(m, w, r, http.StatusOK, out, err)
+}
+
+func (m *Module) controlled(w http.ResponseWriter, r *http.Request) {
+	id, err := httpx.PathID(r, "id")
+	var out []ControlledMovement
+	if err == nil {
+		q := r.URL.Query()
+		out, err = m.svc.Controlled(r.Context(), id, q.Get("from"), q.Get("to"))
 	}
 	reply(m, w, r, http.StatusOK, out, err)
 }

@@ -169,8 +169,10 @@ func TestTriageTargetsAndTimes(t *testing.T) {
 		code, _ = w.Do(testkit.Request{Method: "POST", Path: "/v1/encounters/" + enc + "/attend", Token: w.Login("medica@clinica.example"), Site: w.SiteID})
 		require.Equal(t, http.StatusOK, code)
 	}
-	day := w.Clock.Now().In(time.FixedZone("COT", -5*3600)).Format(time.DateOnly)
-	path := "/v1/emergency/times?site_id=" + w.SiteID + "&from=" + day + "&to=" + day
+	// Desde el día anterior: cerca de la medianoche de Colombia las atenciones quedan en dos días.
+	cot := w.Clock.Now().In(time.FixedZone("COT", -5*3600))
+	day, prev := cot.Format(time.DateOnly), cot.AddDate(0, 0, -1).Format(time.DateOnly)
+	path := "/v1/emergency/times?site_id=" + w.SiteID + "&from=" + prev + "&to=" + day
 	code, out = w.Do(testkit.Request{Method: "GET", Path: path, Token: w.Login("gerencia@clinica.example")})
 	require.Equal(t, http.StatusOK, code, out)
 	l3 := out.([]any)[2].(map[string]any)

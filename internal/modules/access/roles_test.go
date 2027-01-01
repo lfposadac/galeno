@@ -2,6 +2,7 @@ package access
 
 import (
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -13,9 +14,22 @@ import (
 
 // La lista de roles de Go y el CHECK de la migración no pueden divergir.
 func TestRolesMatchTheDatabase(t *testing.T) {
-	sql, err := os.ReadFile("../../platform/database/migrations/0004_access.sql")
+	// El CHECK vigente es el de la última migración que lo define.
+	files, err := filepath.Glob("../../platform/database/migrations/*.sql")
 	require.NoError(t, err)
-	block := regexp.MustCompile(`(?s)role IN \((.*?)\)\)`).FindSubmatch(sql)
+	slices.Sort(files)
+	var block [][]byte
+	for _, f := range files {
+		sql, err := os.ReadFile(f)
+		require.NoError(t, err)
+		re := `(?s)role_assignments_role_check CHECK \(role IN \((.*?)\)\)`
+		if strings.HasSuffix(f, "0004_access.sql") {
+			re = `(?s)role IN \((.*?)\)\)`
+		}
+		if m := regexp.MustCompile(re).FindSubmatch(sql); m != nil {
+			block = m
+		}
+	}
 	require.NotNil(t, block)
 	var inDB []string
 	for _, m := range regexp.MustCompile(`'([a-z_]+)'`).FindAllSubmatch(block[1], -1) {

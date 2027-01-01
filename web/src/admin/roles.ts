@@ -7,6 +7,7 @@ export const roleLabel = (r: string) =>
     nursing_assistant: t('Auxiliar de enfermería'),
     lab_scientist: t('Bacteriólogo'),
     pharmacist: t('Químico farmacéutico'),
+    pharmacy_technician: t('Auxiliar de farmacia'),
     admissions: t('Admisiones'),
     billing: t('Facturación'),
     claims_auditor: t('Auditor de cuentas'),

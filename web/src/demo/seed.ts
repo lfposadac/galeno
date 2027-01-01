@@ -350,11 +350,13 @@ export function seed(db: Store, api: DemoApi) {
   const gasa = product('GASA-10', 'Gasa estéril 10 × 10 cm', 'supply', 'sobre', null, null)
   const sutura = product('SUT-VIC-0', 'Sutura absorbible 0', 'supply', 'unidad', null, null)
   const trocar = product('TROC-10', 'Trocar de 10 mm desechable', 'device', 'unidad', null, null)
+  const clz = product('CLZ-2', 'Clonazepam 2 mg tableta', 'medication', 'tableta', 'MUESTRA-007', '19900007-01')
+  clz.controlled = true
   const inDays = (d: number) => new Date(Date.now() + d * 86400_000).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
-  const receipts: [typeof acet, string, number, number, number, typeof cen][] = [
+  const receipts: [typeof acet, string, number, number, number, { id: string }][] = [
     [acet, 'A2301', 400, 180, 80, cen], [acet, 'A2415', 600, 150, 420, cen], [ibu, 'I1188', 500, 220, 300, cen],
     [los, 'L0912', 300, 310, 250, cen], [amox, 'X5521', 240, 390, 60, cen], [gasa, 'G77', 800, 450, 700, cen],
-    [sutura, 'S3340', 60, 9800, 500, cen], [trocar, 'T118', 30, 48000, 900, cen],
+    [sutura, 'S3340', 60, 9800, 500, cen], [trocar, 'T118', 30, 48000, 900, cen], [clz, 'C0417', 60, 900, 200, far],
   ]
   for (const [it, lotNumber, qty, cost, days, w] of receipts) {
     const lot = lotFor(db, it.id, lotNumber, inDays(days))
@@ -446,6 +448,29 @@ export function seed(db: Store, api: DemoApi) {
     created_at: ago(20), cancellation: null,
     items: [{ line: 1, medication_code: 'MUESTRA-002', medication_version: 'muestra', dci: 'Dipirona', concentration: '1 g/2 mL', form: 'Solución inyectable',
       route: 'intravenous', dose: '1 g', frequency_hours: 6, duration_days: 3, total_units: 12, total_units_words: unitsInWords(12), indications: 'Si hay dolor o fiebre' }],
+  })
+  // Farmacia: amoxicilina de Esteban entregada a medias hace 60 horas (el
+  // pendiente ya venció), y clonazepam de Julián sin reclamar.
+  const rxAmox = db.id()
+  db.prescriptions.push({
+    id: rxAmox, encounter_id: vieja.id, patient_id: esteban.id, site_id: centro.id, author_id: ana.id, prescriber_name: ana.full_name,
+    prescriber_rethus: 'RM-12345', user_type: null, diagnosis_code: 'J069', valid_until: until.toISOString().slice(0, 10), notes: null,
+    created_at: ago(62), cancellation: null,
+    items: [{ line: 1, medication_code: 'MUESTRA-005', medication_version: 'muestra', dci: 'Amoxicilina', concentration: '500 mg', form: 'Cápsula',
+      route: 'oral', dose: '1 cápsula', frequency_hours: 8, duration_days: 7, total_units: 21, total_units_words: unitsInWords(21), indications: 'Completar el tratamiento' }],
+  })
+  const dispAmox = db.id()
+  db.dispensations.push({ id: dispAmox, prescription_id: rxAmox, patient_id: esteban.id, site_id: centro.id, warehouse_id: far.id,
+    received_by: 'Esteban Quintero', control_document: null, dispensed_by: diana.id, dispensed_at: ago(60) })
+  const amoxCost = move(db, diana.id, far.id, lotOf(amox, 'X5521'), 'issue', -14, 0, 'dispensation', dispAmox, null)
+  db.dispLines.push({ id: db.id(), seq: 0, dispensation_id: dispAmox, prescription_id: rxAmox, line: 1, item_id: amox.id, lot_id: lotOf(amox, 'X5521'),
+    quantity: 14, unit_cost: amoxCost, pending_after: 7 })
+  db.prescriptions.push({
+    id: db.id(), encounter_id: urgencias.id, patient_id: julian.id, site_id: centro.id, author_id: ana.id, prescriber_name: ana.full_name,
+    prescriber_rethus: 'RM-12345', user_type: null, diagnosis_code: 'R51X', valid_until: until.toISOString().slice(0, 10),
+    notes: 'Fórmula de control especial', created_at: ago(3), cancellation: null,
+    items: [{ line: 1, medication_code: 'MUESTRA-007', medication_version: 'muestra', dci: 'Clonazepam', concentration: '2 mg', form: 'Tableta',
+      route: 'oral', dose: '1/2 tableta', frequency_hours: 24, duration_days: 20, total_units: 10, total_units_words: unitsInWords(10), indications: 'En la noche' }],
   })
   const given = (n: number, h: number, status: 'given' | 'not_given' = 'given') =>
     db.administrations.push({ id: db.id(), prescription_id: rxEsteban, line: 1, dose_number: n, encounter_id: hospEsteban.id, status,
