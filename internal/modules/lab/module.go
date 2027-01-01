@@ -131,7 +131,7 @@ func (m *Module) orderMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/hl7-v2; charset=utf-8")
-	_, _ = w.Write([]byte(out))
+	_, _ = w.Write([]byte(out)) // #nosec G705 -- texto HL7 con Content-Type application/hl7-v2 y nosniff: el navegador no lo interpreta como HTML
 }
 
 func (m *Module) receiveHL7(w http.ResponseWriter, r *http.Request) {
