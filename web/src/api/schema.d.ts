@@ -1458,6 +1458,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/encounters/{id}/assessments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Escalas de riesgo de la atención, de la más reciente a la más antigua */
+        get: operations["listAssessments"];
+        put?: never;
+        /**
+         * Registra una escala de riesgo; el servidor calcula el puntaje (clinical.write y equipo de cuidado)
+         * @description SOFA (Vincent et al., 1996) o APACHE II (Knaus et al., 1985), en atenciones abiertas de urgencias u hospitalización. El cliente envía los valores medidos; el puntaje de cada componente y el total los calcula el servidor y quedan con la versión de la tabla. En APACHE II la edad sale de la fecha de nacimiento del paciente en la fecha de la medición. Una corrección envía supersedes y correction_reason.
+         */
+        post: operations["createAssessment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/encounters/{id}/kardex": {
         parameters: {
             query?: never;
@@ -2330,6 +2351,83 @@ export interface components {
                 record: null | components["schemas"]["Administration"];
                 corrections: number;
             }[];
+        };
+        /** @description Valores más alterados del periodo. Vasopresores en µg/kg/min, administrados por al menos una hora. */
+        SOFAInput: {
+            pao2_mmhg: number;
+            fio2: number;
+            respiratory_support: boolean;
+            platelets_k_ul: number;
+            bilirubin_mg_dl: number;
+            map_mmhg: number;
+            dopamine_ug_kg_min?: number;
+            dobutamine_ug_kg_min?: number;
+            epinephrine_ug_kg_min?: number;
+            norepinephrine_ug_kg_min?: number;
+            gcs: number;
+            creatinine_mg_dl: number;
+            urine_output_ml_day?: number | null;
+        };
+        /** @description Peores valores de las primeras 24 horas en la UCI. Con FiO2 de 0,5 o más se envía aado2_mmhg; si no, pao2_mmhg. pH arterial, o bicarbonato si no hay gases (uno solo). */
+        ApacheIIInput: {
+            temperature_c: number;
+            map_mmhg: number;
+            heart_rate: number;
+            respiratory_rate: number;
+            fio2: number;
+            pao2_mmhg?: number | null;
+            aado2_mmhg?: number | null;
+            arterial_ph?: number | null;
+            hco3_mmol_l?: number | null;
+            sodium_mmol_l: number;
+            potassium_mmol_l: number;
+            creatinine_mg_dl: number;
+            acute_renal_failure: boolean;
+            hematocrit_pct: number;
+            wbc_k_ul: number;
+            gcs: number;
+            /** @enum {string} */
+            chronic_health: "none" | "nonoperative" | "elective";
+        };
+        AssessmentInput: {
+            /** @enum {string} */
+            scale: "sofa" | "apache2";
+            /** Format: date-time */
+            measured_at: string;
+            sofa?: components["schemas"]["SOFAInput"];
+            apache2?: components["schemas"]["ApacheIIInput"];
+            /** Format: uuid */
+            supersedes?: string | null;
+            correction_reason?: string | null;
+        };
+        Assessment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            encounter_id: string;
+            /** @enum {string} */
+            scale: "sofa" | "apache2";
+            /** @description Tabla usada: vincent-1996 o knaus-1985 */
+            version: string;
+            /** Format: date-time */
+            measured_at: string;
+            inputs: {
+                [key: string]: unknown;
+            };
+            components: {
+                [key: string]: number;
+            };
+            total: number;
+            /** Format: uuid */
+            recorded_by: string;
+            recorded_by_name: string;
+            /** Format: date-time */
+            recorded_at: string;
+            /** Format: uuid */
+            supersedes: string | null;
+            correction_reason: string | null;
+            /** Format: uuid */
+            superseded_by: string | null;
         };
         Prescription: {
             /** Format: uuid */
@@ -5487,6 +5585,68 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    listAssessments: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Escalas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assessment"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    createAssessment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssessmentInput"];
+            };
+        };
+        responses: {
+            /** @description Escala registrada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assessment"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     kardex: {

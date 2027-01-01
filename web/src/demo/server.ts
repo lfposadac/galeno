@@ -8,6 +8,7 @@ import { scheduling, type Appointment, type Block, type ClinicService, type Room
 import { emergency, type DemoTargets, type DemoTriage } from './emergency'
 import { kardex, type DemoAdministration } from './kardex'
 import { EPICRISIS_SECTIONS, ageAt, checkDischarge, closeBlocked, epicrisisMissing } from './epicrisis'
+import { apache, sofa, validateApache, validateSofa, type ApacheIn, type SofaIn } from './scores'
 import { discharge, inpatient, type DemoBed, type DemoStay, type DemoWard } from './inpatient'
 import { orders, type DemoOrder, type DemoPrescription } from './orders'
 import { seed } from './seed'
@@ -122,6 +123,20 @@ export interface Note {
   fields?: Record<string, string> | null
   discharge?: { condition: 'alive' | 'dead'; incapacity_days: number | null } | null
 }
+export interface DemoAssessment {
+  id: string
+  encounter_id: string
+  scale: 'sofa' | 'apache2'
+  version: string
+  measured_at: string
+  inputs: Record<string, unknown>
+  components: Record<string, number>
+  total: number
+  recorded_by: string
+  recorded_at: string
+  supersedes: string | null
+  correction_reason: string | null
+}
 export interface Emergency {
   id: string
   user_id: string
@@ -228,6 +243,7 @@ export class Store {
   orders: DemoOrder[] = []
   prescriptions: DemoPrescription[] = []
   administrations: DemoAdministration[] = []
+  assessments: DemoAssessment[] = []
   /** Registro profesional (ReTHUS) de los profesionales de la demo. */
   rethus = new Map<string, string>()
   triage: DemoTriage[] = []
@@ -1073,6 +1089,58 @@ export class DemoApi {
       db.notes.push(amended)
       this.record(p, 'records.amend', 'clinical_note', amended.id, n.patient_id, reason)
       return json(201, this.noteOut(amended))
+    }
+
+    // Escalas de riesgo
+    const assessmentOut = (a: DemoAssessment) => ({ ...a, recorded_by_name: this.name(a.recorded_by),
+      superseded_by: db.assessments.find((x) => x.supersedes === a.id)?.id ?? null })
+    if (is('POST', '/v1/encounters/:id/assessments')) {
+      this.need(p, 'clinical.write')
+      const e = encounter(at(2))
+      if (!e.team.some((m) => m.user_id === me.id)) throw new HttpError(403, 'No estás en el equipo de esta atención')
+      if (e.status !== 'open') throw new HttpError(409, 'La atención está cerrada')
+      if (e.scope === 'outpatient') throw new HttpError(409, 'Las escalas de riesgo son de urgencias y hospitalización')
+      const input = await body<{ scale: string; measured_at: string; sofa?: SofaIn; apache2?: ApacheIn; supersedes?: string | null; correction_reason?: string | null }>()
+      const measured = new Date(input.measured_at ?? '')
+      if (Number.isNaN(measured.getTime())) throw bad('Falta la fecha y hora de la medición')
+      if (measured.getTime() > Date.now() + 60_000) throw bad('La medición no puede ser futura')
+      const reason = input.correction_reason?.trim() || null
+      if (!!input.supersedes !== !!reason) throw bad('Una corrección lleva la escala que reemplaza y su motivo')
+      if (reason && (reason.length < 10 || reason.length > 500)) throw bad('Explica la corrección', 'Entre 10 y 500 caracteres')
+      let components: Record<string, number>, total: number, version: string, inputs: Record<string, unknown>
+      if (input.scale === 'sofa') {
+        if (!input.sofa || input.apache2) throw bad('Envía los valores de la SOFA')
+        const err = validateSofa(input.sofa)
+        if (err) throw bad(err)
+        ;[components, total] = sofa(input.sofa)
+        version = 'vincent-1996'
+        inputs = input.sofa
+      } else if (input.scale === 'apache2') {
+        if (!input.apache2 || input.sofa) throw bad('Envía los valores del APACHE II')
+        const err = validateApache(input.apache2)
+        if (err) throw bad(err)
+        const pt = db.patients.find((x) => x.id === e.patient_id)!
+        ;[components, total] = apache(input.apache2, ageAt(pt.birth_date, measured.toISOString()))
+        version = 'knaus-1985'
+        inputs = input.apache2
+      } else throw bad('Escala desconocida', 'sofa o apache2')
+      if (input.supersedes) {
+        const old = db.assessments.find((x) => x.id === input.supersedes && x.encounter_id === e.id && x.scale === input.scale)
+        if (!old) throw bad('La escala que se corrige no es de esta atención')
+        if (db.assessments.some((x) => x.supersedes === old.id)) throw new HttpError(409, 'Esa escala ya fue corregida', 'Corrige la versión más reciente')
+      }
+      const a: DemoAssessment = { id: db.id(), encounter_id: e.id, scale: input.scale, version, measured_at: measured.toISOString(), inputs, components, total,
+        recorded_by: me.id, recorded_at: now(), supersedes: input.supersedes ?? null, correction_reason: reason }
+      db.assessments.push(a)
+      this.record(p, input.supersedes ? 'records.assessment_correct' : 'records.assessment', 'assessment', a.id, e.patient_id)
+      return json(201, assessmentOut(a))
+    }
+    if (is('GET', '/v1/encounters/:id/assessments')) {
+      this.need(p, 'patients.read')
+      const e = encounter(at(2))
+      this.readable(p, e.patient_id, e.id)
+      return json(200, db.assessments.filter((a) => a.encounter_id === e.id)
+        .sort((a, b) => b.measured_at.localeCompare(a.measured_at) || b.recorded_at.localeCompare(a.recorded_at)).map(assessmentOut))
     }
 
     if (is('GET', '/v1/encounters/:id/epicrisis')) {

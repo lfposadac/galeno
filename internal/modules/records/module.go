@@ -50,6 +50,8 @@ func (m *Module) Routes() []httpx.Route {
 		{Method: "POST", Path: "/v1/prescriptions/{id}/items/{line}/administrations", Handler: g(access.NursingWrite, m.administer)},
 		{Method: "GET", Path: "/v1/encounters/{id}/kardex", Handler: g(access.PatientsRead, m.kardex)},
 		{Method: "GET", Path: "/v1/encounters/{id}/epicrisis", Handler: g(access.PatientsRead, m.epicrisis)},
+		{Method: "POST", Path: "/v1/encounters/{id}/assessments", Handler: g(access.ClinicalWrite, m.assess)},
+		{Method: "GET", Path: "/v1/encounters/{id}/assessments", Handler: g(access.PatientsRead, m.listAssessments)},
 	}
 }
 
@@ -274,6 +276,28 @@ func (m *Module) epicrisis(w http.ResponseWriter, r *http.Request) {
 	var out EpicrisisDoc
 	if err == nil {
 		out, err = m.svc.Epicrisis(r.Context(), id)
+	}
+	m.reply(w, r, http.StatusOK, out, err)
+}
+
+func (m *Module) assess(w http.ResponseWriter, r *http.Request) {
+	id, err := httpx.PathID(r, "id")
+	var in AssessmentInput
+	if err == nil {
+		err = httpx.Decode(r, &in)
+	}
+	var out Assessment
+	if err == nil {
+		out, err = m.svc.Assess(r.Context(), id, in)
+	}
+	m.reply(w, r, http.StatusCreated, out, err)
+}
+
+func (m *Module) listAssessments(w http.ResponseWriter, r *http.Request) {
+	id, err := httpx.PathID(r, "id")
+	var out []Assessment
+	if err == nil {
+		out, err = m.svc.Assessments(r.Context(), id)
 	}
 	m.reply(w, r, http.StatusOK, out, err)
 }

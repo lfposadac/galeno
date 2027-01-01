@@ -399,4 +399,33 @@ describe('la API de la demo de Galeno', () => {
     expect(doc.data.patient.age_years).toBeGreaterThan(0)
     expect((await call('POST', `/v1/encounters/${hosp.id}/close`, doctor)).status).toBe(200)
   })
+
+  it('escalas de riesgo: el servidor calcula SOFA y APACHE II con las mismas tablas', async () => {
+    const doctor = await signIn('medica@clinica.example')
+    const adm = await signIn('admisiones@clinica.example')
+    type Enc = { id: string; scope: string; opened_at: string }
+    // Otras pruebas dan egreso a las hospitalizaciones; las escalas también van en urgencias.
+    const hosp = (await call<Enc[]>('GET', '/v1/encounters', adm)).data.find((e) => e.scope === 'emergency')!
+    const path = `/v1/encounters/${hosp.id}/assessments`
+    const now = new Date().toISOString()
+    const sofa = { pao2_mmhg: 80, fio2: 0.5, respiratory_support: true, platelets_k_ul: 90, bilirubin_mg_dl: 2.5, map_mmhg: 65,
+      norepinephrine_ug_kg_min: 0.08, gcs: 13, creatinine_mg_dl: 1.6, urine_output_ml_day: 900 }
+    const out = await call<{ total: number; components: Record<string, number> }>('POST', path, { ...doctor, body: { scale: 'sofa', measured_at: now, sofa } })
+    expect(out.status).toBe(201)
+    // Los mismos valores y el mismo total que la prueba del servidor.
+    expect(out.data.components).toEqual({ respiration: 3, coagulation: 2, liver: 2, cardiovascular: 3, cns: 1, renal: 1 })
+    expect(out.data.total).toBe(12)
+    const apache2 = { temperature_c: 38.6, map_mmhg: 65, heart_rate: 115, respiratory_rate: 26, fio2: 0.4, pao2_mmhg: 65, arterial_ph: 7.3,
+      sodium_mmol_l: 134, potassium_mmol_l: 3.3, creatinine_mg_dl: 1.7, acute_renal_failure: true, hematocrit_pct: 28, wbc_k_ul: 17, gcs: 13,
+      chronic_health: 'nonoperative' }
+    const ap = await call<{ components: Record<string, number>; total: number }>('POST', path, { ...doctor, body: { scale: 'apache2', measured_at: now, apache2 } })
+    expect(ap.status).toBe(201)
+    const { age = 0, chronic_health = 0, ...aps } = ap.data.components
+    expect(Object.values(aps).reduce((a, b) => a + b, 0)).toBe(19)
+    expect(chronic_health).toBe(5)
+    expect(ap.data.total).toBe(19 + 5 + age)
+    expect((await call('POST', path, { ...doctor, body: { scale: 'apache2', measured_at: now, apache2: { ...apache2, hco3_mmol_l: 20 } } })).status).toBe(400)
+    const nurse = await signIn('enfermero@clinica.example')
+    expect((await call('POST', path, { ...nurse, body: { scale: 'sofa', measured_at: now, sofa } })).status).toBe(403)
+  })
 })

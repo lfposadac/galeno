@@ -28,7 +28,7 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 ## Fase 2: urgencias y hospitalización
 
 - [x] Triage con las cinco categorías de la Res. 5596 de 2015, reclasificación, tiempos de la sede, sala de espera e informe de tiempos (pendiente: archivo TGE195URGE de la Res. 373 de 2026 y pantalla pública de tiempos)
-- [ ] Escalas de riesgo (SOFA, APACHE II y las que se parametricen) calculadas desde datos registrados
+- [x] Escalas de riesgo SOFA (Vincent et al., 1996) y APACHE II (Knaus et al., 1985) calculadas por el servidor desde los valores registrados, con la versión de la tabla en cada registro y correcciones que conservan la anterior (pendiente: tomar los valores de laboratorio y signos vitales ya registrados cuando lleguen esos módulos, y otras escalas)
 - [x] Camas por unidad, tipo de cuidado y complejidad; estados (disponible, ocupada, en desinfección, en mantenimiento) y mapa visual (pendiente: mapear los tipos de cuidado a la capacidad instalada que se declara en el REPS)
 - [x] Censo diario, asignación y traslados con histórico; el egreso al cerrar la atención libera la cama (pendiente: cobro de la estancia, que llega con facturación)
 - [x] Órdenes médicas, administración de medicamentos (kárdex con dosis programadas, omisiones con motivo y correcciones) y notas de enfermería

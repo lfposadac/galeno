@@ -2169,6 +2169,53 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /v1/encounters/{id}/assessments:
+    post:
+      tags: [Historia clínica]
+      summary: Registra una escala de riesgo; el servidor calcula el puntaje (clinical.write y equipo de cuidado)
+      description: >-
+        SOFA (Vincent et al., 1996) o APACHE II (Knaus et al., 1985), en atenciones abiertas de urgencias u
+        hospitalización. El cliente envía los valores medidos; el puntaje de cada componente y el total los
+        calcula el servidor y quedan con la versión de la tabla. En APACHE II la edad sale de la fecha de
+        nacimiento del paciente en la fecha de la medición. Una corrección envía supersedes y correction_reason.
+      operationId: createAssessment
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssessmentInput" }
+      responses:
+        "201":
+          description: Escala registrada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Assessment" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    get:
+      tags: [Historia clínica]
+      summary: Escalas de riesgo de la atención, de la más reciente a la más antigua
+      operationId: listAssessments
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Escalas
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Assessment" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /v1/encounters/{id}/kardex:
     get:
       tags: [Historia clínica]
@@ -3045,6 +3092,79 @@ components:
                   - type: "null"
                   - $ref: "#/components/schemas/Administration"
               corrections: { type: integer }
+    SOFAInput:
+      type: object
+      additionalProperties: false
+      description: Valores más alterados del periodo. Vasopresores en µg/kg/min, administrados por al menos una hora.
+      required: [pao2_mmhg, fio2, respiratory_support, platelets_k_ul, bilirubin_mg_dl, map_mmhg, gcs, creatinine_mg_dl]
+      properties:
+        pao2_mmhg: { type: number }
+        fio2: { type: number, minimum: 0.21, maximum: 1 }
+        respiratory_support: { type: boolean }
+        platelets_k_ul: { type: number }
+        bilirubin_mg_dl: { type: number }
+        map_mmhg: { type: number }
+        dopamine_ug_kg_min: { type: number }
+        dobutamine_ug_kg_min: { type: number }
+        epinephrine_ug_kg_min: { type: number }
+        norepinephrine_ug_kg_min: { type: number }
+        gcs: { type: integer, minimum: 3, maximum: 15 }
+        creatinine_mg_dl: { type: number }
+        urine_output_ml_day: { type: [number, "null"] }
+    ApacheIIInput:
+      type: object
+      additionalProperties: false
+      description: >-
+        Peores valores de las primeras 24 horas en la UCI. Con FiO2 de 0,5 o más se envía aado2_mmhg; si no,
+        pao2_mmhg. pH arterial, o bicarbonato si no hay gases (uno solo).
+      required: [temperature_c, map_mmhg, heart_rate, respiratory_rate, fio2, sodium_mmol_l, potassium_mmol_l, creatinine_mg_dl, acute_renal_failure, hematocrit_pct, wbc_k_ul, gcs, chronic_health]
+      properties:
+        temperature_c: { type: number }
+        map_mmhg: { type: number }
+        heart_rate: { type: number }
+        respiratory_rate: { type: number }
+        fio2: { type: number, minimum: 0.21, maximum: 1 }
+        pao2_mmhg: { type: [number, "null"] }
+        aado2_mmhg: { type: [number, "null"] }
+        arterial_ph: { type: [number, "null"] }
+        hco3_mmol_l: { type: [number, "null"] }
+        sodium_mmol_l: { type: number }
+        potassium_mmol_l: { type: number }
+        creatinine_mg_dl: { type: number }
+        acute_renal_failure: { type: boolean }
+        hematocrit_pct: { type: number }
+        wbc_k_ul: { type: number }
+        gcs: { type: integer, minimum: 3, maximum: 15 }
+        chronic_health: { type: string, enum: [none, nonoperative, elective] }
+    AssessmentInput:
+      type: object
+      additionalProperties: false
+      required: [scale, measured_at]
+      properties:
+        scale: { type: string, enum: [sofa, apache2] }
+        measured_at: { type: string, format: date-time }
+        sofa: { $ref: "#/components/schemas/SOFAInput" }
+        apache2: { $ref: "#/components/schemas/ApacheIIInput" }
+        supersedes: { type: [string, "null"], format: uuid }
+        correction_reason: { type: [string, "null"], minLength: 10, maxLength: 500 }
+    Assessment:
+      type: object
+      required: [id, encounter_id, scale, version, measured_at, inputs, components, total, recorded_by, recorded_by_name, recorded_at, supersedes, correction_reason, superseded_by]
+      properties:
+        id: { type: string, format: uuid }
+        encounter_id: { type: string, format: uuid }
+        scale: { type: string, enum: [sofa, apache2] }
+        version: { type: string, description: "Tabla usada: vincent-1996 o knaus-1985" }
+        measured_at: { type: string, format: date-time }
+        inputs: { type: object, additionalProperties: true }
+        components: { type: object, additionalProperties: { type: integer } }
+        total: { type: integer }
+        recorded_by: { type: string, format: uuid }
+        recorded_by_name: { type: string }
+        recorded_at: { type: string, format: date-time }
+        supersedes: { type: [string, "null"], format: uuid }
+        correction_reason: { type: [string, "null"] }
+        superseded_by: { type: [string, "null"], format: uuid }
     Prescription:
       type: object
       required: [id, encounter_id, patient_id, patient_name, patient_document, site_name, author_id, prescriber_name, prescriber_rethus, user_type, diagnosis_code, valid_until, notes, created_at, items, cancellation]

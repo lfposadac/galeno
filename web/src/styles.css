@@ -411,3 +411,17 @@ table.numbers tfoot th, table.numbers tfoot td { font-weight: 700; border-top: 2
 .epicrisis-sections dd { margin: 0.2rem 0 0; white-space: pre-wrap; }
 .epicrisis h2 { font-size: 1rem; margin: 1rem 0 0.25rem; }
 .note .discharge { margin: 0.5rem 0; }
+
+/* Escalas de riesgo */
+.scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem; margin-top: 0.75rem; }
+.score { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem 1rem; }
+.score-total { margin: 0.25rem 0; font-size: 0.95rem; }
+.score-total strong { font-size: 2rem; font-variant-numeric: tabular-nums; line-height: 1; margin-right: 0.25rem; }
+.score-parts { width: 100%; border-collapse: collapse; margin: 0.5rem 0; font-size: 0.9rem; }
+.score-parts th, .score-parts td { background: none; border: 0; padding: 0.2rem 0; font-size: 0.9rem; color: var(--ink); }
+.score-parts th { text-align: left; font-weight: 400; text-transform: none; letter-spacing: normal; }
+.score-parts td { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.score-parts tr.zero th, .score-parts tr.zero td { color: var(--muted); font-weight: 400; }
+.score-parts tr { border-top: 1px solid var(--line); }
+.score-form { margin: 0.75rem 0; padding: 0.75rem; background: var(--wash); border-radius: var(--radius); }
+.score-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0 1rem; }

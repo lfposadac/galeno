@@ -1,5 +1,7 @@
 // Personal y pacientes ficticios de la demo (AGENTS.md, regla 1: ningún dato
 // real, ni anonimizado). Documentos inventados en rangos que no se asignan.
+import { apache, sofa, type ApacheIn, type SofaIn } from './scores'
+import { ageAt } from './epicrisis'
 import { addDays, bogota, bogotaDay, type Appointment, type Block, type ClinicService, type Room } from './scheduling'
 import { unitsInWords } from './orders'
 import type { Assignment, DemoApi, Encounter, Note, Patient, Payer, Role, Store, User } from './server'
@@ -271,6 +273,20 @@ export function seed(db: Store, api: DemoApi) {
   }
   // Números de ingreso en el orden en que se abrieron, como los asigna el servidor.
   for (const e of [...db.encounters].sort((a, b) => a.opened_at.localeCompare(b.opened_at))) e.admission_number = db.nextAdmission(e.site_id, e.opened_at)
+  // Escalas de su paso por cuidado intensivo: APACHE II al ingreso y SOFA diaria.
+  const sofaIn = (gcs: number, nor: number, plt: number, pf: number): SofaIn => ({ pao2_mmhg: pf * 0.4, fio2: 0.4, respiratory_support: pf < 250,
+    platelets_k_ul: plt, bilirubin_mg_dl: 1.1, map_mmhg: 68, norepinephrine_ug_kg_min: nor, gcs, creatinine_mg_dl: 1.3, urine_output_ml_day: 1400 })
+  const assess = (scale: 'sofa' | 'apache2', inputs: SofaIn | ApacheIn, h: number) => {
+    const at = ago(h)
+    const [components, total] = scale === 'sofa' ? sofa(inputs as SofaIn) : apache(inputs as ApacheIn, ageAt(esteban.birth_date, at))
+    db.assessments.push({ id: db.id(), encounter_id: hospEsteban.id, scale, version: scale === 'sofa' ? 'vincent-1996' : 'knaus-1985', measured_at: at,
+      inputs: inputs as Record<string, unknown>, components, total, recorded_by: ana.id, recorded_at: ago(h - 0.3), supersedes: null, correction_reason: null })
+  }
+  assess('apache2', { temperature_c: 38.7, map_mmhg: 66, heart_rate: 118, respiratory_rate: 24, fio2: 0.4, pao2_mmhg: 68, arterial_ph: 7.31,
+    sodium_mmol_l: 133, potassium_mmol_l: 3.6, creatinine_mg_dl: 1.3, acute_renal_failure: false, hematocrit_pct: 34, wbc_k_ul: 16.2, gcs: 13,
+    chronic_health: 'none' }, 48)
+  assess('sofa', sofaIn(13, 0.06, 140, 210), 47.5)
+  assess('sofa', sofaIn(15, 0, 165, 320), 23.5)
   note(hospEsteban, ana, 'consultation', {
     reason: 'Dolor de cabeza intenso y vómito', current_illness: 'Cefalea holocraneana de dos días, peor en la mañana, con dos vómitos.',
     history: 'Migraña desde la adolescencia.', review_of_systems: 'Sin fiebre, sin alteraciones visuales.',
