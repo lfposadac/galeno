@@ -1534,6 +1534,184 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/surgery-rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Salas de cirugía de la sede (patients.read) */
+        get: operations["listSurgeryRooms"];
+        put?: never;
+        /** Crea una sala de cirugía (admissions.manage) */
+        post: operations["createSurgeryRoom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/surgeries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tablero de cirugías de un día de la sede, sin descripción ni anestesia (patients.read) */
+        get: operations["surgeryBoard"];
+        put?: never;
+        /**
+         * Programa una cirugía en una atención abierta (admissions.manage)
+         * @description La sala no se cruza con otra cirugía (409), ni el cirujano o el anestesiólogo con otra suya. Lleva un cirujano y a lo sumo un anestesiólogo; quien no esté en el equipo de la atención entra a él.
+         */
+        post: operations["scheduleSurgery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/surgeries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cirugía con su descripción y anestesia vigentes, con las reglas de lectura de la historia */
+        get: operations["getSurgery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/surgeries/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marca la entrada a sala (clinical.write y equipo quirúrgico) */
+        post: operations["startSurgery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/surgeries/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancela una cirugía programada con su motivo (admisiones o el cirujano) */
+        post: operations["cancelSurgery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/surgeries/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Termina la cirugía con la descripción quirúrgica (el cirujano) */
+        post: operations["completeSurgery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/surgeries/{id}/description": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Corrige la descripción quirúrgica vigente con su motivo (el cirujano) */
+        post: operations["correctSurgeryDescription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/surgeries/{id}/anesthesia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registro de anestesia o su corrección (el anestesiólogo) */
+        post: operations["recordAnesthesia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/encounters/{id}/surgeries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cirugías de la atención, con las reglas de lectura de la historia */
+        get: operations["encounterSurgeries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/surgery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ocupación de salas y productividad de cirujanos, sin datos de pacientes (reports.aggregate)
+         * @description Ocupación: minutos en sala de las cirugías cumplidas sobre los minutos de funcionamiento de cada sala (horas por día por días del periodo, hasta hoy). Inicio puntual: entrada a sala hasta 15 minutos después de la hora programada.
+         */
+        get: operations["surgeryReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/encounters/{id}/kardex": {
         parameters: {
             query?: never;
@@ -1915,6 +2093,9 @@ export interface components {
             /** @description Registro en ReTHUS */
             rethus?: string | null;
             specialty?: string | null;
+            /** @enum {string|null} */
+            document_type?: "CC" | "CE" | "PA" | "PE" | "PT" | "DE" | "CD" | null;
+            document_number?: string | null;
         };
         Practitioner: components["schemas"]["PractitionerInput"] & {
             /** Format: uuid */
@@ -2260,6 +2441,8 @@ export interface components {
             admission_diagnoses: components["schemas"]["Diagnosis"][];
             note: components["schemas"]["Note"];
             author_rethus: string | null;
+            /** @description Tipo y número del documento de quien firma */
+            author_document: string | null;
         };
         CatalogCode: {
             code: string;
@@ -2593,6 +2776,207 @@ export interface components {
             missing: number;
             /** Format: date-time */
             updated_at: string;
+        };
+        SurgeryRoomInput: {
+            code: string;
+            name: string;
+            /** @description Horas de funcionamiento por día (12 por omisión) */
+            hours_per_day?: number;
+        };
+        SurgeryRoom: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            hours_per_day: number;
+            active: boolean;
+        };
+        SurgeryTeamMember: {
+            /** Format: uuid */
+            user_id: string;
+            full_name?: string;
+            /** @enum {string} */
+            role: "surgeon" | "assistant" | "anesthesiologist" | "instrument" | "circulating";
+            document?: string | null;
+            rethus?: string | null;
+        };
+        SurgeryScheduleInput: {
+            /** Format: uuid */
+            encounter_id: string;
+            /** Format: uuid */
+            room_id: string;
+            /** @enum {string} */
+            priority: "elective" | "urgent" | "emergency";
+            /** Format: date-time */
+            scheduled_start: string;
+            duration_minutes: number;
+            /** @description CIE-10 */
+            pre_diagnosis: string;
+            procedures: string[];
+            team: components["schemas"]["SurgeryTeamMember"][];
+        };
+        SurgeryProcedure: {
+            line: number;
+            code: string;
+            description: string;
+            version: string;
+        };
+        Surgery: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            encounter_id: string;
+            /** Format: uuid */
+            patient_id: string;
+            patient_name: string;
+            patient_document: string;
+            /** Format: uuid */
+            room_id: string;
+            room_code: string;
+            /** @enum {string} */
+            priority: "elective" | "urgent" | "emergency";
+            /** Format: date-time */
+            scheduled_start: string;
+            /** Format: date-time */
+            scheduled_end: string;
+            pre_diagnosis: string;
+            /** @enum {string} */
+            status: "scheduled" | "in_progress" | "completed" | "cancelled";
+            /** Format: date-time */
+            started_at: string | null;
+            /** Format: date-time */
+            ended_at: string | null;
+            /** Format: date-time */
+            cancelled_at: string | null;
+            cancel_reason: string | null;
+            procedures: components["schemas"]["SurgeryProcedure"][] | null;
+            team: components["schemas"]["SurgeryTeamMember"][] | null;
+        };
+        SurgeryDescriptionInput: {
+            /** Format: date-time */
+            ended_at: string;
+            description: string;
+            findings: string;
+            complications?: string | null;
+            /** @description Dispositivos médicos usados */
+            devices?: string | null;
+            /** @description Medicamentos no anestésicos */
+            medications?: string | null;
+            specimens: number;
+            specimens_note?: string | null;
+            /** @description CIE-10 */
+            post_diagnosis: string;
+            /** @description Nota aclaratoria del cirujano */
+            note?: string | null;
+            /** @enum {string} */
+            condition: "alive" | "dead";
+            /** Format: uuid */
+            supersedes?: string | null;
+            correction_reason?: string | null;
+        };
+        SurgeryDescription: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            ended_at: string;
+            description: string;
+            findings: string;
+            complications: string | null;
+            devices: string | null;
+            medications: string | null;
+            specimens: number;
+            specimens_note: string | null;
+            post_diagnosis: string;
+            note: string | null;
+            /** @enum {string} */
+            condition: "alive" | "dead";
+            /** Format: uuid */
+            recorded_by: string;
+            recorded_by_name: string;
+            /** Format: date-time */
+            recorded_at: string;
+            /** Format: uuid */
+            supersedes: string | null;
+            correction_reason: string | null;
+        };
+        AnesthesiaInput: {
+            /** @enum {string} */
+            technique: "local" | "regional" | "general";
+            asa_class?: number | null;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            ended_at: string;
+            /** @description Con su denominación común */
+            medications: string;
+            complications?: string | null;
+            /** @enum {string} */
+            condition: "alive" | "dead";
+            /** Format: uuid */
+            supersedes?: string | null;
+            correction_reason?: string | null;
+        };
+        AnesthesiaRecord: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            technique: "local" | "regional" | "general";
+            asa_class: number | null;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            ended_at: string;
+            medications: string;
+            complications: string | null;
+            /** @enum {string} */
+            condition: "alive" | "dead";
+            /** Format: uuid */
+            recorded_by: string;
+            recorded_by_name: string;
+            /** Format: date-time */
+            recorded_at: string;
+            /** Format: uuid */
+            supersedes: string | null;
+            correction_reason: string | null;
+        };
+        SurgeryDetail: components["schemas"]["Surgery"] & {
+            /** Format: date */
+            patient_birth_date: string;
+            patient_sex: string;
+            description: components["schemas"]["SurgeryDescription"] | null;
+            anesthesia: components["schemas"]["AnesthesiaRecord"] | null;
+        };
+        SurgeryReport: {
+            /** Format: uuid */
+            site_id: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            cancellation_rate: number | null;
+            rooms: {
+                /** Format: uuid */
+                room_id: string;
+                code: string;
+                name: string;
+                scheduled: number;
+                completed: number;
+                cancelled: number;
+                used_minutes: number;
+                available_minutes: number;
+                occupancy: number;
+                on_time_starts: number | null;
+            }[];
+            surgeons: {
+                /** Format: uuid */
+                user_id: string;
+                full_name: string;
+                completed: number;
+                cancelled: number;
+                minutes: number;
+            }[];
         };
         Prescription: {
             /** Format: uuid */
@@ -5923,6 +6307,369 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    listSurgeryRooms: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurgeryRoom"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    createSurgeryRoom: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurgeryRoomInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurgeryRoom"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    surgeryBoard: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Surgery"][];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    scheduleSurgery: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurgeryScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Surgery"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    getSurgery: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurgeryDetail"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    startSurgery: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Surgery"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    cancelSurgery: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Surgery"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    completeSurgery: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurgeryDescriptionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Surgery"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    correctSurgeryDescription: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurgeryDescriptionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurgeryDescription"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    recordAnesthesia: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnesthesiaInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnesthesiaRecord"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    encounterSurgeries: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Surgery"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    surgeryReport: {
+        parameters: {
+            query: {
+                site_id: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Indicadores */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurgeryReport"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     kardex: {

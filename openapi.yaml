@@ -74,6 +74,13 @@ tags:
       con las listas de códigos del Formulario Único de Reclamación de la ADRES (Circular
       ADRES 3 de 2026). Con vehículo asegurado se reclama a la aseguradora SOAT; en los demás
       casos, a la ADRES. Solo admisiones: incluye datos personales de terceros.
+  - name: Cirugía
+    description: |
+      Salas, programación con su equipo (cirujano, ayudantes, anestesiólogo, instrumentación,
+      circulante), estados (programada, en sala, cumplida, cancelada con motivo), descripción
+      quirúrgica y registro de anestesia con los datos del anexo técnico 1 de la Resolución 2284
+      de 2023 (sustituido por la Resolución 1885 de 2024, numerales 4 y 5), e indicadores de
+      ocupación de salas y productividad. El equipo quirúrgico entra al equipo de la atención.
   - name: Historia clínica
     description: |
       Notas por atención con diagnósticos CIE-10. Una nota se escribe en
@@ -2293,6 +2300,264 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /v1/surgery-rooms:
+    get:
+      tags: [Cirugía]
+      summary: Salas de cirugía de la sede (patients.read)
+      operationId: listSurgeryRooms
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SurgeryRoom" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Cirugía]
+      summary: Crea una sala de cirugía (admissions.manage)
+      operationId: createSurgeryRoom
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SurgeryRoomInput" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SurgeryRoom" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/surgeries:
+    get:
+      tags: [Cirugía]
+      summary: Tablero de cirugías de un día de la sede, sin descripción ni anestesia (patients.read)
+      operationId: surgeryBoard
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Surgery" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "400": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Cirugía]
+      summary: Programa una cirugía en una atención abierta (admissions.manage)
+      description: >-
+        La sala no se cruza con otra cirugía (409), ni el cirujano o el anestesiólogo con otra suya. Lleva un cirujano y a lo sumo un anestesiólogo; quien no esté en el equipo de la atención entra a él.
+      operationId: scheduleSurgery
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SurgeryScheduleInput" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Surgery" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/surgeries/{id}:
+    get:
+      tags: [Cirugía]
+      summary: Cirugía con su descripción y anestesia vigentes, con las reglas de lectura de la historia
+      operationId: getSurgery
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SurgeryDetail" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/surgeries/{id}/start:
+    post:
+      tags: [Cirugía]
+      summary: Marca la entrada a sala (clinical.write y equipo quirúrgico)
+      operationId: startSurgery
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Surgery" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/surgeries/{id}/cancel:
+    post:
+      tags: [Cirugía]
+      summary: Cancela una cirugía programada con su motivo (admisiones o el cirujano)
+      operationId: cancelSurgery
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CancelInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Surgery" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/surgeries/{id}/complete:
+    post:
+      tags: [Cirugía]
+      summary: Termina la cirugía con la descripción quirúrgica (el cirujano)
+      operationId: completeSurgery
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SurgeryDescriptionInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Surgery" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/surgeries/{id}/description:
+    post:
+      tags: [Cirugía]
+      summary: Corrige la descripción quirúrgica vigente con su motivo (el cirujano)
+      operationId: correctSurgeryDescription
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SurgeryDescriptionInput" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SurgeryDescription" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/surgeries/{id}/anesthesia:
+    post:
+      tags: [Cirugía]
+      summary: Registro de anestesia o su corrección (el anestesiólogo)
+      operationId: recordAnesthesia
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AnesthesiaInput" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnesthesiaRecord" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/encounters/{id}/surgeries:
+    get:
+      tags: [Cirugía]
+      summary: Cirugías de la atención, con las reglas de lectura de la historia
+      operationId: encounterSurgeries
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Surgery" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/reports/surgery:
+    get:
+      tags: [Cirugía]
+      summary: Ocupación de salas y productividad de cirujanos, sin datos de pacientes (reports.aggregate)
+      description: >-
+        Ocupación: minutos en sala de las cirugías cumplidas sobre los minutos de funcionamiento de cada sala
+        (horas por día por días del periodo, hasta hoy). Inicio puntual: entrada a sala hasta 15 minutos después
+        de la hora programada.
+      operationId: surgeryReport
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: site_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: Indicadores
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SurgeryReport" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /v1/encounters/{id}/kardex:
     get:
       tags: [Historia clínica]
@@ -2689,6 +2954,8 @@ components:
         profession: { type: string, enum: [medicine, nursing, nursing_assistant, bacteriology, pharmaceutical_chemistry, pharmacy_regent, other] }
         rethus: { type: [string, "null"], description: Registro en ReTHUS }
         specialty: { type: [string, "null"] }
+        document_type: { type: [string, "null"], enum: [CC, CE, PA, PE, PT, DE, CD, null] }
+        document_number: { type: [string, "null"] }
     Practitioner:
       allOf:
         - $ref: "#/components/schemas/PractitionerInput"
@@ -3002,7 +3269,7 @@ components:
         incapacity_days: { type: [integer, "null"], minimum: 1, maximum: 180 }
     EpicrisisDoc:
       type: object
-      required: [encounter_id, admission_number, scope, service, opened_at, closed_at, patient, admission_diagnoses, note, author_rethus]
+      required: [encounter_id, admission_number, scope, service, opened_at, closed_at, patient, admission_diagnoses, note, author_rethus, author_document]
       properties:
         encounter_id: { type: string, format: uuid }
         admission_number: { type: [string, "null"] }
@@ -3022,6 +3289,7 @@ components:
         admission_diagnoses: { type: array, items: { $ref: "#/components/schemas/Diagnosis" } }
         note: { $ref: "#/components/schemas/Note" }
         author_rethus: { type: [string, "null"] }
+        author_document: { type: [string, "null"], description: Tipo y número del documento de quien firma }
     CatalogCode:
       type: object
       required: [code, description, version]
@@ -3341,6 +3609,192 @@ components:
         payer: { type: string, enum: [soat, adres] }
         missing: { type: integer }
         updated_at: { type: string, format: date-time }
+    SurgeryRoomInput:
+      type: object
+      additionalProperties: false
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        hours_per_day: { type: integer, minimum: 1, maximum: 24, description: Horas de funcionamiento por día (12 por omisión) }
+    SurgeryRoom:
+      type: object
+      required: [id, code, name, hours_per_day, active]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        hours_per_day: { type: integer }
+        active: { type: boolean }
+    SurgeryTeamMember:
+      type: object
+      additionalProperties: false
+      required: [user_id, role]
+      properties:
+        user_id: { type: string, format: uuid }
+        full_name: { type: string }
+        role: { type: string, enum: [surgeon, assistant, anesthesiologist, instrument, circulating] }
+        document: { type: [string, "null"] }
+        rethus: { type: [string, "null"] }
+    SurgeryScheduleInput:
+      type: object
+      additionalProperties: false
+      required: [encounter_id, room_id, priority, scheduled_start, duration_minutes, pre_diagnosis, procedures, team]
+      properties:
+        encounter_id: { type: string, format: uuid }
+        room_id: { type: string, format: uuid }
+        priority: { type: string, enum: [elective, urgent, emergency] }
+        scheduled_start: { type: string, format: date-time }
+        duration_minutes: { type: integer, minimum: 15, maximum: 1440 }
+        pre_diagnosis: { type: string, description: CIE-10 }
+        procedures: { type: array, minItems: 1, maxItems: 10, items: { type: string, description: CUPS } }
+        team: { type: array, items: { $ref: "#/components/schemas/SurgeryTeamMember" } }
+    SurgeryProcedure:
+      type: object
+      required: [line, code, description, version]
+      properties:
+        line: { type: integer }
+        code: { type: string }
+        description: { type: string }
+        version: { type: string }
+    Surgery:
+      type: object
+      required: [id, encounter_id, patient_id, patient_name, patient_document, room_id, room_code, priority, scheduled_start, scheduled_end, pre_diagnosis, status, started_at, ended_at, cancelled_at, cancel_reason, procedures, team]
+      properties:
+        id: { type: string, format: uuid }
+        encounter_id: { type: string, format: uuid }
+        patient_id: { type: string, format: uuid }
+        patient_name: { type: string }
+        patient_document: { type: string }
+        room_id: { type: string, format: uuid }
+        room_code: { type: string }
+        priority: { type: string, enum: [elective, urgent, emergency] }
+        scheduled_start: { type: string, format: date-time }
+        scheduled_end: { type: string, format: date-time }
+        pre_diagnosis: { type: string }
+        status: { type: string, enum: [scheduled, in_progress, completed, cancelled] }
+        started_at: { type: [string, "null"], format: date-time }
+        ended_at: { type: [string, "null"], format: date-time }
+        cancelled_at: { type: [string, "null"], format: date-time }
+        cancel_reason: { type: [string, "null"] }
+        procedures: { type: [array, "null"], items: { $ref: "#/components/schemas/SurgeryProcedure" } }
+        team: { type: [array, "null"], items: { $ref: "#/components/schemas/SurgeryTeamMember" } }
+    SurgeryDescriptionInput:
+      type: object
+      additionalProperties: false
+      required: [ended_at, description, findings, specimens, post_diagnosis, condition]
+      properties:
+        ended_at: { type: string, format: date-time }
+        description: { type: string, minLength: 20, maxLength: 10000 }
+        findings: { type: string }
+        complications: { type: [string, "null"] }
+        devices: { type: [string, "null"], description: Dispositivos médicos usados, incluido el material de osteosíntesis }
+        medications: { type: [string, "null"], description: Medicamentos no anestésicos, con su denominación común }
+        specimens: { type: integer, minimum: 0, maximum: 50 }
+        specimens_note: { type: [string, "null"] }
+        post_diagnosis: { type: string, description: CIE-10 }
+        note: { type: [string, "null"], description: Nota aclaratoria del cirujano }
+        condition: { type: string, enum: [alive, dead] }
+        supersedes: { type: [string, "null"], format: uuid }
+        correction_reason: { type: [string, "null"] }
+    SurgeryDescription:
+      type: object
+      required: [id, started_at, ended_at, description, findings, complications, devices, medications, specimens, specimens_note, post_diagnosis, note, condition, recorded_by, recorded_by_name, recorded_at, supersedes, correction_reason]
+      properties:
+        id: { type: string, format: uuid }
+        started_at: { type: string, format: date-time }
+        ended_at: { type: string, format: date-time }
+        description: { type: string }
+        findings: { type: string }
+        complications: { type: [string, "null"] }
+        devices: { type: [string, "null"] }
+        medications: { type: [string, "null"] }
+        specimens: { type: integer }
+        specimens_note: { type: [string, "null"] }
+        post_diagnosis: { type: string }
+        note: { type: [string, "null"] }
+        condition: { type: string, enum: [alive, dead] }
+        recorded_by: { type: string, format: uuid }
+        recorded_by_name: { type: string }
+        recorded_at: { type: string, format: date-time }
+        supersedes: { type: [string, "null"], format: uuid }
+        correction_reason: { type: [string, "null"] }
+    AnesthesiaInput:
+      type: object
+      additionalProperties: false
+      required: [technique, started_at, ended_at, medications, condition]
+      properties:
+        technique: { type: string, enum: [local, regional, general] }
+        asa_class: { type: [integer, "null"], minimum: 1, maximum: 6 }
+        started_at: { type: string, format: date-time }
+        ended_at: { type: string, format: date-time }
+        medications: { type: string, description: Con su denominación común, incluidos los hemoderivados }
+        complications: { type: [string, "null"] }
+        condition: { type: string, enum: [alive, dead] }
+        supersedes: { type: [string, "null"], format: uuid }
+        correction_reason: { type: [string, "null"] }
+    AnesthesiaRecord:
+      type: object
+      required: [id, technique, asa_class, started_at, ended_at, medications, complications, condition, recorded_by, recorded_by_name, recorded_at, supersedes, correction_reason]
+      properties:
+        id: { type: string, format: uuid }
+        technique: { type: string, enum: [local, regional, general] }
+        asa_class: { type: [integer, "null"] }
+        started_at: { type: string, format: date-time }
+        ended_at: { type: string, format: date-time }
+        medications: { type: string }
+        complications: { type: [string, "null"] }
+        condition: { type: string, enum: [alive, dead] }
+        recorded_by: { type: string, format: uuid }
+        recorded_by_name: { type: string }
+        recorded_at: { type: string, format: date-time }
+        supersedes: { type: [string, "null"], format: uuid }
+        correction_reason: { type: [string, "null"] }
+    SurgeryDetail:
+      allOf:
+        - $ref: "#/components/schemas/Surgery"
+        - type: object
+          required: [patient_birth_date, patient_sex, description, anesthesia]
+          properties:
+            patient_birth_date: { type: string, format: date }
+            patient_sex: { type: string }
+            description: { oneOf: [{ $ref: "#/components/schemas/SurgeryDescription" }, { type: "null" }] }
+            anesthesia: { oneOf: [{ $ref: "#/components/schemas/AnesthesiaRecord" }, { type: "null" }] }
+    SurgeryReport:
+      type: object
+      required: [site_id, from, to, rooms, surgeons, cancellation_rate]
+      properties:
+        site_id: { type: string, format: uuid }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        cancellation_rate: { type: [number, "null"] }
+        rooms:
+          type: array
+          items:
+            type: object
+            required: [room_id, code, name, scheduled, completed, cancelled, used_minutes, available_minutes, occupancy, on_time_starts]
+            properties:
+              room_id: { type: string, format: uuid }
+              code: { type: string }
+              name: { type: string }
+              scheduled: { type: integer }
+              completed: { type: integer }
+              cancelled: { type: integer }
+              used_minutes: { type: integer }
+              available_minutes: { type: integer }
+              occupancy: { type: number }
+              on_time_starts: { type: [number, "null"] }
+        surgeons:
+          type: array
+          items:
+            type: object
+            required: [user_id, full_name, completed, cancelled, minutes]
+            properties:
+              user_id: { type: string, format: uuid }
+              full_name: { type: string }
+              completed: { type: integer }
+              cancelled: { type: integer }
+              minutes: { type: integer }
     Prescription:
       type: object
       required: [id, encounter_id, patient_id, patient_name, patient_document, site_name, author_id, prescriber_name, prescriber_rethus, user_type, diagnosis_code, valid_until, notes, created_at, items, cancellation]

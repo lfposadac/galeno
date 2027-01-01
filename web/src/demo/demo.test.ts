@@ -453,4 +453,49 @@ describe('la API de la demo de Galeno', () => {
     const doctor = await signIn('medica@clinica.example')
     expect((await call('GET', '/v1/accidents', doctor)).status).toBe(403)
   })
+
+  it('cirugía: tablero, equipo, entrada a sala, descripción, anestesia e indicadores', async () => {
+    const doctor = await signIn('medica@clinica.example')
+    const adm = await signIn('admisiones@clinica.example')
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
+    type G = { id: string; status: string; team: { user_id: string; role: string }[]; encounter_id: string; room_id: string; scheduled_end: string }
+    // Las cirugías de la semilla caen hoy o, cerca de la medianoche, el día anterior o el siguiente.
+    const days = [-1, 0, 1].map((d) => new Date(Date.now() + d * 86400_000).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }))
+    const boards = await Promise.all(days.map((d) => call<G[]>('GET', `/v1/surgeries?date=${d}`, doctor)))
+    expect(boards.every((b) => b.status === 200)).toBe(true)
+    const all = boards.flatMap((b) => b.data)
+    const mine = all.find((g) => g.status === 'scheduled')!
+    const running = all.find((g) => g.status === 'in_progress')!
+    // La médica es anestesióloga en la que está en sala: registra la anestesia, no la descripción.
+    const now = new Date().toISOString()
+    const anes = { technique: 'regional', asa_class: 3, started_at: new Date(Date.now() - 30 * 60_000).toISOString(), ended_at: now,
+      medications: 'Bupivacaína pesada 12 mg intratecal', condition: 'alive' }
+    expect((await call('POST', `/v1/surgeries/${running.id}/anesthesia`, { ...doctor, body: anes })).status).toBe(201)
+    expect((await call('POST', `/v1/surgeries/${running.id}/anesthesia`, { ...doctor, body: anes })).status).toBe(409)
+    expect((await call('POST', `/v1/surgeries/${running.id}/complete`, { ...doctor, body: { ended_at: now } })).status).toBe(403)
+    // En la suya es cirujana: entra a sala y la termina con la descripción.
+    expect((await call('POST', `/v1/surgeries/${mine.id}/complete`, { ...doctor, body: {} })).status).toBe(409)
+    expect((await call('POST', `/v1/surgeries/${mine.id}/start`, doctor)).status).toBe(200)
+    const desc = { ended_at: new Date(Date.now() + 1000).toISOString(), description: 'Colecistectomía por laparoscopia con cuatro puertos sin incidentes',
+      findings: 'Vesícula con múltiples cálculos', specimens: 1, specimens_note: 'Vesícula biliar', post_diagnosis: 'K802', condition: 'alive' }
+    await new Promise((r) => setTimeout(r, 1100))
+    expect((await call('POST', `/v1/surgeries/${mine.id}/complete`, { ...doctor, body: { ...desc, specimens: 0 } })).status).toBe(400)
+    const done = await call<G>('POST', `/v1/surgeries/${mine.id}/complete`, { ...doctor, body: { ...desc, ended_at: new Date().toISOString() } })
+    expect(done.status).toBe(200)
+    expect(done.data.status).toBe('completed')
+    type D = { description: { id: string; findings: string } | null; anesthesia: unknown }
+    const detail = await call<D>('GET', `/v1/surgeries/${mine.id}`, doctor)
+    expect(detail.data.description?.findings).toBe('Vesícula con múltiples cálculos')
+    // La sala no se cruza y un médico sin cuidado no lee.
+    const clash = await call('POST', '/v1/surgeries', { ...adm, body: { encounter_id: running.encounter_id, room_id: running.room_id, priority: 'urgent',
+      scheduled_start: new Date(Date.now() + 10 * 60_000).toISOString(), duration_minutes: 30, pre_diagnosis: 'S720', procedures: ['793501'],
+      team: [{ user_id: running.team.find((m) => m.role === 'surgeon')!.user_id, role: 'surgeon' }] } })
+    expect(clash.status).toBe(409)
+    const boss = await signIn('gerencia@clinica.example')
+    const me = await call<{ sites: { id: string }[] }>('GET', '/v1/me', boss)
+    const site = me.data.sites?.[0]?.id ?? boss.site
+    const report = await call<{ rooms: { completed: number }[] }>('GET', `/v1/reports/surgery?site_id=${site}&from=${days[0]}&to=${today}`, boss)
+    expect(report.status).toBe(200)
+    expect(report.data.rooms.reduce((s, r) => s + r.completed, 0)).toBeGreaterThanOrEqual(1)
+  })
 })

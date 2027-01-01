@@ -12,6 +12,13 @@ export const CUPS: [string, string][] = [
   ['907106', 'Uroanálisis'],
   ['871121', 'Radiografía de tórax (PA o AP y lateral, decúbito lateral, oblicuas o lateral)'],
   ['895100', 'Electrocardiograma de ritmo o de superficie'],
+  // Procedimientos quirúrgicos de muestra (migración 0021).
+  ['470101', 'Apendicectomía por laparotomía'],
+  ['472101', 'Apendicectomía por laparoscopia'],
+  ['512301', 'Colecistectomía por laparoscopia'],
+  ['530101', 'Herniorrafia inguinal unilateral'],
+  ['740101', 'Cesárea segmentaria transperitoneal'],
+  ['793501', 'Reducción abierta de fractura de fémur con fijación interna'],
 ]
 
 export const MEDICATIONS: { code: string; dci: string; concentration: string; form: string }[] = [

@@ -15,6 +15,7 @@ import { TriagePanel } from './triage'
 import { BedPanel } from '../inpatient/BedPanel'
 import { KardexPanel } from '../records/KardexPanel'
 import { ScoresPanel } from '../records/ScoresPanel'
+import { SurgeriesPanel } from '../surgery/SurgeriesPanel'
 
 const teamRoles = ['consultant', 'nursing', 'support'] as const
 
@@ -149,6 +150,7 @@ export function EncounterPage() {
                 onEdit={() => setEditor({ kind: 'draft', note: n })} onAmend={() => setEditor({ kind: 'amend', note: n })} />
             ))
           )}
+          {can('clinical.read') && <SurgeriesPanel encounterId={id} />}
           {discharges && can('clinical.read') && (
             <ScoresPanel encounterId={id} writable={open && inTeam && can('clinical.write')} />
           )}

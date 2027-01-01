@@ -10,8 +10,9 @@ import { kardex, type DemoAdministration } from './kardex'
 import { EPICRISIS_SECTIONS, ageAt, checkDischarge, closeBlocked, epicrisisMissing } from './epicrisis'
 import { apache, sofa, validateApache, validateSofa, type ApacheIn, type SofaIn } from './scores'
 import { FUR_CODES, FUR_VERSION, missingOf, payerOf, validateAccident, type AccidentInput } from './accidents'
+import { surgery, type DemoAnesthesia, type DemoDescription, type DemoRoom, type DemoSurgery } from './surgery'
 import { discharge, inpatient, type DemoBed, type DemoStay, type DemoWard } from './inpatient'
-import { orders, type DemoOrder, type DemoPrescription } from './orders'
+import { CUPS, orders, type DemoOrder, type DemoPrescription } from './orders'
 import { seed } from './seed'
 import { fillTemplate, TEMPLATES } from './templates'
 
@@ -217,6 +218,11 @@ export const ICD10: [string, string][] = [
   ['J069', 'Infección aguda de las vías respiratorias superiores, no especificada'],
   ['K297', 'Gastritis, no especificada'],
   ['R51X', 'Cefalea'],
+  // De la migración 0021, para cirugía.
+  ['K358', 'Apendicitis aguda, otra y la no especificada'],
+  ['K802', 'Cálculo de la vesícula biliar sin colecistitis'],
+  ['K409', 'Hernia inguinal unilateral o no especificada, sin obstrucción ni gangrena'],
+  ['S720', 'Fractura del cuello del fémur'],
 ]
 
 const SECTIONS = new Set(['reason', 'current_illness', 'history', 'review_of_systems', 'physical_exam', 'vital_signs', 'analysis', 'plan', 'nursing_note'])
@@ -249,6 +255,10 @@ export class Store {
   administrations: DemoAdministration[] = []
   assessments: DemoAssessment[] = []
   accidents: DemoAccident[] = []
+  orRooms: DemoRoom[] = []
+  surgeries: DemoSurgery[] = []
+  descriptions: DemoDescription[] = []
+  anesthesia: DemoAnesthesia[] = []
   /** Registro profesional (ReTHUS) de los profesionales de la demo. */
   rethus = new Map<string, string>()
   triage: DemoTriage[] = []
@@ -728,6 +738,24 @@ export class DemoApi {
       error: (status, title, detail) => new HttpError(status, title, detail),
     })
     if (inp) return json(inp.status, inp.body)
+
+    // Cirugía
+    const sx = await surgery({
+      db, site: p.site, me: me.id, is, at, q, body,
+      need: (perm) => this.need(p, perm),
+      can: (perm) => this.can(me.id, perm, p.site),
+      readable: (patientId, resourceId) => this.readable(p, patientId, resourceId),
+      record: (action, type, id, patient) => this.record(p, action, type, id, patient),
+      name: (id) => this.name(id),
+      fullName: (id) => this.fullName(db.patients.find((x) => x.id === id)!),
+      cups: (code) => {
+        const c = CUPS.find(([x]) => x === code)
+        return c && { description: c[1], version: 'muestra' }
+      },
+      icd10: (code) => ICD10.some(([c]) => c === code),
+      error: (status, title, detail) => new HttpError(status, title, detail),
+    })
+    if (sx) return json(sx.status, sx.body)
 
     // Kárdex de enfermería
     const kx = await kardex({

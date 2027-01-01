@@ -102,12 +102,18 @@ type Practitioner struct {
 	Profession string  `json:"profession"`
 	ReTHUS     *string `json:"rethus"`
 	Specialty  *string `json:"specialty"`
+	// Documento de identidad: lo piden la descripción quirúrgica, el registro
+	// de anestesia y la epicrisis (Res. 2284 de 2023, anexo técnico 1).
+	DocumentType   *string `json:"document_type"`
+	DocumentNumber *string `json:"document_number"`
 }
 
 var (
 	professions = map[string]bool{"medicine": true, "nursing": true, "nursing_assistant": true, "bacteriology": true,
 		"pharmaceutical_chemistry": true, "pharmacy_regent": true, "other": true}
-	rethusRe = regexp.MustCompile(`^[A-Z0-9-]{4,30}$`)
+	rethusRe   = regexp.MustCompile(`^[A-Z0-9-]{4,30}$`)
+	staffDocs  = map[string]bool{"CC": true, "CE": true, "PA": true, "PE": true, "PT": true, "DE": true, "CD": true}
+	staffDocRe = regexp.MustCompile(`^[A-Z0-9-]{3,20}$`)
 )
 
 func (s *Service) SavePractitioner(ctx context.Context, in Practitioner) (Practitioner, error) {
@@ -128,12 +134,23 @@ func (s *Service) SavePractitioner(ctx context.Context, in Practitioner) (Practi
 		}
 		in.Specialty = &v
 	}
+	if (in.DocumentType == nil) != (in.DocumentNumber == nil) {
+		return in, bad("El documento va con su tipo y su número", "document_type y document_number")
+	}
+	if in.DocumentType != nil {
+		t, n := strings.ToUpper(strings.TrimSpace(*in.DocumentType)), strings.ToUpper(strings.TrimSpace(*in.DocumentNumber))
+		if !staffDocs[t] || !staffDocRe.MatchString(n) {
+			return in, bad("Documento inválido", "CC, CE, PA, PE, PT, DE o CD y un número de 3 a 20 caracteres")
+		}
+		in.DocumentType, in.DocumentNumber = &t, &n
+	}
 	pr, _ := httpx.PrincipalFrom(ctx)
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `INSERT INTO encounters.practitioners (user_id, profession, rethus, specialty, updated_by)
-			SELECT id, $2, $3, $4, $5 FROM identity.users WHERE id = $1
-			ON CONFLICT (user_id) DO UPDATE SET profession = $2, rethus = $3, specialty = $4, updated_by = $5, updated_at = now()`,
-			in.UserID, in.Profession, in.ReTHUS, in.Specialty, pr.UserID)
+		tag, err := tx.Exec(ctx, `INSERT INTO encounters.practitioners (user_id, profession, rethus, specialty, document_type, document_number, updated_by)
+			SELECT id, $2, $3, $4, $6, $7, $5 FROM identity.users WHERE id = $1
+			ON CONFLICT (user_id) DO UPDATE SET profession = $2, rethus = $3, specialty = $4, document_type = $6, document_number = $7,
+				updated_by = $5, updated_at = now()`,
+			in.UserID, in.Profession, in.ReTHUS, in.Specialty, pr.UserID, in.DocumentType, in.DocumentNumber)
 		if err != nil {
 			return err
 		}
@@ -553,8 +570,9 @@ func (s *Service) Review(ctx context.Context, id string, justified bool, note st
 // los tiene registrados.
 func (s *Service) PractitionerOf(ctx context.Context, userID string) (*Practitioner, error) {
 	var p Practitioner
-	err := s.db.QueryRow(ctx, `SELECT user_id, profession, rethus, specialty FROM encounters.practitioners WHERE user_id = $1`, userID).
-		Scan(&p.UserID, &p.Profession, &p.ReTHUS, &p.Specialty)
+	err := s.db.QueryRow(ctx, `SELECT user_id, profession, rethus, specialty, document_type, document_number
+		FROM encounters.practitioners WHERE user_id = $1`, userID).
+		Scan(&p.UserID, &p.Profession, &p.ReTHUS, &p.Specialty, &p.DocumentType, &p.DocumentNumber)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

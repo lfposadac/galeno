@@ -439,3 +439,23 @@ table.numbers tfoot th, table.numbers tfoot td { font-weight: 700; border-top: 2
 @media (max-width: 900px) { .fur { grid-template-columns: 1fr; } .fur-status { position: static; } }
 .check input { width: auto; margin: 0; flex: none; }
 .check { margin: 0.5rem 0; }
+
+/* Cirugía */
+.or-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1rem; }
+.or-room { border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); padding: 0.75rem 1rem; }
+.or-room h2 .sub { font-weight: 400; margin-left: 0.35rem; }
+.or-list { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+.or-case { display: grid; grid-template-columns: 6.5rem 1fr auto; gap: 0.75rem; padding: 0.6rem 0.6rem; border-top: 1px solid var(--line);
+  border-left: 6px solid var(--muted); }
+.or-case > div { display: flex; flex-direction: column; }
+.or-case .or-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.or-case .or-state { text-align: right; font-weight: 600; }
+.or-case.scheduled { border-left-color: var(--brand); }
+.or-case.in_progress { border-left-color: var(--warn); background: #fff8e6; }
+.or-case.completed { border-left-color: var(--ok); }
+.or-case.cancelled { border-left-color: var(--line); color: var(--muted); }
+.or-case.cancelled strong { text-decoration: line-through; }
+.team-table { width: 100%; border-collapse: collapse; }
+.team-table th, .team-table td { text-align: left; padding: 0.3rem 0.5rem 0.3rem 0; border-top: 1px solid var(--line); background: none;
+  text-transform: none; letter-spacing: normal; font-size: 0.95rem; color: var(--ink); }
+.surgery-sheet h2 { font-size: 1rem; margin: 1rem 0 0.25rem; }

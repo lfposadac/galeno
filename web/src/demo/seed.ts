@@ -272,6 +272,62 @@ export function seed(db: Store, api: DemoApi) {
     note(e, ana, 'epicrisis', { ...admission, conduct: st.conduct, course: st.course, discharge_plan: st.plan }, toH + 1,
       { diagnoses: [{ code: st.dx, role: 'principal', type: 'confirmed_new' }], discharge: { condition: 'alive', incapacity_days: st.days } })
   }
+  // Cirugía: dos salas, una cirugía cumplida ayer con su descripción y su
+  // anestesia, una cancelada, una en sala (la médica como anestesióloga) y una
+  // programada para hoy (la médica como cirujana).
+  const salazar = user('anestesia@clinica.example', 'Jorge Salazar')
+  const torres = user('ortopedia@clinica.example', 'Camila Torres')
+  grant(salazar, 'doctor', centro.id)
+  grant(torres, 'doctor', centro.id)
+  db.rethus.set(salazar.id, 'RM-24680')
+  db.rethus.set(torres.id, 'RM-13579')
+  const camilo = patient('90000111', 'Camilo', 'Restrepo', 'Gil', '1996-07-21', 'M')
+  const hernando = patient('90000112', 'Hernando', 'Giraldo', null, '1952-02-11', 'M')
+  const qx1 = { id: db.id(), site_id: centro.id, code: 'QX-1', name: 'Quirófano 1', hours_per_day: 12, active: true }
+  const qx2 = { id: db.id(), site_id: centro.id, code: 'QX-2', name: 'Quirófano 2', hours_per_day: 12, active: true }
+  db.orRooms.push(qx1, qx2)
+  const hospCamilo = encounter(camilo, centro.id, 'inpatient', 'Cirugía general', 30, [{ user_id: ana.id, role: 'attending' },
+    { user_id: salazar.id, role: 'consultant' }, { user_id: carlos.id, role: 'support' }])
+  const urgHernando = encounter(hernando, centro.id, 'emergency', 'Urgencias', 5, [{ user_id: torres.id, role: 'attending' },
+    { user_id: ana.id, role: 'consultant' }])
+  urgHernando.attended_at = ago(4.6)
+  const slot = (h: number) => {
+    const d = new Date(Date.now() - h * hour)
+    d.setUTCMinutes(0, 0, 0)
+    return d.toISOString()
+  }
+  const plus = (iso: string, min: number) => new Date(Date.parse(iso) + min * 60_000).toISOString()
+  const a0 = slot(27)
+  const done = { id: db.id(), encounter_id: hospCamilo.id, patient_id: camilo.id, site_id: centro.id, room_id: qx1.id, priority: 'urgent' as const,
+    scheduled_start: a0, scheduled_end: plus(a0, 90), pre_diagnosis: 'K358', status: 'completed' as const, started_at: plus(a0, 10),
+    ended_at: plus(a0, 85), cancelled_at: null, cancel_reason: null, procedures: ['472101'],
+    team: [{ user_id: ana.id, role: 'surgeon' }, { user_id: salazar.id, role: 'anesthesiologist' }, { user_id: carlos.id, role: 'instrument' }] }
+  db.surgeries.push(done)
+  db.descriptions.push({ id: db.id(), surgery_id: done.id, started_at: done.started_at, ended_at: done.ended_at,
+    description: 'Neumoperitoneo con aguja de Veress y tres puertos. Se identifica el apéndice en posición retrocecal, se liga la base con endoloop y se extrae en bolsa. Lavado y revisión de hemostasia.',
+    findings: 'Apéndice inflamado sin perforación; líquido seroso escaso en fosa ilíaca derecha.', complications: null, devices: null,
+    medications: 'Cefazolina 2 g IV profiláctica', specimens: 1, specimens_note: 'Apéndice cecal a patología', post_diagnosis: 'K358',
+    note: null, condition: 'alive', recorded_by: ana.id, recorded_at: plus(a0, 95), supersedes: null, correction_reason: null })
+  db.anesthesia.push({ id: db.id(), surgery_id: done.id, technique: 'general', asa_class: 1, started_at: plus(a0, 5), ended_at: plus(a0, 90),
+    medications: 'Propofol 150 mg IV; fentanilo 100 mcg IV; rocuronio 40 mg IV; sevoflurano; ondansetrón 4 mg IV', complications: null,
+    condition: 'alive', recorded_by: salazar.id, recorded_at: plus(a0, 100), supersedes: null, correction_reason: null })
+  const d0 = slot(25)
+  db.surgeries.push({ id: db.id(), encounter_id: hospEsteban.id, patient_id: esteban.id, site_id: centro.id, room_id: qx2.id, priority: 'elective',
+    scheduled_start: d0, scheduled_end: plus(d0, 60), pre_diagnosis: 'K409', status: 'cancelled', started_at: null, ended_at: null,
+    cancelled_at: slot(30), cancel_reason: 'El paciente presentó fiebre la noche anterior', procedures: ['530101'],
+    team: [{ user_id: torres.id, role: 'surgeon' }, { user_id: salazar.id, role: 'anesthesiologist' }] })
+  const c0 = slot(1)
+  db.surgeries.push({ id: db.id(), encounter_id: urgHernando.id, patient_id: hernando.id, site_id: centro.id, room_id: qx2.id, priority: 'emergency',
+    scheduled_start: c0, scheduled_end: plus(c0, 150), pre_diagnosis: 'S720', status: 'in_progress', started_at: plus(c0, 20), ended_at: null,
+    cancelled_at: null, cancel_reason: null, procedures: ['793501'],
+    team: [{ user_id: torres.id, role: 'surgeon' }, { user_id: ana.id, role: 'anesthesiologist' }] })
+  const b0 = slot(-3)
+  db.surgeries.push({ id: db.id(), encounter_id: hospGloria.id, patient_id: gloria.id, site_id: centro.id, room_id: qx1.id, priority: 'elective',
+    scheduled_start: b0, scheduled_end: plus(b0, 90), pre_diagnosis: 'K802', status: 'scheduled', started_at: null, ended_at: null,
+    cancelled_at: null, cancel_reason: null, procedures: ['512301'],
+    team: [{ user_id: ana.id, role: 'surgeon' }, { user_id: salazar.id, role: 'anesthesiologist' }, { user_id: carlos.id, role: 'instrument' }] })
+  hospGloria.team.push({ user_id: salazar.id, role: 'consultant' }, { user_id: carlos.id, role: 'support' })
+
   // Números de ingreso en el orden en que se abrieron, como los asigna el servidor.
   for (const e of [...db.encounters].sort((a, b) => a.opened_at.localeCompare(b.opened_at))) e.admission_number = db.nextAdmission(e.site_id, e.opened_at)
   // Escalas de su paso por cuidado intensivo: APACHE II al ingreso y SOFA diaria.

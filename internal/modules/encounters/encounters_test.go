@@ -201,6 +201,20 @@ func TestPractitionerData(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, code)
 	code, _ = w.Do(testkit.Request{Method: "PUT", Path: "/v1/practitioners/" + w.doctorID, Token: w.Admin, Body: map[string]any{"profession": "medicine"}})
 	assert.Equal(t, http.StatusForbidden, code, "los datos profesionales son de talento humano")
+
+	// El documento de identidad va con su tipo y su número.
+	code, out = w.Do(testkit.Request{Method: "PUT", Path: "/v1/practitioners/" + w.doctorID, Token: hr,
+		Body: map[string]any{"profession": "medicine", "document_type": "cc", "document_number": " 1000000042 "}})
+	require.Equal(t, 200, code, out)
+	assert.Equal(t, "CC", out.(map[string]any)["document_type"])
+	assert.Equal(t, "1000000042", out.(map[string]any)["document_number"])
+	for _, body := range []map[string]any{
+		{"profession": "medicine", "document_type": "CC"},
+		{"profession": "medicine", "document_type": "TI", "document_number": "1000000042"},
+	} {
+		code, _ = w.Do(testkit.Request{Method: "PUT", Path: "/v1/practitioners/" + w.doctorID, Token: hr, Body: body})
+		assert.Equal(t, http.StatusBadRequest, code, body)
+	}
 }
 
 func TestViewingAnEncounterNeedsCareOrAdmissions(t *testing.T) {

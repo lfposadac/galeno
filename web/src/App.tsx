@@ -16,6 +16,9 @@ import { PrescriptionPrintPage } from './orders/PrescriptionPrintPage'
 import { EpicrisisPage } from './records/EpicrisisPage'
 import { AccidentPage } from './accidents/AccidentPage'
 import { AccidentsPage } from './accidents/AccidentsPage'
+import { SurgeryBoardPage } from './surgery/SurgeryBoardPage'
+import { SurgeryPage } from './surgery/SurgeryPage'
+import { SurgeryReportPage } from './surgery/SurgeryReportPage'
 import { MyEncountersPage, SiteEncountersPage } from './encounters/WorklistPages'
 import { useLang } from './i18n'
 import { Home, Shell } from './layout/Shell'
@@ -51,6 +54,9 @@ export function App() {
           <Route path="encounters/:id/epicrisis" element={<EpicrisisPage />} />
           <Route path="encounters/:id/accident" element={<AccidentPage />} />
           <Route path="accidents" element={<AccidentsPage />} />
+          <Route path="surgery" element={<SurgeryBoardPage />} />
+          <Route path="surgeries/:id" element={<SurgeryPage />} />
+          <Route path="reports/surgery" element={<SurgeryReportPage />} />
           <Route path="emergency-access" element={<EmergencyReviewPage />} />
           <Route path="audit" element={<AuditPage />} />
           <Route path="admin/users" element={<UsersPage />} />

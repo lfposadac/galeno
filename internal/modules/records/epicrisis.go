@@ -170,6 +170,8 @@ type EpicrisisDoc struct {
 	AdmissionDiagnoses []Diagnosis `json:"admission_diagnoses"`
 	Note               Note        `json:"note"`
 	AuthorRethus       *string     `json:"author_rethus"`
+	// Documento de quien firma (tipo y número), si está registrado.
+	AuthorDocument *string `json:"author_document"`
 }
 
 // DocPatient son los datos de identificación del paciente en el documento.
@@ -248,7 +250,8 @@ func (s *Service) Epicrisis(ctx context.Context, encounterID string) (EpicrisisD
 		}
 		d.AdmissionDiagnoses = n.Diagnoses
 	}
-	if err := s.db.QueryRow(ctx, `SELECT rethus FROM encounters.practitioners WHERE user_id = $1`, d.Note.AuthorID).Scan(&d.AuthorRethus); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	if err := s.db.QueryRow(ctx, `SELECT rethus, CASE WHEN document_type IS NULL THEN NULL ELSE document_type || ' ' || document_number END
+		FROM encounters.practitioners WHERE user_id = $1`, d.Note.AuthorID).Scan(&d.AuthorRethus, &d.AuthorDocument); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return d, err
 	}
 	return d, nil
