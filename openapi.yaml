@@ -90,6 +90,15 @@ tags:
       registro INVIMA, e insumos), lotes con vencimiento, entradas, traslados y ajustes con
       motivo. Las existencias solo cambian por movimientos; el kárdex no se modifica y lleva
       el costo promedio ponderado por bodega, que calcula la base (inventory.manage).
+  - name: Laboratorio
+    description: |
+      Catálogo de exámenes con su muestra, tubo, condiciones, parámetros y valores de referencia
+      por sexo y edad (tablas versionadas). Bacteriología (`lab.results`) ve las órdenes de
+      laboratorio de su sede, toma la muestra con número de accesión (y el consentimiento cuando
+      el examen lo exige), la rechaza con motivo, reporta el resultado con su marca de bajo, alto
+      o crítico y lo valida; un crítico exige decir a quién se avisó. Un resultado validado no
+      cambia: se corrige con una versión nueva que explica por qué. El médico con relación de
+      cuidado lee los resultados validados.
   - name: Farmacia
     description: |
       Dispensación de las fórmulas de la sede desde una farmacia: por línea y por lote (primero
@@ -2920,6 +2929,175 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /v1/lab/catalog:
+    get:
+      tags: [Laboratorio]
+      summary: Catálogo de exámenes con su muestra y parámetros
+      operationId: labCatalog
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/LabTest" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/lab/worklist:
+    get:
+      tags: [Laboratorio]
+      summary: Órdenes de laboratorio de la sede de las últimas dos semanas; sin all, solo las que no tienen resultado validado
+      operationId: labWorklist
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: all, in: query, schema: { type: string, enum: ["true"] } }
+      responses:
+        "200":
+          description: Primero lo urgente y lo que no tiene muestra
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/LabWorkItem" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/orders/{id}/samples:
+    post:
+      tags: [Laboratorio]
+      summary: Toma y recibe la muestra de una orden de laboratorio de la sede
+      operationId: collectSample
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CollectInput" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LabSample" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/samples/{id}:
+    get:
+      tags: [Laboratorio]
+      summary: Una muestra de la sede con el examen, los rangos del paciente y las versiones del resultado
+      operationId: getSample
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LabSample" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/samples/{id}/reject:
+    post:
+      tags: [Laboratorio]
+      summary: Rechaza una muestra sin resultado, con el motivo
+      operationId: rejectSample
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RejectInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LabSample" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/samples/{id}/results:
+    post:
+      tags: [Laboratorio]
+      summary: Reporta el resultado (versión nueva; desde la segunda, con motivo)
+      operationId: enterResult
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResultInput" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LabSample" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/samples/{id}/validate:
+    post:
+      tags: [Laboratorio]
+      summary: Valida la última versión; con valores críticos exige a quién se avisó
+      operationId: validateResult
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ValidateInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LabSample" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/patients/{id}/lab-results:
+    get:
+      tags: [Laboratorio]
+      summary: Resultados validados del paciente (clinical.read y relación de cuidado)
+      operationId: patientLabResults
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: La última versión validada de cada muestra
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/LabReport" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /v1/items:
     get:
       tags: [Inventario]
@@ -4575,6 +4753,162 @@ components:
             properties:
               line_id: { type: string, format: uuid }
               quantity: { type: integer, minimum: 1, maximum: 9999 }
+    LabRange:
+      type: object
+      required: [low, high, critical_low, critical_high, version]
+      properties:
+        low: { type: [number, "null"] }
+        high: { type: [number, "null"] }
+        critical_low: { type: [number, "null"] }
+        critical_high: { type: [number, "null"] }
+        version: { type: string }
+    LabParameter:
+      type: object
+      required: [code, name, unit, kind, decimals, options]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        unit: { type: [string, "null"] }
+        kind: { type: string, enum: [numeric, text] }
+        decimals: { type: integer }
+        options: { type: array, items: { type: string } }
+        range: { $ref: "#/components/schemas/LabRange" }
+    LabTest:
+      type: object
+      required: [cups_code, description, area, specimen, container, conditions, notifiable, consent_required, version, parameters]
+      properties:
+        cups_code: { type: string }
+        description: { type: string }
+        area: { type: string, enum: [hematology, chemistry, urinalysis, immunology, microbiology] }
+        specimen: { type: string }
+        container: { type: string }
+        conditions: { type: [string, "null"] }
+        notifiable: { type: boolean, description: Evento de notificación obligatoria (SIVIGILA) }
+        consent_required: { type: boolean }
+        version: { type: string }
+        parameters: { type: array, items: { $ref: "#/components/schemas/LabParameter" } }
+    LabSampleRef:
+      type: object
+      required: [id, accession, status, collected_at]
+      properties:
+        id: { type: string, format: uuid }
+        accession: { type: string }
+        status: { type: string, enum: [received, rejected, preliminary, validated] }
+        collected_at: { type: string, format: date-time }
+    LabWorkItem:
+      type: object
+      required: [order_id, patient_id, patient_name, patient_document, cups_code, description, area, specimen, container, consent_required, priority, ordered_by, ordered_at, sample]
+      properties:
+        order_id: { type: string, format: uuid }
+        patient_id: { type: string, format: uuid }
+        patient_name: { type: string }
+        patient_document: { type: string }
+        cups_code: { type: string }
+        description: { type: string }
+        area: { type: string }
+        specimen: { type: string }
+        container: { type: string }
+        consent_required: { type: boolean }
+        priority: { type: string, enum: [routine, urgent] }
+        ordered_by: { type: string }
+        ordered_at: { type: string, format: date-time }
+        sample: { oneOf: [{ $ref: "#/components/schemas/LabSampleRef" }, { type: "null" }] }
+    LabValue:
+      type: object
+      required: [parameter, name, numeric_value, text_value, unit, low, high, flag, range_version]
+      properties:
+        parameter: { type: string }
+        name: { type: string }
+        numeric_value: { type: [number, "null"] }
+        text_value: { type: [string, "null"] }
+        unit: { type: [string, "null"] }
+        low: { type: [number, "null"] }
+        high: { type: [number, "null"] }
+        flag: { type: [string, "null"], enum: [LL, L, N, H, HH, null] }
+        range_version: { type: [string, "null"] }
+    LabResult:
+      type: object
+      required: [id, version, entered_by, entered_at, comment, correction_reason, validated_by, validated_at, critical_notified_to, critical, values]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+        entered_by: { type: string }
+        entered_at: { type: string, format: date-time }
+        comment: { type: [string, "null"] }
+        correction_reason: { type: [string, "null"] }
+        validated_by: { type: [string, "null"] }
+        validated_at: { type: [string, "null"], format: date-time }
+        critical_notified_to: { type: [string, "null"] }
+        critical: { type: boolean }
+        values: { type: array, items: { $ref: "#/components/schemas/LabValue" } }
+    LabSample:
+      type: object
+      required: [id, order_id, encounter_id, patient_id, patient_name, patient_document, patient_sex, patient_age_days, accession, status, consent_by, collected_by, collected_at, rejected_reason, rejected_at, priority, ordered_by, indication, test, results]
+      properties:
+        id: { type: string, format: uuid }
+        order_id: { type: string, format: uuid }
+        encounter_id: { type: string, format: uuid }
+        patient_id: { type: string, format: uuid }
+        patient_name: { type: string }
+        patient_document: { type: string }
+        patient_sex: { type: string }
+        patient_age_days: { type: integer }
+        accession: { type: string }
+        status: { type: string, enum: [received, rejected, preliminary, validated] }
+        consent_by: { type: [string, "null"] }
+        collected_by: { type: string }
+        collected_at: { type: string, format: date-time }
+        rejected_reason: { type: [string, "null"] }
+        rejected_at: { type: [string, "null"], format: date-time }
+        priority: { type: string }
+        ordered_by: { type: string }
+        indication: { type: string }
+        test: { $ref: "#/components/schemas/LabTest" }
+        results: { type: array, items: { $ref: "#/components/schemas/LabResult" }, description: De la versión más reciente a la más antigua }
+    LabReport:
+      type: object
+      required: [sample_id, order_id, accession, cups_code, description, notifiable, collected_at, result]
+      properties:
+        sample_id: { type: string, format: uuid }
+        order_id: { type: string, format: uuid }
+        accession: { type: string }
+        cups_code: { type: string }
+        description: { type: string }
+        notifiable: { type: boolean }
+        collected_at: { type: string, format: date-time }
+        result: { $ref: "#/components/schemas/LabResult" }
+    CollectInput:
+      type: object
+      additionalProperties: false
+      properties:
+        consent_by: { type: [string, "null"], maxLength: 120, description: Quién firma el consentimiento informado, si el examen lo exige }
+    RejectInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 10, maxLength: 500 }
+    ResultInput:
+      type: object
+      additionalProperties: false
+      required: [values]
+      properties:
+        values:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [parameter, value]
+            properties:
+              parameter: { type: string }
+              value: { type: string, maxLength: 200 }
+        comment: { type: [string, "null"], maxLength: 1000 }
+        correction_reason: { type: [string, "null"], maxLength: 500 }
+    ValidateInput:
+      type: object
+      additionalProperties: false
+      properties:
+        critical_notified_to: { type: [string, "null"], maxLength: 120 }
     StockReceiptInput:
       type: object
       additionalProperties: false

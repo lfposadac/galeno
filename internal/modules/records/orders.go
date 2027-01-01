@@ -241,10 +241,10 @@ func (s *Service) CreateOrder(ctx context.Context, encounterID string, in OrderI
 			return err
 		}
 		err = tx.QueryRow(ctx, `INSERT INTO records.orders (encounter_id, patient_id, author_id, cups_code, cups_version,
-				quantity, priority, diagnosis_code, indication, created_at)
-			SELECT $1, $2, $3, c.code, c.version, $5, $6, $7, $8, $9 FROM reference.cups c WHERE c.code = $4
+				quantity, priority, diagnosis_code, indication, created_at, site_id)
+			SELECT $1, $2, $3, c.code, c.version, $5, $6, $7, $8, $9, $10 FROM reference.cups c WHERE c.code = $4
 			RETURNING id`, encounterID, patientID, pr.UserID, in.CUPSCode, in.Quantity, in.Priority, in.DiagnosisCode,
-			in.Indication, s.now()).Scan(&id)
+			in.Indication, s.now(), pr.SiteID).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return bad("Procedimiento no encontrado", "Usa un código de la CUPS vigente")
 		}
@@ -381,12 +381,12 @@ func (s *Service) PatientPrescriptions(ctx context.Context, patientID string) ([
 	return s.prescriptions(ctx, `p.patient_id = $1`, patientID)
 }
 
-func (s *Service) orders(ctx context.Context, where string, arg string) ([]Order, error) {
+func (s *Service) orders(ctx context.Context, where string, args ...any) ([]Order, error) {
 	rows, err := s.db.Query(ctx, `SELECT o.id, o.encounter_id, o.patient_id, o.author_id, u.full_name, c.code, c.description,
 			o.cups_version, o.quantity, o.priority, o.diagnosis_code, o.indication, o.created_at, x.reason, x.cancelled_by, x.cancelled_at
 		FROM records.orders o JOIN identity.users u ON u.id = o.author_id JOIN reference.cups c ON c.code = o.cups_code
 		LEFT JOIN records.cancellations x ON x.target_type = 'order' AND x.target_id = o.id
-		WHERE `+where+` ORDER BY o.created_at DESC LIMIT 200`, arg)
+		WHERE `+where+` ORDER BY o.created_at DESC LIMIT 200`, args...)
 	if err != nil {
 		return nil, err
 	}

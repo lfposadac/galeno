@@ -11,6 +11,7 @@ import { PatientBanner } from '../ui/PatientBanner'
 import { Empty, ErrorBox, Field, Loading } from '../ui/ui'
 import { useClinicians, useEncounter, useRecord } from './api'
 import { OrdersPanel } from '../orders/OrdersPanel'
+import { LabResultsPanel } from '../lab/LabResultsPanel'
 import { TriagePanel } from './triage'
 import { BedPanel } from '../inpatient/BedPanel'
 import { KardexPanel } from '../records/KardexPanel'
@@ -158,6 +159,7 @@ export function EncounterPage() {
             <KardexPanel encounterId={id} writable={open && inTeam && can('nursing.write')} />
           )}
           {can('clinical.read') && <OrdersPanel encounterId={id} patientId={e.patient_id} writable={open && inTeam} />}
+          {can('clinical.read') && <LabResultsPanel patientId={e.patient_id} />}
         </>
       )}
     </section>

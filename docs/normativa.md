@@ -55,6 +55,13 @@ Esto no es asesoría jurídica. Es la lectura técnica de un desarrollador para 
 | [Resolución 1604 de 2013](https://normograma.invima.gov.co/normograma/compilacion/docs/resolucion_minsaludps_1604_2013.htm) | Lo que no se entrega completo al reclamar se entrega en un lapso no mayor a 48 horas, contadas desde la reclamación, en la residencia o el trabajo del afiliado si lo autoriza. Revisado el 31 de diciembre de 2026. | La dispensación guarda qué quedó pendiente de cada línea; el plazo corre desde la primera reclamación incompleta (también si no había nada: se registra en cero) y la cola de farmacia pone primero los pendientes vencidos. Falta registrar la entrega a domicilio y la autorización del afiliado. |
 | [Resolución 1816 de 2026](https://www.alcaldiabogota.gov.co/sisjur/normas/Norma1.jsp?i=194235) | Procedimientos de MIPRES para tecnologías no financiadas con la UPC; aplica desde el 7 de diciembre de 2026 y deroga las Resoluciones 740 de 2024 y 2622 ([comunicado del Ministerio](https://www.minsalud.gov.co/Comunicaciones/noticias/2026/Paginas/Ministerio-de-Salud-anuncia-que-las-nuevas-reglas-de-MIPRES-comenzaran-a-aplicarse-el-7-de-diciembre.aspx)). | La prescripción de una tecnología no financiada queda en la historia clínica con su número MIPRES y su justificación. Fase 3. |
 
+## Laboratorio
+
+| Norma | Qué exige | En Galeno |
+| --- | --- | --- |
+| [Decreto 1543 de 1997](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=75981), compilado en el Decreto 780 de 2016 (título 8, artículo 2.8.1.1.2 para las definiciones) | Define el consentimiento informado para las pruebas de VIH y la confidencialidad de la información de quien vive con el virus. Revisado el 31 de diciembre de 2026. | Un examen del catálogo se marca con consentimiento obligatorio; la toma de la muestra no se registra sin el nombre de quien lo firma. Los resultados solo los ve quien tiene relación de cuidado, y cada lectura queda en la bitácora. |
+| [Resolución 1314 de 2020](https://www.alcaldiabogota.gov.co/sisjur/normas/Norma1.jsp?i=95725) | Lineamientos para las pruebas rápidas de VIH, sífilis, hepatitis B y hepatitis C fuera del laboratorio clínico; derogó la Resolución 2338 de 2013. Su artículo 4 exige reserva y confidencialidad de la información. Revisado el 31 de diciembre de 2026. | El catálogo de muestra incluye la prueba de anticuerpos de VIH como examen con consentimiento y de notificación obligatoria. Falta el registro individual de pruebas rápidas del anexo técnico. |
+
 ## Prestación de servicios
 
 | Norma | Qué exige | En Galeno |

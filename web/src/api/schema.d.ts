@@ -1969,6 +1969,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/lab/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catálogo de exámenes con su muestra y parámetros */
+        get: operations["labCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lab/worklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Órdenes de laboratorio de la sede de las últimas dos semanas; sin all, solo las que no tienen resultado validado */
+        get: operations["labWorklist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Toma y recibe la muestra de una orden de laboratorio de la sede */
+        post: operations["collectSample"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/samples/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Una muestra de la sede con el examen, los rangos del paciente y las versiones del resultado */
+        get: operations["getSample"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/samples/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rechaza una muestra sin resultado, con el motivo */
+        post: operations["rejectSample"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/samples/{id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reporta el resultado (versión nueva; desde la segunda, con motivo) */
+        post: operations["enterResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/samples/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Valida la última versión; con valores críticos exige a quién se avisó */
+        post: operations["validateResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/patients/{id}/lab-results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resultados validados del paciente (clinical.read y relación de cuidado) */
+        get: operations["patientLabResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/items": {
         parameters: {
             query?: never;
@@ -3567,6 +3703,155 @@ export interface components {
                 line_id: string;
                 quantity: number;
             }[];
+        };
+        LabRange: {
+            low: number | null;
+            high: number | null;
+            critical_low: number | null;
+            critical_high: number | null;
+            version: string;
+        };
+        LabParameter: {
+            code: string;
+            name: string;
+            unit: string | null;
+            /** @enum {string} */
+            kind: "numeric" | "text";
+            decimals: number;
+            options: string[];
+            range?: components["schemas"]["LabRange"];
+        };
+        LabTest: {
+            cups_code: string;
+            description: string;
+            /** @enum {string} */
+            area: "hematology" | "chemistry" | "urinalysis" | "immunology" | "microbiology";
+            specimen: string;
+            container: string;
+            conditions: string | null;
+            /** @description Evento de notificación obligatoria (SIVIGILA) */
+            notifiable: boolean;
+            consent_required: boolean;
+            version: string;
+            parameters: components["schemas"]["LabParameter"][];
+        };
+        LabSampleRef: {
+            /** Format: uuid */
+            id: string;
+            accession: string;
+            /** @enum {string} */
+            status: "received" | "rejected" | "preliminary" | "validated";
+            /** Format: date-time */
+            collected_at: string;
+        };
+        LabWorkItem: {
+            /** Format: uuid */
+            order_id: string;
+            /** Format: uuid */
+            patient_id: string;
+            patient_name: string;
+            patient_document: string;
+            cups_code: string;
+            description: string;
+            area: string;
+            specimen: string;
+            container: string;
+            consent_required: boolean;
+            /** @enum {string} */
+            priority: "routine" | "urgent";
+            ordered_by: string;
+            /** Format: date-time */
+            ordered_at: string;
+            sample: components["schemas"]["LabSampleRef"] | null;
+        };
+        LabValue: {
+            parameter: string;
+            name: string;
+            numeric_value: number | null;
+            text_value: string | null;
+            unit: string | null;
+            low: number | null;
+            high: number | null;
+            /** @enum {string|null} */
+            flag: "LL" | "L" | "N" | "H" | "HH" | null;
+            range_version: string | null;
+        };
+        LabResult: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            entered_by: string;
+            /** Format: date-time */
+            entered_at: string;
+            comment: string | null;
+            correction_reason: string | null;
+            validated_by: string | null;
+            /** Format: date-time */
+            validated_at: string | null;
+            critical_notified_to: string | null;
+            critical: boolean;
+            values: components["schemas"]["LabValue"][];
+        };
+        LabSample: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            order_id: string;
+            /** Format: uuid */
+            encounter_id: string;
+            /** Format: uuid */
+            patient_id: string;
+            patient_name: string;
+            patient_document: string;
+            patient_sex: string;
+            patient_age_days: number;
+            accession: string;
+            /** @enum {string} */
+            status: "received" | "rejected" | "preliminary" | "validated";
+            consent_by: string | null;
+            collected_by: string;
+            /** Format: date-time */
+            collected_at: string;
+            rejected_reason: string | null;
+            /** Format: date-time */
+            rejected_at: string | null;
+            priority: string;
+            ordered_by: string;
+            indication: string;
+            test: components["schemas"]["LabTest"];
+            /** @description De la versión más reciente a la más antigua */
+            results: components["schemas"]["LabResult"][];
+        };
+        LabReport: {
+            /** Format: uuid */
+            sample_id: string;
+            /** Format: uuid */
+            order_id: string;
+            accession: string;
+            cups_code: string;
+            description: string;
+            notifiable: boolean;
+            /** Format: date-time */
+            collected_at: string;
+            result: components["schemas"]["LabResult"];
+        };
+        CollectInput: {
+            /** @description Quién firma el consentimiento informado */
+            consent_by?: string | null;
+        };
+        RejectInput: {
+            reason: string;
+        };
+        ResultInput: {
+            values: {
+                parameter: string;
+                value: string;
+            }[];
+            comment?: string | null;
+            correction_reason?: string | null;
+        };
+        ValidateInput: {
+            critical_notified_to?: string | null;
         };
         StockReceiptInput: {
             /** Format: uuid */
@@ -7810,6 +8095,250 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    labCatalog: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabTest"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    labWorklist: {
+        parameters: {
+            query?: {
+                all?: "true";
+            };
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Primero lo urgente y lo que no tiene muestra */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabWorkItem"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    collectSample: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabSample"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    getSample: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabSample"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    rejectSample: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabSample"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    enterResult: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResultInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabSample"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    validateResult: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValidateInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabSample"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    patientLabResults: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La última versión validada de cada muestra */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabReport"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     listItems: {

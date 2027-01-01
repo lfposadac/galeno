@@ -46,9 +46,10 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 
 ## Fase 4: laboratorio, imágenes, farmacia e inventario
 
-- [ ] Catálogo de exámenes por área y complejidad, con notificación obligatoria y consentimiento cuando aplique
-- [ ] Tipos de muestra, técnicas, tubos y condiciones de toma
-- [ ] Resultados con parámetros, valores de referencia por edad y sexo, plantillas de descripción y validación; HL7 v2 con el LIS
+- [x] Catálogo de exámenes por área, con notificación obligatoria y consentimiento cuando aplique
+- [x] Tipo de muestra, tubo y condiciones de toma; número de accesión y rechazo con motivo (pendiente: técnicas por examen)
+- [x] Resultados con parámetros, valores de referencia y críticos por edad y sexo, versiones con motivo y validación; aviso de críticos
+- [ ] Plantillas de descripción (microbiología, patología) e interfaz HL7 v2 con el LIS
 - [ ] Imágenes diagnósticas: órdenes, informe y visor DICOMweb conectado al PACS
 - [x] Bodegas, lotes, vencimientos, mínimos y máximos; kárdex con costo promedio ponderado
 - [x] Dispensación por lote leído del empaque o el que vence antes, entregas parciales y pendientes a 48 horas, devoluciones, medicamentos de control especial con libro de control

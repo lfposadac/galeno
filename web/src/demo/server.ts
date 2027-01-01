@@ -10,6 +10,7 @@ import { kardex, type DemoAdministration } from './kardex'
 import { EPICRISIS_SECTIONS, ageAt, checkDischarge, closeBlocked, epicrisisMissing } from './epicrisis'
 import { apache, sofa, validateApache, validateSofa, type ApacheIn, type SofaIn } from './scores'
 import { FUR_CODES, FUR_VERSION, missingOf, payerOf, validateAccident, type AccidentInput } from './accidents'
+import { lab, type DemoResult, type DemoSample } from './lab'
 import { supplies, type DemoKit, type DemoSupply } from './supplies'
 import { pharmacy, type DemoDispensation, type DemoDispLine, type DemoReturn } from './pharmacy'
 import { inventory, StockError, type DemoItem, type DemoLot, type DemoMovement, type DemoWarehouse } from './inventory'
@@ -260,6 +261,8 @@ export class Store {
   dispLines: DemoDispLine[] = []
   pharmacyReturns: DemoReturn[] = []
   kits: DemoKit[] = []
+  samples: DemoSample[] = []
+  labResults: DemoResult[] = []
   supplies: DemoSupply[] = []
   administrations: DemoAdministration[] = []
   assessments: DemoAssessment[] = []
@@ -795,6 +798,21 @@ export class DemoApi {
       if (e instanceof StockError) throw new HttpError(e.status, e.message, e.detail)
       throw e
     }
+
+    // Laboratorio
+    const lb = await lab({
+      db, site: p.site, me: me.id, is, at, q, body,
+      need: (perm) => this.need(p, perm),
+      care: (patientId) => this.care(me.id, patientId, p.site) || null,
+      record: (action, type, id, patient) => this.record(p, action, type, id, patient),
+      name: (id) => this.name(id),
+      patient: (id) => {
+        const x = db.patients.find((y) => y.id === id)!
+        return { full_name: this.fullName(x), document_type: x.document_type, document_number: x.document_number, birth_date: x.birth_date, sex: x.sex }
+      },
+      error: (status, title, detail) => new HttpError(status, title, detail),
+    })
+    if (lb) return json(lb.status, lb.body)
 
     // Cirugía
     const sx = await surgery({

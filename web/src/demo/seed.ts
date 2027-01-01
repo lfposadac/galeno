@@ -20,6 +20,7 @@ export const PERSONAS = [
   { email: 'gerencia@clinica.example', name: 'Patricia Uribe', role: 'management' },
   { email: 'admin@clinica.example', name: 'Administración del sistema', role: 'system_admin' },
   { email: 'farmacia@clinica.example', name: 'Diana Ospina', role: 'pharmacist' },
+  { email: 'laboratorio@clinica.example', name: 'Natalia Cárdenas', role: 'lab_scientist' },
 ] as const
 
 export function seed(db: Store, api: DemoApi) {
@@ -36,7 +37,7 @@ export function seed(db: Store, api: DemoApi) {
     const a: Assignment = { id: db.id(), user_id: u.id, site_id: site, role, starts_at: ago(24 * 200), ends_at: null }
     db.assignments.push(a)
   }
-  const [ana, carlos, laura, jorge, sofia, patricia, admin, diana] = PERSONAS.map((p) => user(p.email, p.name)) as [User, User, User, User, User, User, User, User]
+  const [ana, carlos, laura, jorge, sofia, patricia, admin, diana, natalia] = PERSONAS.map((p) => user(p.email, p.name)) as [User, User, User, User, User, User, User, User, User]
   const pablo = user('medico.envigado@clinica.example', 'Pablo Henao')
   grant(ana, 'doctor', centro.id)
   grant(carlos, 'nurse', centro.id)
@@ -47,6 +48,7 @@ export function seed(db: Store, api: DemoApi) {
   grant(patricia, 'management', centro.id)
   grant(admin, 'system_admin', centro.id)
   grant(diana, 'pharmacist', centro.id)
+  grant(natalia, 'lab_scientist', centro.id)
   grant(pablo, 'doctor', envigado.id)
 
   const patient = (doc: string, first: string, surname: string, second: string | null, birth: string, sex: Patient['sex']): Patient => {
@@ -463,6 +465,33 @@ export function seed(db: Store, api: DemoApi) {
     items: [{ line: 1, medication_code: 'MUESTRA-003', medication_version: 'muestra', dci: 'Losartán potásico', concentration: '50 mg', form: 'Tableta',
       route: 'oral', dose: '1 tableta', frequency_hours: 24, duration_days: 30, total_units: 30, total_units_words: unitsInWords(30), indications: 'En la mañana' }],
   })
+  // Laboratorio: glucosa de Rosa validada (alta), hemograma urgente de Julián
+  // sin muestra, creatinina de Esteban con resultado preliminar y VIH de Rosa por tomar.
+  const labOrder = (e: { id: string }, pt: { id: string }, cups: string, priority: 'routine' | 'urgent', h: number, indication: string) => {
+    const o = { id: db.id(), encounter_id: e.id, patient_id: pt.id, author_id: ana.id, cups_code: cups, quantity: 1, priority, diagnosis_code: 'R51X',
+      indication, created_at: ago(h), cancellation: null }
+    db.orders.push(o)
+    return o
+  }
+  const labDay = (h: number) => new Date(Date.now() - h * hour).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }).slice(2).replaceAll('-', '')
+  const glucoseOrder = db.orders.find((o) => o.patient_id === rosa.id && o.cups_code === '903841')!
+  const sampleRosa = { id: db.id(), order_id: glucoseOrder.id, patient_id: rosa.id, encounter_id: consulta.id, site_id: centro.id, cups_code: '903841',
+    accession: `L${labDay(20)}-0001`, specimen: 'Suero', container: 'Tubo tapa roja o amarilla', consent_by: null, collected_by: natalia.id,
+    collected_at: ago(20), status: 'validated' as const, rejected_reason: null, rejected_at: null }
+  db.samples.push(sampleRosa)
+  db.labResults.push({ id: db.id(), sample_id: sampleRosa.id, version: 1, entered_by: natalia.id, entered_at: ago(18), comment: null, correction_reason: null,
+    validated_by: natalia.id, validated_at: ago(17.5), critical_notified_to: null,
+    values: [{ parameter: 'GLU', numeric_value: 112, text_value: null, unit: 'mg/dL', low: 70, high: 99, flag: 'H', range_version: 'muestra' }] })
+  labOrder(urgencias, julian, '902210', 'urgent', 3, 'Dolor abdominal con fiebre: descartar infección')
+  const creaOrder = labOrder(hospEsteban, esteban, '903895', 'routine', 9, 'Control de función renal')
+  const sampleEsteban = { id: db.id(), order_id: creaOrder.id, patient_id: esteban.id, encounter_id: hospEsteban.id, site_id: centro.id, cups_code: '903895',
+    accession: `L${labDay(8)}-0002`, specimen: 'Suero', container: 'Tubo tapa roja o amarilla', consent_by: null, collected_by: natalia.id,
+    collected_at: ago(8), status: 'preliminary' as const, rejected_reason: null, rejected_at: null }
+  db.samples.push(sampleEsteban)
+  db.labResults.push({ id: db.id(), sample_id: sampleEsteban.id, version: 1, entered_by: natalia.id, entered_at: ago(6), comment: null, correction_reason: null,
+    validated_by: null, validated_at: null, critical_notified_to: null,
+    values: [{ parameter: 'CREA', numeric_value: 1.9, text_value: null, unit: 'mg/dL', low: 0.7, high: 1.3, flag: 'H', range_version: 'muestra' }] })
+  labOrder(consulta, rosa, '906249', 'routine', 1, 'Tamización ofrecida en la consulta; acepta tras la asesoría')
   // Fórmula de la hospitalización de Esteban con su kárdex: dipirona cada 6 horas
   // desde hace 20 horas; tres dosis registradas (una no dada, en ayuno) y la cuarta atrasada.
   const rxEsteban = db.id()

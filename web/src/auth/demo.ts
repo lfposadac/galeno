@@ -9,7 +9,8 @@ import { t } from '../i18n'
 // Cada persona ve otra parte del sistema: la médica escribe y firma notas, el
 // enfermero solo notas de enfermería, admisiones no ve la historia clínica,
 // auditoría revisa accesos de emergencia, facturación registra los pagadores,
-// gerencia ve cifras sin datos de pacientes, farmacia maneja el inventario y
+// gerencia ve cifras sin datos de pacientes, farmacia maneja el inventario,
+// laboratorio procesa muestras y
 // administración maneja cuentas.
 export const PERSONAS = [
   { email: 'medica@clinica.example', name: 'Ana María Restrepo', label: () => t('Médica') },
@@ -19,5 +20,6 @@ export const PERSONAS = [
   { email: 'facturacion@clinica.example', name: 'Sofía Vargas', label: () => t('Facturación') },
   { email: 'gerencia@clinica.example', name: 'Patricia Uribe', label: () => t('Gerencia') },
   { email: 'farmacia@clinica.example', name: 'Diana Ospina', label: () => t('Farmacia') },
+  { email: 'laboratorio@clinica.example', name: 'Natalia Cárdenas', label: () => t('Laboratorio') },
   { email: 'admin@clinica.example', name: 'Administración del sistema', label: () => t('Administración') },
 ]

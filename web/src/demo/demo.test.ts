@@ -620,4 +620,33 @@ describe('la API de la demo de Galeno', () => {
     const kits = await call<{ cups_code: string }[]>('GET', '/v1/surgery-kits', pharma)
     expect(kits.data.map((k) => k.cups_code)).toContain('472101')
   })
+
+  it('laboratorio: lista de trabajo, consentimiento, resultado con críticos, validación y lectura del médico', async () => {
+    const lab = await signIn('laboratorio@clinica.example')
+    const doctor = await signIn('medica@clinica.example')
+    expect((await call('GET', '/v1/lab/worklist', doctor)).status).toBe(403)
+    type W = { order_id: string; cups_code: string; priority: string; sample: { id: string; status: string } | null; patient_id: string }
+    const list = (await call<W[]>('GET', '/v1/lab/worklist', lab)).data
+    expect(list[0]).toMatchObject({ cups_code: '902210', priority: 'urgent', sample: null })
+    const hiv = list.find((w) => w.cups_code === '906249')!
+    expect((await call('POST', `/v1/orders/${hiv.order_id}/samples`, { ...lab, body: {} })).status).toBe(400)
+    expect((await call('POST', `/v1/orders/${hiv.order_id}/samples`, { ...lab, body: { consent_by: 'Rosa Cárdenas' } })).status).toBe(201)
+
+    type S = { id: string; status: string; accession: string; results: { version: number; critical: boolean; values: { flag: string | null }[] }[] }
+    const s = await call<S>('POST', `/v1/orders/${list[0]!.order_id}/samples`, { ...lab, body: {} })
+    expect(s.status).toBe(201)
+    expect(s.data.accession).toMatch(/^L\d{6}-\d{4}$/)
+    const vals = [['HGB', '6,8'], ['HCT', '40'], ['WBC', '15'], ['PLT', '300']].map(([parameter, value]) => ({ parameter, value }))
+    const r = await call<S>('POST', `/v1/samples/${s.data.id}/results`, { ...lab, body: { values: vals } })
+    expect(r.status).toBe(201)
+    expect(r.data.results[0]!.critical).toBe(true)
+    expect(r.data.results[0]!.values.map((v) => v.flag)).toContain('LL')
+    expect((await call('POST', `/v1/samples/${s.data.id}/validate`, { ...lab, body: {} })).status).toBe(400)
+    expect((await call('POST', `/v1/samples/${s.data.id}/validate`, { ...lab, body: { critical_notified_to: 'Dra. Restrepo' } })).status).toBe(200)
+
+    type R = { cups_code: string; result: { values: { numeric_value: number | null }[] } }
+    const results = await call<R[]>('GET', `/v1/patients/${list[0]!.patient_id}/lab-results`, doctor)
+    expect(results.status).toBe(200)
+    expect(results.data[0]!.result.values[0]!.numeric_value).toBe(6.8)
+  })
 })

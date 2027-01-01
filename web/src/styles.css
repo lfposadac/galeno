@@ -495,3 +495,11 @@ table.stock tfoot th, table.stock tfoot td { border-top: 2px solid var(--line); 
 .kits { list-style: none; padding: 0; display: grid; gap: 1rem; }
 .kit-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
 .kits .sub { color: var(--muted); }
+
+/* Laboratorio */
+.lab-result h2, .lab-result h3 { margin-bottom: 0.2rem; }
+.lab-result .sub { color: var(--muted); margin-top: 0; }
+.lab-result .amend { background: #fff8e6; border-left: 4px solid var(--warn); padding: 0.5rem 0.75rem; }
+table.lab-values tr.critical > th { box-shadow: inset 6px 0 0 var(--danger); }
+.lab-panel { margin-top: 2rem; }
+.lab-result form { margin-top: 1rem; }
