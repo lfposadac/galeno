@@ -4,6 +4,7 @@ import { apache, sofa, type ApacheIn, type SofaIn } from './scores'
 import { ageAt } from './epicrisis'
 import { FUR_VERSION } from './accidents'
 import { lotFor, move } from './inventory'
+import { verificationDigit } from './purchasing'
 import { addDays, bogota, bogotaDay, type Appointment, type Block, type ClinicService, type Room } from './scheduling'
 import { unitsInWords } from './orders'
 import type { Assignment, DemoApi, Encounter, Note, Patient, Payer, Role, Store, User } from './server'
@@ -22,6 +23,7 @@ export const PERSONAS = [
   { email: 'farmacia@clinica.example', name: 'Diana Ospina', role: 'pharmacist' },
   { email: 'laboratorio@clinica.example', name: 'Natalia Cárdenas', role: 'lab_scientist' },
   { email: 'imagenes@clinica.example', name: 'Andrés Mora', role: 'imaging_technologist' },
+  { email: 'compras@clinica.example', name: 'Mónica Rojas', role: 'purchasing' },
 ] as const
 
 export function seed(db: Store, api: DemoApi) {
@@ -38,7 +40,9 @@ export function seed(db: Store, api: DemoApi) {
     const a: Assignment = { id: db.id(), user_id: u.id, site_id: site, role, starts_at: ago(24 * 200), ends_at: null }
     db.assignments.push(a)
   }
-  const [ana, carlos, laura, jorge, sofia, patricia, admin, diana, natalia, andres] = PERSONAS.map((p) => user(p.email, p.name)) as [User, User, User, User, User, User, User, User, User, User]
+  const [ana, carlos, laura, jorge, sofia, patricia, admin, diana, natalia, andres, monica] = PERSONAS.map((p) => user(p.email, p.name)) as [User, User, User, User, User, User, User, User, User, User, User]
+  // Otra persona de compras: elabora órdenes que Mónica aprueba.
+  const oscar = user('compras2@clinica.example', 'Óscar Pérez')
   const pablo = user('medico.envigado@clinica.example', 'Pablo Henao')
   grant(ana, 'doctor', centro.id)
   grant(carlos, 'nurse', centro.id)
@@ -51,6 +55,8 @@ export function seed(db: Store, api: DemoApi) {
   grant(diana, 'pharmacist', centro.id)
   grant(natalia, 'lab_scientist', centro.id)
   grant(andres, 'imaging_technologist', centro.id)
+  grant(monica, 'purchasing', centro.id)
+  grant(oscar, 'purchasing', centro.id)
   grant(pablo, 'doctor', envigado.id)
 
   const patient = (doc: string, first: string, surname: string, second: string | null, birth: string, sex: Patient['sex']): Patient => {
@@ -378,6 +384,33 @@ export function seed(db: Store, api: DemoApi) {
   db.levels.set(`${far.id}|${acet.id}`, { min_qty: 100, max_qty: 400 })
   db.levels.set(`${far.id}|${ibu.id}`, { min_qty: 80, max_qty: 300 })
   db.levels.set(`${far.id}|${los.id}`, { min_qty: 30, max_qty: 200 })
+  // Compras: una orden recibida y facturada con pago parcial (el saldo ya venció),
+  // una aprobada por recibir y un borrador de Óscar que Mónica puede aprobar.
+  const poYear = inDays(0).slice(0, 4)
+  const mayorista = { id: db.id(), nit: '900123456', dv: 8, name: 'Droguería Mayorista del Valle S.A.S. (ficticia)', email: 'ventas@mayorista.example',
+    terms_days: 30, active: true }
+  const quirurgicos = { id: db.id(), nit: '830045678', dv: verificationDigit('830045678'), name: 'Insumos Quirúrgicos Andinos S.A.S. (ficticia)',
+    email: null, terms_days: 45, active: true }
+  db.suppliers.push(mayorista, quirurgicos)
+  const poDone = { id: db.id(), site_id: centro.id, number: `OC-${poYear}-00001`, supplier_id: mayorista.id, status: 'received' as const,
+    notes: null, created_by: oscar.id, created_at: ago(24 * 50), approved_by: monica.id, approved_at: ago(24 * 49), cancel_reason: null,
+    lines: [{ line: 1, item_id: ibu.id, quantity: 200, unit_price: 210, tax_rate: 0 }, { line: 2, item_id: gasa.id, quantity: 300, unit_price: 380, tax_rate: 19 }] }
+  db.purchaseOrders.push(poDone)
+  const recDone = { id: db.id(), order_id: poDone.id, warehouse_id: cen.id, document: 'REM-4410', received_by: monica.id, received_at: ago(24 * 47), invoice_id: null as string | null,
+    lines: [{ line: 1, lot_number: 'I2290', expires_on: inDays(500), quantity: 200 }, { line: 2, lot_number: 'G91', expires_on: inDays(800), quantity: 300 }] }
+  db.poReceipts.push(recDone)
+  move(db, monica.id, cen.id, lotFor(db, ibu.id, 'I2290', inDays(500)), 'receipt', 200, 210, 'purchase', poDone.id, 'Entrada REM-4410')
+  move(db, monica.id, cen.id, lotFor(db, gasa.id, 'G91', inDays(800)), 'receipt', 300, 452.2, 'purchase', poDone.id, 'Entrada REM-4410')
+  const invDone = { id: db.id(), supplier_id: mayorista.id, site_id: centro.id, number: 'FEMV-88213', cufe: null, issued_on: inDays(-46), due_on: inDays(-16),
+    subtotal: 156000, tax: 21660, recorded_at: ago(24 * 45), payments: [{ id: db.id(), amount: 100000, paid_on: inDays(-20), reference: 'TRF-55120' }] }
+  db.supplierInvoices.push(invDone)
+  recDone.invoice_id = invDone.id
+  db.purchaseOrders.push({ id: db.id(), site_id: centro.id, number: `OC-${poYear}-00002`, supplier_id: quirurgicos.id, status: 'approved',
+    notes: 'Entregar en la bodega central', created_by: oscar.id, created_at: ago(30), approved_by: monica.id, approved_at: ago(28), cancel_reason: null,
+    lines: [{ line: 1, item_id: sutura.id, quantity: 40, unit_price: 9500, tax_rate: 19 }, { line: 2, item_id: trocar.id, quantity: 20, unit_price: 46000, tax_rate: 19 }] })
+  db.purchaseOrders.push({ id: db.id(), site_id: centro.id, number: `OC-${poYear}-00003`, supplier_id: mayorista.id, status: 'draft', notes: null,
+    created_by: oscar.id, created_at: ago(2), approved_by: null, approved_at: null, cancel_reason: null,
+    lines: [{ line: 1, item_id: acet.id, quantity: 500, unit_price: 145, tax_rate: 0 }, { line: 2, item_id: amox.id, quantity: 300, unit_price: 380, tax_rate: 0 }] })
   // Carros quirúrgicos por procedimiento y la hoja de gastos de la apendicectomía
   // de Camilo (con dos gasas devueltas) y de la cirugía en sala de Hernando.
   for (const [cups, name, items] of [

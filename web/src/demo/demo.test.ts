@@ -687,4 +687,35 @@ describe('la API de la demo de Galeno', () => {
     expect(ok.status).toBe(201)
     expect(ok.data.items[0]!.mipres_number).toBe('20261231123456789012')
   })
+
+  it('compras: aprobación por otra persona, recepción al inventario, factura que cuadra y pagos', async () => {
+    const buyer = await signIn('compras@clinica.example')
+    const pharma = await signIn('farmacia@clinica.example')
+    expect((await call('GET', '/v1/suppliers', pharma)).status).toBe(403)
+    expect((await call('POST', '/v1/suppliers', { ...buyer, body: { nit: '900123456', dv: 1, name: 'Otra' } })).status).toBe(400)
+    type O = { id: string; status: string; total: number; lines: { line: number; quantity: number }[]; receipts: { id: string; invoice_id: string | null; subtotal: number; tax: number }[]; supplier: { id: string } }
+    const list = (await call<O[]>('GET', '/v1/purchase-orders', buyer)).data
+    const draft = list.find((o) => o.status === 'draft')!
+    const approved = await call<O>('POST', `/v1/purchase-orders/${draft.id}/approve`, buyer)
+    expect(approved.status).toBe(200)
+    type W = { id: string; code: string }
+    const cen = (await call<W[]>('GET', '/v1/warehouses', buyer)).data.find((w) => w.code === 'CEN')!
+    const year = new Date(Date.now() + 400 * 86400_000).toISOString().slice(0, 10)
+    const rec = await call<O>('POST', `/v1/purchase-orders/${draft.id}/receipts`, { ...buyer, body: { warehouse_id: cen.id, document: 'REM-1',
+      lines: approved.data.lines.map((l) => ({ line: l.line, quantity: l.quantity, lot_number: `P${l.line}`, expires_on: year })) } })
+    expect(rec.status).toBe(201)
+    expect(rec.data.status).toBe('received')
+    const r = rec.data.receipts[0]!
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
+    const inv = { supplier_id: rec.data.supplier.id, receipt_ids: [r.id], number: 'FE-9', issued_on: today, total: 1 }
+    expect((await call('POST', '/v1/supplier-invoices', { ...buyer, body: inv })).status).toBe(409)
+    type I = { id: string; balance: number }
+    const ok = await call<I>('POST', '/v1/supplier-invoices', { ...buyer, body: { ...inv, total: r.subtotal + r.tax } })
+    expect(ok.status).toBe(201)
+    const paid = await call<I>('POST', `/v1/supplier-invoices/${ok.data.id}/payments`, { ...buyer, body: { amount: ok.data.balance, paid_on: today, reference: 'TRF-1' } })
+    expect(paid.data.balance).toBe(0)
+    type A = { total: number; days_1_30: number }
+    const aging = (await call<A[]>('GET', '/v1/payables', buyer)).data
+    expect(aging[0]!.days_1_30).toBeCloseTo(77660, 2)
+  })
 })

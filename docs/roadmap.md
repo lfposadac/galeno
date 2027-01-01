@@ -55,7 +55,7 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [x] Dispensación por lote leído del empaque o el que vence antes, entregas parciales y pendientes a 48 horas, devoluciones, medicamentos de control especial con libro de control
 - [ ] Trazabilidad con CUM y registro INVIMA; reporte de precios de medicamentos al SISMED
 - [x] MIPRES: un medicamento no financiado con la UPC no se formula sin el número de prescripción MIPRES (20 dígitos) y su justificación, que quedan en la fórmula (pendiente: consulta y direccionamiento por los servicios web del Ministerio)
-- [ ] Proveedores, órdenes de compra, recepción y legalización con cuentas por pagar
+- [x] Proveedores con NIT y dígito de verificación, órdenes de compra aprobadas por otra persona, recepción parcial o total en inventario, legalización con la factura del proveedor (que debe cuadrar) y cuentas por pagar con pagos y edades
 
 ## Fase 5: contratación, facturación y cartera
 

@@ -524,3 +524,10 @@ table.lab-values tr.critical > th { box-shadow: inset 6px 0 0 var(--danger); }
 .lab-panel { margin-top: 2rem; }
 .lab-result form { margin-top: 1rem; }
 .lab-result.superseded { opacity: 0.85; }
+
+/* Compras */
+.tabs { display: flex; gap: 0.25rem; flex-wrap: wrap; border-bottom: 2px solid var(--line); margin-bottom: 1rem; }
+.tabs .tab { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; color: var(--muted); padding: 0.5rem 0.75rem; margin-bottom: -2px; }
+.tabs .tab.active { color: var(--brand-dark); border-bottom-color: var(--brand); font-weight: 700; }
+.tag.ok { background: #e3f4ea; color: var(--ok); }
+.pay-form { display: grid; gap: 0.5rem; min-width: 14rem; }

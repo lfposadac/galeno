@@ -375,6 +375,21 @@ type Receipt struct {
 // Receive registra una entrada de mercancía (compra o donación) con sus lotes.
 // Un lote vencido no entra.
 func (s *Service) Receive(ctx context.Context, in ReceiptInput) (Receipt, error) {
+	var out Receipt
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		var err error
+		out, err = ReceiveIn(ctx, tx, s.now(), in, "receipt", "")
+		if err != nil {
+			return err
+		}
+		return record(ctx, tx, "inventory.receive", "receipt", out.ID)
+	})
+	return out, err
+}
+
+// ReceiveIn registra una entrada dentro de la transacción de otro módulo
+// (la recepción de una orden de compra). refID vacío usa el id de la entrada.
+func ReceiveIn(ctx context.Context, tx pgx.Tx, now time.Time, in ReceiptInput, refType, refID string) (Receipt, error) {
 	in.Document = strings.TrimSpace(in.Document)
 	if !textBetween(in.Document, 3, 60) {
 		return Receipt{}, bad("Escribe el documento de la entrada", "Factura o remisión del proveedor, de 3 a 60 caracteres")
@@ -382,7 +397,6 @@ func (s *Service) Receive(ctx context.Context, in ReceiptInput) (Receipt, error)
 	if len(in.Lines) == 0 || len(in.Lines) > 100 {
 		return Receipt{}, bad("La entrada lleva entre 1 y 100 líneas", "")
 	}
-	now := s.now()
 	today := now.In(Bogota).Format(time.DateOnly)
 	for i := range in.Lines {
 		l := &in.Lines[i]
@@ -405,36 +419,35 @@ func (s *Service) Receive(ctx context.Context, in ReceiptInput) (Receipt, error)
 		}
 	}
 	id := newID()
+	if refID == "" {
+		refID = id
+	}
 	out := Receipt{ID: id, Lines: len(in.Lines)}
 	reason := "Entrada " + in.Document
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		if err := warehouse(ctx, tx, in.WarehouseID); err != nil {
-			return err
+	if err := warehouse(ctx, tx, in.WarehouseID); err != nil {
+		return out, err
+	}
+	for _, l := range in.Lines {
+		var active bool
+		err := tx.QueryRow(ctx, `SELECT active FROM inventory.items WHERE id = $1`, l.ItemID).Scan(&active)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !active) {
+			return out, bad("Producto inválido o inactivo", "")
 		}
-		for _, l := range in.Lines {
-			var active bool
-			err := tx.QueryRow(ctx, `SELECT active FROM inventory.items WHERE id = $1`, l.ItemID).Scan(&active)
-			if errors.Is(err, pgx.ErrNoRows) || (err == nil && !active) {
-				return bad("Producto inválido o inactivo", "")
-			}
-			if err != nil {
-				return err
-			}
-			lotID, err := lotFor(ctx, tx, l.ItemID, l.LotNumber, l.ExpiresOn)
-			if err != nil {
-				return err
-			}
-			if _, err := move(ctx, tx, now, in.WarehouseID, l.ItemID, lotID, "receipt", l.Quantity, l.UnitCost, "receipt", id, &reason); err != nil {
-				return err
-			}
+		if err != nil {
+			return out, err
 		}
-		if err := tx.QueryRow(ctx, `SELECT coalesce(sum(total_cost), 0) FROM inventory.movements WHERE reference_type = 'receipt' AND reference_id = $1`,
-			id).Scan(&out.Total); err != nil {
-			return err
+		lotID, err := lotFor(ctx, tx, l.ItemID, l.LotNumber, l.ExpiresOn)
+		if err != nil {
+			return out, err
 		}
-		return record(ctx, tx, "inventory.receive", "receipt", id)
-	})
-	return out, err
+		cost, err := move(ctx, tx, now, in.WarehouseID, l.ItemID, lotID, "receipt", l.Quantity, l.UnitCost, refType, refID, &reason)
+		if err != nil {
+			return out, err
+		}
+		out.Total += math.Round(l.Quantity*cost*100) / 100
+	}
+	out.Total = math.Round(out.Total*100) / 100
+	return out, nil
 }
 
 // lotFor devuelve el lote del producto, o lo crea; si ya existe, el

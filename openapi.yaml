@@ -106,6 +106,13 @@ tags:
       radiación ionizante. El médico (`clinical.write`) ve los estudios sin informe y firma el
       informe, que no cambia: se amplía o corrige con una versión nueva que dice por qué. Si el
       servidor tiene `VIEWER_URL`, cada estudio trae el enlace a su visor DICOMweb.
+  - name: Compras
+    description: |
+      Proveedores con NIT y dígito de verificación, órdenes de compra que aprueba alguien distinto
+      de quien las elabora, recepción total o parcial en inventario con lotes (al costo con IVA,
+      que la IPS no descuenta), legalización con la factura del proveedor, que tiene que cuadrar
+      con lo recibido a los precios de la orden, y cuentas por pagar con pagos y edades
+      (purchasing.manage).
   - name: Farmacia
     description: |
       Dispensación de las fórmulas de la sede desde una farmacia: por línea y por lote (primero
@@ -3239,6 +3246,253 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+  /v1/suppliers:
+    get:
+      tags: [Compras]
+      summary: Proveedores
+      operationId: listSuppliers
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Supplier" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Compras]
+      summary: Crea un proveedor; el dígito de verificación tiene que corresponder al NIT
+      operationId: createSupplier
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SupplierInput" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Supplier" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/purchase-orders:
+    get:
+      tags: [Compras]
+      summary: Órdenes de compra de la sede
+      operationId: listPurchaseOrders
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PurchaseOrder" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Compras]
+      summary: Elabora una orden de compra en borrador
+      operationId: createPurchaseOrder
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PurchaseOrderInput" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseOrder" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/purchase-orders/{id}:
+    get:
+      tags: [Compras]
+      summary: Una orden con sus líneas, lo recibido y las recepciones
+      operationId: getPurchaseOrder
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseOrder" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/purchase-orders/{id}/approve:
+    post:
+      tags: [Compras]
+      summary: Aprueba una orden en borrador; no la aprueba quien la elaboró
+      operationId: approvePurchaseOrder
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseOrder" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/purchase-orders/{id}/cancel:
+    post:
+      tags: [Compras]
+      summary: Anula una orden sin recepciones, con el motivo
+      operationId: cancelPurchaseOrder
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReasonInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseOrder" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/purchase-orders/{id}/receipts:
+    post:
+      tags: [Compras]
+      summary: Recibe una orden aprobada, total o parcialmente, en una bodega de la sede
+      operationId: receivePurchaseOrder
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PurchaseReceiptInput" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseOrder" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/supplier-invoices:
+    get:
+      tags: [Compras]
+      summary: Facturas de proveedores de la sede con su saldo
+      operationId: listSupplierInvoices
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SupplierInvoice" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Compras]
+      summary: Legaliza recepciones con la factura del proveedor; tiene que cuadrar con lo recibido
+      operationId: recordSupplierInvoice
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SupplierInvoiceInput" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplierInvoice" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/supplier-invoices/{id}/payments:
+    post:
+      tags: [Compras]
+      summary: Registra un pago; no supera el saldo
+      operationId: paySupplierInvoice
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SupplierPaymentInput" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplierInvoice" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/payables:
+    get:
+      tags: [Compras]
+      summary: Cuentas por pagar por proveedor y edades de vencimiento
+      operationId: payables
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PayablesAging" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /v1/items:
     get:
       tags: [Inventario]
@@ -5134,6 +5388,175 @@ components:
         findings: { type: string, minLength: 10, maxLength: 8000 }
         impression: { type: string, minLength: 3, maxLength: 2000 }
         reason: { type: [string, "null"], maxLength: 500 }
+    Supplier:
+      type: object
+      required: [id, nit, dv, name, email, terms_days, active]
+      properties:
+        id: { type: string, format: uuid }
+        nit: { type: string }
+        dv: { type: integer }
+        name: { type: string }
+        email: { type: [string, "null"] }
+        terms_days: { type: integer }
+        active: { type: boolean }
+    SupplierInput:
+      type: object
+      additionalProperties: false
+      required: [nit, dv, name]
+      properties:
+        nit: { type: string, description: Sin el dígito de verificación }
+        dv: { type: integer, minimum: 0, maximum: 9 }
+        name: { type: string, minLength: 3, maxLength: 200 }
+        email: { type: [string, "null"] }
+        terms_days: { type: integer, minimum: 0, maximum: 180 }
+    PurchaseOrderLine:
+      type: object
+      required: [line, item_id, code, name, unit, quantity, unit_price, tax_rate, subtotal, tax, received]
+      properties:
+        line: { type: integer }
+        item_id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        unit: { type: string }
+        quantity: { type: number }
+        unit_price: { type: number }
+        tax_rate: { type: number }
+        subtotal: { type: number }
+        tax: { type: number }
+        received: { type: number }
+    PurchaseReceipt:
+      type: object
+      required: [id, warehouse, document, received_by, received_at, invoice_id, subtotal, tax]
+      properties:
+        id: { type: string, format: uuid }
+        warehouse: { type: string }
+        document: { type: string }
+        received_by: { type: string }
+        received_at: { type: string, format: date-time }
+        invoice_id: { type: [string, "null"], format: uuid }
+        subtotal: { type: number }
+        tax: { type: number }
+    PurchaseOrder:
+      type: object
+      required: [id, number, supplier, status, notes, created_by, created_at, approved_by, approved_at, cancel_reason, subtotal, tax, total, lines, receipts]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, example: OC-2027-00001 }
+        supplier: { $ref: "#/components/schemas/Supplier" }
+        status: { type: string, enum: [draft, approved, partial, received, cancelled] }
+        notes: { type: [string, "null"] }
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
+        approved_by: { type: [string, "null"] }
+        approved_at: { type: [string, "null"], format: date-time }
+        cancel_reason: { type: [string, "null"] }
+        subtotal: { type: number }
+        tax: { type: number }
+        total: { type: number }
+        lines: { type: array, items: { $ref: "#/components/schemas/PurchaseOrderLine" }, description: Vacío en la lista }
+        receipts: { type: array, items: { $ref: "#/components/schemas/PurchaseReceipt" }, description: Vacío en la lista }
+    PurchaseOrderInput:
+      type: object
+      additionalProperties: false
+      required: [supplier_id, lines]
+      properties:
+        supplier_id: { type: string, format: uuid }
+        notes: { type: [string, "null"], maxLength: 1000 }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [item_id, quantity, unit_price, tax_rate]
+            properties:
+              item_id: { type: string, format: uuid }
+              quantity: { type: number, exclusiveMinimum: 0 }
+              unit_price: { type: number, minimum: 0 }
+              tax_rate: { type: number, enum: [0, 5, 19] }
+    ReasonInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 10, maxLength: 500 }
+    PurchaseReceiptInput:
+      type: object
+      additionalProperties: false
+      required: [warehouse_id, document, lines]
+      properties:
+        warehouse_id: { type: string, format: uuid }
+        document: { type: string, minLength: 3, maxLength: 60 }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [line, quantity, lot_number, expires_on]
+            properties:
+              line: { type: integer }
+              quantity: { type: number, exclusiveMinimum: 0 }
+              lot_number: { type: string, maxLength: 30 }
+              expires_on: { type: string, format: date }
+    SupplierPayment:
+      type: object
+      required: [id, amount, paid_on, reference]
+      properties:
+        id: { type: string, format: uuid }
+        amount: { type: number }
+        paid_on: { type: string, format: date }
+        reference: { type: string }
+    SupplierInvoice:
+      type: object
+      required: [id, supplier, number, cufe, issued_on, due_on, subtotal, tax, total, paid, balance, days_late, recorded_at, payments]
+      properties:
+        id: { type: string, format: uuid }
+        supplier: { $ref: "#/components/schemas/Supplier" }
+        number: { type: string }
+        cufe: { type: [string, "null"] }
+        issued_on: { type: string, format: date }
+        due_on: { type: string, format: date }
+        subtotal: { type: number }
+        tax: { type: number }
+        total: { type: number }
+        paid: { type: number }
+        balance: { type: number }
+        days_late: { type: integer }
+        recorded_at: { type: string, format: date-time }
+        payments: { type: array, items: { $ref: "#/components/schemas/SupplierPayment" } }
+    SupplierInvoiceInput:
+      type: object
+      additionalProperties: false
+      required: [supplier_id, receipt_ids, number, issued_on, total]
+      properties:
+        supplier_id: { type: string, format: uuid }
+        receipt_ids: { type: array, minItems: 1, maxItems: 50, items: { type: string, format: uuid } }
+        number: { type: string, maxLength: 30 }
+        cufe: { type: [string, "null"], description: CUFE de la factura electrónica del proveedor (96 caracteres hexadecimales) }
+        issued_on: { type: string, format: date }
+        total: { type: number, exclusiveMinimum: 0 }
+    SupplierPaymentInput:
+      type: object
+      additionalProperties: false
+      required: [amount, paid_on, reference]
+      properties:
+        amount: { type: number, exclusiveMinimum: 0 }
+        paid_on: { type: string, format: date }
+        reference: { type: string, minLength: 3, maxLength: 60 }
+    PayablesAging:
+      type: object
+      required: [supplier, current, days_1_30, days_31_60, days_61_90, over_90, total]
+      properties:
+        supplier: { $ref: "#/components/schemas/Supplier" }
+        current: { type: number }
+        days_1_30: { type: number }
+        days_31_60: { type: number }
+        days_61_90: { type: number }
+        over_90: { type: number }
+        total: { type: number }
     StockReceiptInput:
       type: object
       additionalProperties: false

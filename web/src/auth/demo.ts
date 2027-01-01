@@ -10,7 +10,8 @@ import { t } from '../i18n'
 // enfermero solo notas de enfermería, admisiones no ve la historia clínica,
 // auditoría revisa accesos de emergencia, facturación registra los pagadores,
 // gerencia ve cifras sin datos de pacientes, farmacia maneja el inventario,
-// laboratorio procesa muestras, imágenes realiza estudios y
+// laboratorio procesa muestras, imágenes realiza estudios, compras maneja
+// proveedores y cuentas por pagar y
 // administración maneja cuentas.
 export const PERSONAS = [
   { email: 'medica@clinica.example', name: 'Ana María Restrepo', label: () => t('Médica') },
@@ -22,5 +23,6 @@ export const PERSONAS = [
   { email: 'farmacia@clinica.example', name: 'Diana Ospina', label: () => t('Farmacia') },
   { email: 'laboratorio@clinica.example', name: 'Natalia Cárdenas', label: () => t('Laboratorio') },
   { email: 'imagenes@clinica.example', name: 'Andrés Mora', label: () => t('Imágenes') },
+  { email: 'compras@clinica.example', name: 'Mónica Rojas', label: () => t('Compras') },
   { email: 'admin@clinica.example', name: 'Administración del sistema', label: () => t('Administración') },
 ]

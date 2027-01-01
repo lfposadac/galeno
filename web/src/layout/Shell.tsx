@@ -38,6 +38,7 @@ export function Shell() {
     can('pharmacy.dispense') && <NavLink key="rx" to="/pharmacy">{t('Dispensación')}</NavLink>,
     can('inventory.manage') && <NavLink key="inv" to="/inventory">{t('Inventario')}</NavLink>,
     can('inventory.manage') && <NavLink key="kits" to="/surgery-kits">{t('Carros quirúrgicos')}</NavLink>,
+    can('purchasing.manage') && <NavLink key="buy" to="/purchasing">{t('Compras')}</NavLink>,
   ].filter(Boolean)
   const billing = [can('billing.manage') && <NavLink key="payers" to="/payers">{t('Pagadores')}</NavLink>].filter(Boolean)
   const control = [
@@ -72,7 +73,7 @@ export function Shell() {
         </div>
         <nav id="side-nav" aria-label={t('Secciones')}>
           {group(t('Atención'), care)}
-          {group(t('Farmacia e inventario'), supply)}
+          {group(t('Farmacia, inventario y compras'), supply)}
           {group(t('Gerencia'), management)}
           {group(t('Facturación'), billing)}
           {group(t('Control'), control)}
