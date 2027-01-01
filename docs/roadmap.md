@@ -50,7 +50,7 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [ ] Tipos de muestra, técnicas, tubos y condiciones de toma
 - [ ] Resultados con parámetros, valores de referencia por edad y sexo, plantillas de descripción y validación; HL7 v2 con el LIS
 - [ ] Imágenes diagnósticas: órdenes, informe y visor DICOMweb conectado al PACS
-- [ ] Bodegas, lotes, vencimientos, mínimos y máximos; kárdex con costo promedio ponderado
+- [x] Bodegas, lotes, vencimientos, mínimos y máximos; kárdex con costo promedio ponderado
 - [ ] Dispensación con código de barras, entregas parciales y pendientes, devoluciones, medicamentos de control especial
 - [ ] Trazabilidad con CUM y registro INVIMA; reporte de precios de medicamentos al SISMED
 - [ ] MIPRES

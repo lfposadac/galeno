@@ -1712,6 +1712,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/warehouses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bodegas de la sede */
+        get: operations["listWarehouses"];
+        put?: never;
+        /** Crea una bodega */
+        post: operations["createWarehouse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/warehouses/{id}/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Existencias de la bodega por producto, con costo promedio, valor, mínimos y lotes por vencimiento */
+        get: operations["warehouseStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/warehouses/{id}/levels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Fija el mínimo y el máximo de un producto en la bodega */
+        put: operations["setStockLevel"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/warehouses/{id}/items/{item}/kardex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kárdex de un producto en la bodega, del movimiento más reciente al más antiguo */
+        get: operations["itemKardex"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catálogo de productos */
+        get: operations["listItems"];
+        put?: never;
+        /** Crea un producto */
+        post: operations["createItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inventory/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Entrada de mercancía con sus lotes; un lote vencido no entra */
+        post: operations["receiveStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inventory/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Traslado entre bodegas de la sede al costo promedio de origen */
+        post: operations["transferStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inventory/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ajuste de existencias con motivo */
+        post: operations["adjustStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/encounters/{id}/kardex": {
         parameters: {
             query?: never;
@@ -2977,6 +3115,126 @@ export interface components {
                 cancelled: number;
                 minutes: number;
             }[];
+        };
+        WarehouseInput: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            kind: "central" | "pharmacy" | "surgery" | "ward";
+        };
+        Warehouse: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            /** @enum {string} */
+            kind: "central" | "pharmacy" | "surgery" | "ward";
+            active: boolean;
+        };
+        InventoryItemInput: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            kind: "medication" | "supply" | "device";
+            /** @description Unidad de dispensación */
+            unit: string;
+            /** @description Solo en medicamentos */
+            medication_code?: string | null;
+            /** @description Código único de medicamento (expediente-consecutivo) */
+            cum?: string | null;
+            invima?: string | null;
+            controlled?: boolean;
+        };
+        InventoryItem: components["schemas"]["InventoryItemInput"] & {
+            /** Format: uuid */
+            id: string;
+            active: boolean;
+        };
+        StockLevelInput: {
+            /** Format: uuid */
+            item_id: string;
+            min_qty: number;
+            max_qty: number;
+        };
+        StockRow: {
+            item: components["schemas"]["InventoryItem"];
+            quantity: number;
+            average_cost: number;
+            value: number;
+            min_qty: number | null;
+            max_qty: number | null;
+            below_min: boolean;
+            lots: {
+                /** Format: uuid */
+                lot_id: string;
+                lot_number: string;
+                /** Format: date */
+                expires_on: string;
+                quantity: number;
+                expired: boolean;
+                /** @description Vence en los próximos 90 días */
+                expires_soon: boolean;
+            }[];
+        };
+        StockMovement: {
+            id: number;
+            /** @enum {string} */
+            kind: "receipt" | "transfer_in" | "transfer_out" | "adjustment_in" | "adjustment_out" | "issue" | "return";
+            lot_number: string;
+            /** @description Positiva si entra */
+            quantity: number;
+            unit_cost: number;
+            total_cost: number;
+            balance_after: number;
+            average_after: number;
+            reference_type: string | null;
+            reference_id: string | null;
+            reason: string | null;
+            /** @description Nombre de quien registró */
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        StockReceiptInput: {
+            /** Format: uuid */
+            warehouse_id: string;
+            /** @description Factura o remisión del proveedor */
+            document: string;
+            lines: {
+                /** Format: uuid */
+                item_id: string;
+                lot_number: string;
+                /** Format: date */
+                expires_on: string;
+                quantity: number;
+                unit_cost: number;
+            }[];
+        };
+        StockReceipt: {
+            /** Format: uuid */
+            id: string;
+            lines: number;
+            total: number;
+        };
+        StockTransferInput: {
+            /** Format: uuid */
+            from_warehouse_id: string;
+            /** Format: uuid */
+            to_warehouse_id: string;
+            lines: {
+                /** Format: uuid */
+                lot_id: string;
+                quantity: number;
+            }[];
+        };
+        StockAdjustmentInput: {
+            /** Format: uuid */
+            warehouse_id: string;
+            /** Format: uuid */
+            lot_id: string;
+            /** @description Positiva para sumar */
+            quantity: number;
+            reason: string;
         };
         Prescription: {
             /** Format: uuid */
@@ -6670,6 +6928,302 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+        };
+    };
+    listWarehouses: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Warehouse"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    createWarehouse: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WarehouseInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Warehouse"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    warehouseStock: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockRow"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    setStockLevel: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockLevelInput"];
+            };
+        };
+        responses: {
+            /** @description Hecho */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    itemKardex: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockMovement"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listItems: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryItem"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    createItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InventoryItemInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryItem"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    receiveStock: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockReceiptInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockReceipt"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    transferStock: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockTransferInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    adjustStock: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockAdjustmentInput"];
+            };
+        };
+        responses: {
+            /** @description Hecho */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     kardex: {

@@ -459,3 +459,18 @@ table.numbers tfoot th, table.numbers tfoot td { font-weight: 700; border-top: 2
 .team-table th, .team-table td { text-align: left; padding: 0.3rem 0.5rem 0.3rem 0; border-top: 1px solid var(--line); background: none;
   text-transform: none; letter-spacing: normal; font-size: 0.95rem; color: var(--ink); }
 .surgery-sheet h2 { font-size: 1rem; margin: 1rem 0 0.25rem; }
+
+/* Inventario */
+.stock-alert { color: var(--danger); }
+table.stock td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.stock tr.low > th { box-shadow: inset 6px 0 0 var(--warn); }
+.tag { display: inline-block; margin-left: 0.4rem; padding: 0 0.35rem; border-radius: var(--radius); font-size: 0.8rem; font-weight: 700; }
+.tag.warn { background: #fff3cd; color: var(--warn); }
+.lots { list-style: none; margin: 0; padding: 0; }
+.lots li { display: flex; gap: 0.6rem; align-items: baseline; flex-wrap: wrap; }
+.lots li.soon .sub { color: var(--warn); font-weight: 700; }
+.lots li.expired .sub { color: var(--danger); font-weight: 700; }
+.receipt-line { border-top: 1px dashed var(--line); padding-top: 0.5rem; }
+table.stock tbody th { text-transform: none; letter-spacing: normal; background: var(--paper); font-weight: 400; color: var(--ink); font-size: 1rem; }
+table.stock tbody th .sub, table.numbers tbody th .sub { display: block; font-size: 0.85rem; color: var(--muted); }
+table.stock tbody th .link { padding: 0; text-align: left; font-weight: 600; }

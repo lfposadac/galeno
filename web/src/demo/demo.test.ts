@@ -498,4 +498,40 @@ describe('la API de la demo de Galeno', () => {
     expect(report.status).toBe(200)
     expect(report.data.rooms.reduce((s, r) => s + r.completed, 0)).toBeGreaterThanOrEqual(1)
   })
+
+  it('inventario: entradas, costo promedio, traslados, ajustes con motivo y kárdex', async () => {
+    const pharma = await signIn('farmacia@clinica.example')
+    const doctor = await signIn('medica@clinica.example')
+    expect((await call('GET', '/v1/warehouses', doctor)).status).toBe(403)
+    type W = { id: string; code: string }
+    const ws = (await call<W[]>('GET', '/v1/warehouses', pharma)).data
+    const cen = ws.find((w) => w.code === 'CEN')!, far = ws.find((w) => w.code === 'FAR')!
+    const item = await call<{ id: string }>('POST', '/v1/items', { ...pharma, body: { code: 'CLX-1', name: 'Clorhexidina 2 % frasco', kind: 'supply', unit: 'frasco' } })
+    expect(item.status).toBe(201)
+    const next = new Date(Date.now() + 400 * 86400_000).toISOString().slice(0, 10)
+    const later = new Date(Date.now() + 700 * 86400_000).toISOString().slice(0, 10)
+    const rec = (lot: string, exp: string, q: number, cost: number) => call<{ total: number }>('POST', '/v1/inventory/receipts', { ...pharma,
+      body: { warehouse_id: cen.id, document: 'FAC-9', lines: [{ item_id: item.data.id, lot_number: lot, expires_on: exp, quantity: q, unit_cost: cost }] } })
+    expect((await rec('c-1', next, 100, 200)).data.total).toBe(20000)
+    expect((await rec('C-2', later, 300, 100)).status).toBe(201)
+    expect((await rec('C-1', later, 1, 1)).status).toBe(409)
+    type S = { item: { id: string }; quantity: number; average_cost: number; lots: { lot_id: string; lot_number: string }[]; below_min: boolean }
+    const stock = async (w: string) => (await call<S[]>('GET', `/v1/warehouses/${w}/stock`, pharma)).data.find((r) => r.item.id === item.data.id)!
+    const s = await stock(cen.id)
+    expect(s.quantity).toBe(400)
+    expect(s.average_cost).toBe(125)
+    expect(s.lots[0]!.lot_number).toBe('C-1')
+    const lot = s.lots[0]!.lot_id
+    expect((await call('POST', '/v1/inventory/transfers', { ...pharma, body: { from_warehouse_id: cen.id, to_warehouse_id: far.id, lines: [{ lot_id: lot, quantity: 101 }] } })).status).toBe(409)
+    expect((await call('POST', '/v1/inventory/transfers', { ...pharma, body: { from_warehouse_id: cen.id, to_warehouse_id: far.id, lines: [{ lot_id: lot, quantity: 40 }] } })).status).toBe(201)
+    expect((await stock(far.id)).average_cost).toBe(125)
+    expect((await call('POST', '/v1/inventory/adjustments', { ...pharma, body: { warehouse_id: far.id, lot_id: lot, quantity: -2, reason: 'corto' } })).status).toBe(400)
+    expect((await call('POST', '/v1/inventory/adjustments', { ...pharma, body: { warehouse_id: far.id, lot_id: lot, quantity: -2, reason: 'Frascos rotos en el conteo' } })).status).toBe(204)
+    type M = { kind: string; balance_after: number; total_cost: number }
+    const k = (await call<M[]>('GET', `/v1/warehouses/${far.id}/items/${item.data.id}/kardex`, pharma)).data
+    expect(k[0]).toMatchObject({ kind: 'adjustment_out', balance_after: 38, total_cost: -250 })
+    // La semilla deja un producto bajo el mínimo en farmacia.
+    const all = (await call<S[]>('GET', `/v1/warehouses/${far.id}/stock`, pharma)).data
+    expect(all.some((r) => r.below_min)).toBe(true)
+  })
 })

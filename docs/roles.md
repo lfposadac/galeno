@@ -41,13 +41,13 @@ Los módulos piden **permisos**, no roles. La tabla rol → permisos vive en `in
 | `nurse` | `patients.read`, `clinical.read`, `nursing.write`, `emergency.triage` |
 | `nursing_assistant` | `patients.read`, `nursing.write` |
 | `lab_scientist` | `patients.read`, `lab.results` |
-| `pharmacist` | `patients.read`, `pharmacy.dispense`, `pharmacy.controlled` |
+| `pharmacist` | `patients.read`, `pharmacy.dispense`, `pharmacy.controlled`, `inventory.manage` |
 | `admissions` | `patients.read`, `patients.register`, `admissions.manage` |
 | `billing` | `patients.read`, `billing.manage` |
 | `claims_auditor` | `claims.review` |
 | `receivables` | `receivables.manage`, `claims.review` |
 | `accounting` | `accounting.manage` |
-| `purchasing` | `purchasing.manage` |
+| `purchasing` | `purchasing.manage`, `inventory.manage` |
 | `human_resources` | `staff.manage` |
 | `legal` | `legal.manage` |
 | `management` | `reports.aggregate` |

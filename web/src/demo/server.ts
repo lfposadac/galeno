@@ -10,9 +10,10 @@ import { kardex, type DemoAdministration } from './kardex'
 import { EPICRISIS_SECTIONS, ageAt, checkDischarge, closeBlocked, epicrisisMissing } from './epicrisis'
 import { apache, sofa, validateApache, validateSofa, type ApacheIn, type SofaIn } from './scores'
 import { FUR_CODES, FUR_VERSION, missingOf, payerOf, validateAccident, type AccidentInput } from './accidents'
+import { inventory, StockError, type DemoItem, type DemoLot, type DemoMovement, type DemoWarehouse } from './inventory'
 import { surgery, type DemoAnesthesia, type DemoDescription, type DemoRoom, type DemoSurgery } from './surgery'
 import { discharge, inpatient, type DemoBed, type DemoStay, type DemoWard } from './inpatient'
-import { CUPS, orders, type DemoOrder, type DemoPrescription } from './orders'
+import { CUPS, MEDICATIONS, orders, type DemoOrder, type DemoPrescription } from './orders'
 import { seed } from './seed'
 import { fillTemplate, TEMPLATES } from './templates'
 
@@ -32,13 +33,13 @@ export const GRANTS: Record<Role, string[]> = {
   nurse: ['patients.read', 'clinical.read', 'nursing.write', 'emergency.triage'],
   nursing_assistant: ['patients.read', 'nursing.write'],
   lab_scientist: ['patients.read', 'lab.results'],
-  pharmacist: ['patients.read', 'pharmacy.dispense', 'pharmacy.controlled'],
+  pharmacist: ['patients.read', 'pharmacy.dispense', 'pharmacy.controlled', 'inventory.manage'],
   admissions: ['patients.read', 'patients.register', 'admissions.manage'],
   billing: ['patients.read', 'billing.manage'],
   claims_auditor: ['claims.review'],
   receivables: ['receivables.manage', 'claims.review'],
   accounting: ['accounting.manage'],
-  purchasing: ['purchasing.manage'],
+  purchasing: ['purchasing.manage', 'inventory.manage'],
   human_resources: ['staff.manage'],
   legal: ['legal.manage'],
   management: ['reports.aggregate'],
@@ -256,6 +257,13 @@ export class Store {
   assessments: DemoAssessment[] = []
   accidents: DemoAccident[] = []
   orRooms: DemoRoom[] = []
+  warehouses: DemoWarehouse[] = []
+  items: DemoItem[] = []
+  lots: DemoLot[] = []
+  movements: DemoMovement[] = []
+  balances = new Map<string, number>()
+  costs = new Map<string, { quantity: number; average_cost: number }>()
+  levels = new Map<string, { min_qty: number; max_qty: number }>()
   surgeries: DemoSurgery[] = []
   descriptions: DemoDescription[] = []
   anesthesia: DemoAnesthesia[] = []
@@ -738,6 +746,21 @@ export class DemoApi {
       error: (status, title, detail) => new HttpError(status, title, detail),
     })
     if (inp) return json(inp.status, inp.body)
+
+    // Inventario
+    try {
+      const iv = await inventory({
+        db, site: p.site, me: me.id, is, at, q, body,
+        need: (perm) => this.need(p, perm),
+        record: (action, type, id) => this.record(p, action, type, id, null),
+        name: (id) => this.name(id),
+        medication: (code) => MEDICATIONS.some((m) => m.code === code),
+      })
+      if (iv) return json(iv.status, iv.body)
+    } catch (e) {
+      if (e instanceof StockError) throw new HttpError(e.status, e.message, e.detail)
+      throw e
+    }
 
     // Cirugía
     const sx = await surgery({

@@ -56,6 +56,7 @@ var (
 	ReceivablesManage = Permission{"receivables.manage", Anywhere}
 	AccountingManage  = Permission{"accounting.manage", Anywhere}
 	PurchasingManage  = Permission{"purchasing.manage", AtSite}
+	InventoryManage   = Permission{"inventory.manage", AtSite}
 	StaffManage       = Permission{"staff.manage", Anywhere}
 	LegalManage       = Permission{"legal.manage", Anywhere}
 	ReportsAggregate  = Permission{"reports.aggregate", Anywhere}
@@ -71,13 +72,13 @@ var grants = map[Role][]Permission{
 	Nurse:            {PatientsRead, ClinicalRead, NursingWrite, Triage},
 	NursingAssistant: {PatientsRead, NursingWrite},
 	LabScientist:     {PatientsRead, LabResults},
-	Pharmacist:       {PatientsRead, PharmacyDispense, ControlledDrugs},
+	Pharmacist:       {PatientsRead, PharmacyDispense, ControlledDrugs, InventoryManage},
 	Admissions:       {PatientsRead, PatientsRegister, AdmissionsManage},
 	Billing:          {PatientsRead, BillingManage},
 	ClaimsAuditor:    {ClaimsReview},
 	Receivables:      {ReceivablesManage, ClaimsReview},
 	Accounting:       {AccountingManage},
-	Purchasing:       {PurchasingManage},
+	Purchasing:       {PurchasingManage, InventoryManage},
 	HumanResources:   {StaffManage},
 	Legal:            {LegalManage},
 	Management:       {ReportsAggregate},

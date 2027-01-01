@@ -3,6 +3,7 @@
 import { apache, sofa, type ApacheIn, type SofaIn } from './scores'
 import { ageAt } from './epicrisis'
 import { FUR_VERSION } from './accidents'
+import { lotFor, move } from './inventory'
 import { addDays, bogota, bogotaDay, type Appointment, type Block, type ClinicService, type Room } from './scheduling'
 import { unitsInWords } from './orders'
 import type { Assignment, DemoApi, Encounter, Note, Patient, Payer, Role, Store, User } from './server'
@@ -18,6 +19,7 @@ export const PERSONAS = [
   { email: 'facturacion@clinica.example', name: 'Sofía Vargas', role: 'billing' },
   { email: 'gerencia@clinica.example', name: 'Patricia Uribe', role: 'management' },
   { email: 'admin@clinica.example', name: 'Administración del sistema', role: 'system_admin' },
+  { email: 'farmacia@clinica.example', name: 'Diana Ospina', role: 'pharmacist' },
 ] as const
 
 export function seed(db: Store, api: DemoApi) {
@@ -34,7 +36,7 @@ export function seed(db: Store, api: DemoApi) {
     const a: Assignment = { id: db.id(), user_id: u.id, site_id: site, role, starts_at: ago(24 * 200), ends_at: null }
     db.assignments.push(a)
   }
-  const [ana, carlos, laura, jorge, sofia, patricia, admin] = PERSONAS.map((p) => user(p.email, p.name)) as [User, User, User, User, User, User, User]
+  const [ana, carlos, laura, jorge, sofia, patricia, admin, diana] = PERSONAS.map((p) => user(p.email, p.name)) as [User, User, User, User, User, User, User, User]
   const pablo = user('medico.envigado@clinica.example', 'Pablo Henao')
   grant(ana, 'doctor', centro.id)
   grant(carlos, 'nurse', centro.id)
@@ -44,6 +46,7 @@ export function seed(db: Store, api: DemoApi) {
   grant(sofia, 'billing', centro.id)
   grant(patricia, 'management', centro.id)
   grant(admin, 'system_admin', centro.id)
+  grant(diana, 'pharmacist', centro.id)
   grant(pablo, 'doctor', envigado.id)
 
   const patient = (doc: string, first: string, surname: string, second: string | null, birth: string, sex: Patient['sex']): Patient => {
@@ -327,6 +330,48 @@ export function seed(db: Store, api: DemoApi) {
     cancelled_at: null, cancel_reason: null, procedures: ['512301'],
     team: [{ user_id: ana.id, role: 'surgeon' }, { user_id: salazar.id, role: 'anesthesiologist' }, { user_id: carlos.id, role: 'instrument' }] })
   hospGloria.team.push({ user_id: salazar.id, role: 'consultant' }, { user_id: carlos.id, role: 'support' })
+
+  // Inventario: bodega central, farmacia y cirugía, con lotes a distinto costo,
+  // uno por vencer y un producto por debajo del mínimo en farmacia.
+  const cen = { id: db.id(), site_id: centro.id, code: 'CEN', name: 'Bodega central', kind: 'central' as const, active: true }
+  const far = { id: db.id(), site_id: centro.id, code: 'FAR', name: 'Farmacia', kind: 'pharmacy' as const, active: true }
+  const cir = { id: db.id(), site_id: centro.id, code: 'CIR', name: 'Bodega de cirugía', kind: 'surgery' as const, active: true }
+  db.warehouses.push(cen, far, cir)
+  const product = (code: string, name: string, kind: 'medication' | 'supply' | 'device', unit: string, med: string | null, cum: string | null) => {
+    const it = { id: db.id(), code, name, kind, unit, medication_code: med, cum, invima: med ? 'INVIMA 20XXM-000000 (ficticio)' : null,
+      controlled: false, active: true }
+    db.items.push(it)
+    return it
+  }
+  const acet = product('ACET-500', 'Acetaminofén 500 mg tableta', 'medication', 'tableta', 'MUESTRA-001', '19900001-01')
+  const ibu = product('IBU-400', 'Ibuprofeno 400 mg tableta', 'medication', 'tableta', 'MUESTRA-002', '19900002-01')
+  const los = product('LOS-50', 'Losartán 50 mg tableta', 'medication', 'tableta', 'MUESTRA-003', '19900003-01')
+  const amox = product('AMOX-500', 'Amoxicilina 500 mg cápsula', 'medication', 'cápsula', 'MUESTRA-005', '19900005-01')
+  const gasa = product('GASA-10', 'Gasa estéril 10 × 10 cm', 'supply', 'sobre', null, null)
+  const sutura = product('SUT-VIC-0', 'Sutura absorbible 0', 'supply', 'unidad', null, null)
+  const trocar = product('TROC-10', 'Trocar de 10 mm desechable', 'device', 'unidad', null, null)
+  const inDays = (d: number) => new Date(Date.now() + d * 86400_000).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
+  const receipts: [typeof acet, string, number, number, number, typeof cen][] = [
+    [acet, 'A2301', 400, 180, 80, cen], [acet, 'A2415', 600, 150, 420, cen], [ibu, 'I1188', 500, 220, 300, cen],
+    [los, 'L0912', 300, 310, 250, cen], [amox, 'X5521', 240, 390, 60, cen], [gasa, 'G77', 800, 450, 700, cen],
+    [sutura, 'S3340', 60, 9800, 500, cen], [trocar, 'T118', 30, 48000, 900, cen],
+  ]
+  for (const [it, lotNumber, qty, cost, days, w] of receipts) {
+    const lot = lotFor(db, it.id, lotNumber, inDays(days))
+    move(db, sofia.id, w.id, lot, 'receipt', qty, cost, 'receipt', 'seed', 'Entrada FAC-PROV-1001')
+  }
+  const lotOf = (it: { id: string }, n: string) => db.lots.find((l) => l.item_id === it.id && l.lot_number === n)!.id
+  for (const [it, n, qty] of [[acet, 'A2301', 120], [ibu, 'I1188', 60], [los, 'L0912', 40], [amox, 'X5521', 30]] as const) {
+    const cost = move(db, diana.id, cen.id, lotOf(it, n), 'transfer_out', -qty, 0, 'transfer', 'seed', null)
+    move(db, diana.id, far.id, lotOf(it, n), 'transfer_in', qty, cost, 'transfer', 'seed', null)
+  }
+  for (const [it, n, qty] of [[gasa, 'G77', 200], [sutura, 'S3340', 20], [trocar, 'T118', 10]] as const) {
+    const cost = move(db, diana.id, cen.id, lotOf(it, n), 'transfer_out', -qty, 0, 'transfer', 'seed', null)
+    move(db, diana.id, cir.id, lotOf(it, n), 'transfer_in', qty, cost, 'transfer', 'seed', null)
+  }
+  db.levels.set(`${far.id}|${acet.id}`, { min_qty: 100, max_qty: 400 })
+  db.levels.set(`${far.id}|${ibu.id}`, { min_qty: 80, max_qty: 300 })
+  db.levels.set(`${far.id}|${los.id}`, { min_qty: 30, max_qty: 200 })
 
   // Números de ingreso en el orden en que se abrieron, como los asigna el servidor.
   for (const e of [...db.encounters].sort((a, b) => a.opened_at.localeCompare(b.opened_at))) e.admission_number = db.nextAdmission(e.site_id, e.opened_at)
