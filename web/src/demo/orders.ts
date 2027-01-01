@@ -25,7 +25,7 @@ export const CUPS: [string, string][] = [
   ['793501', 'Reducción abierta de fractura de fémur con fijación interna'],
 ]
 
-export const MEDICATIONS: { code: string; dci: string; concentration: string; form: string }[] = [
+export const MEDICATIONS: { code: string; dci: string; concentration: string; form: string; upc_funded?: boolean }[] = [
   { code: 'MUESTRA-001', dci: 'Acetaminofén', concentration: '500 mg', form: 'Tableta' },
   { code: 'MUESTRA-002', dci: 'Ibuprofeno', concentration: '400 mg', form: 'Tableta' },
   { code: 'MUESTRA-003', dci: 'Losartán potásico', concentration: '50 mg', form: 'Tableta' },
@@ -33,6 +33,7 @@ export const MEDICATIONS: { code: string; dci: string; concentration: string; fo
   { code: 'MUESTRA-005', dci: 'Amoxicilina', concentration: '500 mg', form: 'Cápsula' },
   { code: 'MUESTRA-006', dci: 'Sales de rehidratación oral', concentration: '27,9 g', form: 'Polvo para solución oral' },
   { code: 'MUESTRA-007', dci: 'Clonazepam', concentration: '2 mg', form: 'Tableta' },
+  { code: 'MUESTRA-008', dci: 'Medicamento de muestra no financiado con la UPC', concentration: '100 mg', form: 'Tableta', upc_funded: false },
 ]
 
 const ROUTES = ['oral', 'sublingual', 'topical', 'inhaled', 'intravenous', 'intramuscular', 'subcutaneous', 'rectal', 'vaginal', 'ophthalmic', 'otic', 'nasal']
@@ -69,6 +70,8 @@ export interface DemoItem {
   total_units: number
   total_units_words: string
   indications: string | null
+  mipres_number?: string | null
+  mipres_justification?: string | null
 }
 export interface DemoPrescription {
   id: string
@@ -153,7 +156,7 @@ export async function orders(c: OrdersCtx): Promise<Out> {
   }
   const prescriptionOut = (p: DemoPrescription) => {
     const pt = c.patient(p.patient_id)
-    return { ...p, patient_name: pt?.full_name ?? '', patient_document: pt ? `${pt.document_type} ${pt.document_number}` : '', site_name: c.siteName }
+    return { ...p, items: p.items.map((it) => ({ ...it, mipres_number: it.mipres_number ?? null, mipres_justification: it.mipres_justification ?? null })), patient_name: pt?.full_name ?? '', patient_document: pt ? `${pt.document_type} ${pt.document_number}` : '', site_name: c.siteName }
   }
   const writable = (encounterId: string) => {
     const e = c.encounter(encounterId)
@@ -171,8 +174,9 @@ export async function orders(c: OrdersCtx): Promise<Out> {
   if (is('GET', '/v1/reference/medications')) {
     c.need('clinical.read')
     const term = q('q').toLowerCase()
-    if (term.length < 2) return { status: 200, body: [] }
-    return { status: 200, body: MEDICATIONS.filter((m) => m.dci.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').startsWith(term.normalize('NFD').replace(/\p{M}/gu, ''))).map((m) => ({ ...m, version: 'muestra' })) }
+    if (term.length === 1) return { status: 200, body: [] }
+    return { status: 200, body: MEDICATIONS.filter((m) => m.dci.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').startsWith(term.normalize('NFD').replace(/\p{M}/gu, '')))
+      .map((m) => ({ ...m, upc_funded: m.upc_funded ?? true, version: 'muestra' })) }
   }
   if (is('POST', '/v1/encounters/:id/orders')) {
     c.need('clinical.order')
@@ -211,8 +215,16 @@ export async function orders(c: OrdersCtx): Promise<Out> {
       if (!Number.isInteger(freq) || freq < 1 || freq > 168) throw bad('Frecuencia inválida', 'Cada 1 a 168 horas')
       if (!Number.isInteger(dur) || dur < 1 || dur > 365) throw bad('Duración inválida', 'Entre 1 y 365 días')
       if (!Number.isInteger(total) || total < 1 || total > 9999) throw bad('Total de unidades inválido', 'Entre 1 y 9 999')
+      const mipres = trim(it.mipres_number) || null, why = trim(it.mipres_justification) || null
+      if (mipres && !/^[0-9]{20}$/.test(mipres)) throw bad('Número MIPRES inválido', 'Son 20 dígitos')
+      if (why && !between(why, 10, 1000)) throw bad('Justificación MIPRES inválida', 'Entre 10 y 1 000 caracteres')
+      if (!mipres !== !why) throw bad('MIPRES incompleto', 'Lleva el número de prescripción y la justificación')
+      const funded = med.upc_funded ?? true
+      if (!funded && !mipres) throw bad('Este medicamento se prescribe en MIPRES', 'No se financia con la UPC: escribe el número de prescripción MIPRES y la justificación')
+      if (funded && mipres) throw bad('Este medicamento no va por MIPRES', 'Se financia con la UPC')
       return { line: i + 1, medication_code: med.code, medication_version: 'muestra', dci: med.dci, concentration: med.concentration, form: med.form,
-        route, dose, frequency_hours: freq, duration_days: dur, total_units: total, total_units_words: unitsInWords(total), indications: trim(it.indications) || null }
+        route, dose, frequency_hours: freq, duration_days: dur, total_units: total, total_units_words: unitsInWords(total), indications: trim(it.indications) || null,
+        mipres_number: mipres, mipres_justification: why }
     })
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())
     const until = new Date(`${today}T12:00:00Z`)

@@ -671,4 +671,20 @@ describe('la API de la demo de Galeno', () => {
     const v2 = await call<S>('POST', `/v1/studies/${st.data.id}/reports`, { ...doctor, body: { ...body, reason: 'Se revisó la ventana ósea sin fracturas' } })
     expect(v2.data.reports[0]!.version).toBe(2)
   })
+
+  it('fórmula: un medicamento no financiado con la UPC exige el número MIPRES', async () => {
+    const doctor = await signIn('medica@clinica.example')
+    type M = { code: string; upc_funded: boolean }
+    const meds = (await call<M[]>('GET', '/v1/reference/medications?q=medicamento', doctor)).data
+    expect(meds[0]).toMatchObject({ code: 'MUESTRA-008', upc_funded: false })
+    type E = { id: string; status: string }
+    const mine = (await call<E[]>('GET', '/v1/encounters/mine', doctor)).data.find((e) => e.status === 'open')!
+    const item = { medication_code: 'MUESTRA-008', route: 'oral', dose: '1 tableta', frequency_hours: 24, duration_days: 30, total_units: 30 }
+    const rx = (it: object) => call<{ items: { mipres_number: string | null }[] }>('POST', `/v1/encounters/${mine.id}/prescriptions`,
+      { ...doctor, body: { diagnosis_code: 'I10X', valid_days: 30, items: [it] } })
+    expect((await rx(item)).status).toBe(400)
+    const ok = await rx({ ...item, mipres_number: '20261231123456789012', mipres_justification: 'Falla terapéutica documentada con las alternativas del plan' })
+    expect(ok.status).toBe(201)
+    expect(ok.data.items[0]!.mipres_number).toBe('20261231123456789012')
+  })
 })

@@ -1059,4 +1059,8 @@ export const en: Record<string, string> = {
   "Sin estudios realizados.": "No studies performed.",
   "realizado el {d}": "performed on {d}",
   "Pendiente de informe.": "Awaiting report.",
+  "MIPRES": "MIPRES",
+  "Número de prescripción MIPRES": "MIPRES prescription number",
+  "No se financia con la UPC: se prescribe primero en MIPRES (20 dígitos)": "Not funded by the UPC: prescribe it in MIPRES first (20 digits)",
+  "MIPRES {n}": "MIPRES {n}",
 }

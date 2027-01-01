@@ -4085,13 +4085,14 @@ components:
         version: { type: string, description: "Versión de la tabla; «muestra» si no viene del anexo oficial" }
     Medication:
       type: object
-      required: [code, dci, concentration, form, version]
+      required: [code, dci, concentration, form, version, upc_funded]
       properties:
         code: { type: string }
         dci: { type: string, description: Denominación Común Internacional (nombre genérico) }
         concentration: { type: string }
         form: { type: string }
         version: { type: string }
+        upc_funded: { type: boolean, description: "Falso: no se financia con la UPC y se prescribe en MIPRES" }
     Cancellation:
       type: object
       required: [reason, cancelled_by, cancelled_at]
@@ -4140,6 +4141,8 @@ components:
         duration_days: { type: integer, minimum: 1, maximum: 365 }
         total_units: { type: integer, minimum: 1, maximum: 9999 }
         indications: { type: [string, "null"], maxLength: 500 }
+        mipres_number: { type: [string, "null"], pattern: "^[0-9]{20}$", description: Número de prescripción MIPRES, obligatorio si el medicamento no se financia con la UPC }
+        mipres_justification: { type: [string, "null"], minLength: 10, maxLength: 1000 }
     PrescriptionInput:
       type: object
       required: [diagnosis_code, valid_days, items]
@@ -4150,7 +4153,7 @@ components:
         items: { type: array, minItems: 1, maxItems: 20, items: { $ref: "#/components/schemas/PrescriptionItemInput" } }
     PrescriptionItem:
       type: object
-      required: [line, medication_code, medication_version, dci, concentration, form, route, dose, frequency_hours, duration_days, total_units, total_units_words, indications]
+      required: [line, medication_code, medication_version, dci, concentration, form, route, dose, frequency_hours, duration_days, total_units, total_units_words, indications, mipres_number, mipres_justification]
       properties:
         line: { type: integer }
         medication_code: { type: string }
@@ -4165,6 +4168,8 @@ components:
         total_units: { type: integer }
         total_units_words: { type: string, example: quince }
         indications: { type: [string, "null"] }
+        mipres_number: { type: [string, "null"] }
+        mipres_justification: { type: [string, "null"] }
     AdministrationInput:
       type: object
       additionalProperties: false

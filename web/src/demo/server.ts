@@ -772,7 +772,8 @@ export class DemoApi {
         name: (id) => this.name(id),
         prescriptionOut: (rx) => {
           const x = db.patients.find((y) => y.id === rx.patient_id)
-          return { ...rx, patient_name: x ? this.fullName(x) : '', patient_document: x ? `${x.document_type} ${x.document_number}` : '',
+          return { ...rx, items: rx.items.map((it) => ({ ...it, mipres_number: it.mipres_number ?? null, mipres_justification: it.mipres_justification ?? null })),
+            patient_name: x ? this.fullName(x) : '', patient_document: x ? `${x.document_type} ${x.document_number}` : '',
             site_name: db.sites.find((y) => y.id === rx.site_id)?.name ?? '' }
         },
       })

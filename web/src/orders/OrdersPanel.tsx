@@ -91,8 +91,8 @@ function OrderForm({ encounterId, patientId, onDone }: { encounterId: string; pa
   )
 }
 
-type Line = { med: Option | null; route: string; dose: string; frequency: number; days: number; total: number; indications: string }
-const newLine = (): Line => ({ med: null, route: 'oral', dose: '', frequency: 8, days: 5, total: 15, indications: '' })
+type Line = { med: Option | null; route: string; dose: string; frequency: number; days: number; total: number; indications: string; mipres: string; justification: string }
+const newLine = (): Line => ({ med: null, route: 'oral', dose: '', frequency: 8, days: 5, total: 15, indications: '', mipres: '', justification: '' })
 
 function PrescriptionForm({ encounterId, patientId, onDone }: { encounterId: string; patientId: string; onDone: () => void }) {
   const { site } = useAuth()
@@ -101,9 +101,15 @@ function PrescriptionForm({ encounterId, patientId, onDone }: { encounterId: str
   const [validDays, setValidDays] = useState(30)
   const [notes, setNotes] = useState('')
   const [lines, setLines] = useState<Line[]>([newLine()])
-  const searchMeds = async (q: string): Promise<Option[]> =>
-    unwrap(await api.GET('/v1/reference/medications', { params: { header: siteHeader(), query: { q } } }))
-      .map((m) => ({ code: m.code, label: `${m.dci} ${m.concentration} · ${m.form}` }))
+  // Medicamentos que no se financian con la UPC: se prescriben en MIPRES.
+  const [mipresOnly, setMipresOnly] = useState<Set<string>>(() => new Set())
+  const searchMeds = async (q: string): Promise<Option[]> => {
+    const found = unwrap(await api.GET('/v1/reference/medications', { params: { header: siteHeader(), query: { q } } }))
+    const extra = found.filter((m) => !m.upc_funded).map((m) => m.code)
+    if (extra.length) setMipresOnly((prev) => new Set([...prev, ...extra]))
+    return found.map((m) => ({ code: m.code, label: `${m.dci} ${m.concentration} · ${m.form}${m.upc_funded ? '' : ` · ${t('MIPRES')}`}` }))
+  }
+  const needsMipres = (l: Line) => !!l.med && mipresOnly.has(l.med.code)
   const set = (i: number, patch: Partial<Line>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)))
   const save = useMutation({
     mutationFn: async () =>
@@ -112,7 +118,8 @@ function PrescriptionForm({ encounterId, patientId, onDone }: { encounterId: str
         body: {
           diagnosis_code: dx?.code ?? '', valid_days: validDays, notes: notes.trim() || null,
           items: lines.map((l) => ({ medication_code: l.med?.code ?? '', route: l.route as (typeof routes)[number], dose: l.dose, frequency_hours: l.frequency,
-            duration_days: l.days, total_units: l.total, indications: l.indications.trim() || null })),
+            duration_days: l.days, total_units: l.total, indications: l.indications.trim() || null,
+            mipres_number: needsMipres(l) ? l.mipres.trim() : null, mipres_justification: needsMipres(l) ? l.justification.trim() : null })),
         },
       })),
     onSuccess: () => {
@@ -150,6 +157,16 @@ function PrescriptionForm({ encounterId, patientId, onDone }: { encounterId: str
               <input value={l.indications} onChange={(e) => set(i, { indications: e.target.value })} maxLength={500} />
             </Field>
           </div>
+          {needsMipres(l) && (
+            <div className="row">
+              <Field label={t('Número de prescripción MIPRES')} hint={t('No se financia con la UPC: se prescribe primero en MIPRES (20 dígitos)')}>
+                <input required inputMode="numeric" pattern="[0-9]{20}" maxLength={20} value={l.mipres} onChange={(e) => set(i, { mipres: e.target.value })} />
+              </Field>
+              <Field label={t('Justificación')}>
+                <input required minLength={10} maxLength={1000} value={l.justification} onChange={(e) => set(i, { justification: e.target.value })} />
+              </Field>
+            </div>
+          )}
           {lines.length > 1 && (
             <button type="button" className="link" onClick={() => setLines(lines.filter((_, j) => j !== i))}>{t('Quitar medicamento')}</button>
           )}
@@ -235,6 +252,7 @@ function PrescriptionCard({ p, patientId }: { p: Prescription; patientId: string
           <li key={it.line}>
             <strong>{it.dci} {it.concentration}</strong> · {it.form} · {routeLabel(it.route)} · {it.dose} {t('cada {h} h por {d} días', { h: it.frequency_hours, d: it.duration_days })} ·{' '}
             {t('Total {n} ({words})', { n: it.total_units, words: it.total_units_words })}
+            {it.mipres_number && <> · {t('MIPRES {n}', { n: it.mipres_number })}</>}
           </li>
         ))}
       </ul>

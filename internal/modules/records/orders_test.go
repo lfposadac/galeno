@@ -147,3 +147,40 @@ func TestOrdersAndPrescriptionsRejectAbuse(t *testing.T) {
 	code, _ = w.Do(testkit.Request{Method: "POST", Path: path + "/orders", Token: w.doctor, Site: north, Body: order()})
 	assert.Equal(t, http.StatusNotFound, code, "desde otra sede la atención no existe")
 }
+
+func TestNonUPCMedicationNeedsMIPRES(t *testing.T) {
+	w := setup(t)
+	w.withRethus(t, "medica@clinica.example")
+	code, out := w.Do(testkit.Request{Method: "GET", Path: "/v1/reference/medications?q=medicamento", Token: w.doctor, Site: w.SiteID})
+	require.Equal(t, http.StatusOK, code, out)
+	require.Len(t, out, 1)
+	assert.Equal(t, false, out.([]any)[0].(map[string]any)["upc_funded"])
+
+	item := map[string]any{"medication_code": "MUESTRA-008", "route": "oral", "dose": "1 tableta", "frequency_hours": 24,
+		"duration_days": 30, "total_units": 30}
+	rx := func(it map[string]any) (int, any) {
+		return w.post(w.doctor, "/v1/encounters/"+w.encounter+"/prescriptions", map[string]any{"diagnosis_code": "I10X", "valid_days": 30,
+			"items": []map[string]any{it}})
+	}
+	code, _ = rx(item)
+	assert.Equal(t, http.StatusBadRequest, code, "sin número MIPRES no se formula")
+	item["mipres_number"] = "2026123"
+	item["mipres_justification"] = "Falla terapéutica documentada con dos alternativas del plan de beneficios"
+	code, _ = rx(item)
+	assert.Equal(t, http.StatusBadRequest, code, "el número MIPRES tiene 20 dígitos")
+	item["mipres_number"] = "20261231123456789012"
+	code, out = rx(item)
+	require.Equal(t, http.StatusCreated, code, out)
+	line := out.(map[string]any)["items"].([]any)[0].(map[string]any)
+	assert.Equal(t, "20261231123456789012", line["mipres_number"])
+
+	funded := prescription()
+	funded["items"].([]map[string]any)[0]["mipres_number"] = "20261231123456789012"
+	funded["items"].([]map[string]any)[0]["mipres_justification"] = "No aplica pero se envía por error"
+	code, _ = w.post(w.doctor, "/v1/encounters/"+w.encounter+"/prescriptions", funded)
+	assert.Equal(t, http.StatusBadRequest, code, "lo financiado con la UPC no va por MIPRES")
+
+	code, out = w.Do(testkit.Request{Method: "GET", Path: "/v1/reference/medications?q=", Token: w.doctor, Site: w.SiteID})
+	require.Equal(t, http.StatusOK, code)
+	assert.GreaterOrEqual(t, len(out.([]any)), 8, "sin texto, el listado completo")
+}

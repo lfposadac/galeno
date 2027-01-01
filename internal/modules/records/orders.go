@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 	_ "time/tzdata" // la hora de Colombia, aunque el sistema no tenga la base de zonas
@@ -48,6 +49,8 @@ type Medication struct {
 	Concentration string `json:"concentration"`
 	Form          string `json:"form"`
 	Version       string `json:"version"`
+	// UPCFunded: falso para las tecnologías que se prescriben en MIPRES.
+	UPCFunded bool `json:"upc_funded"`
 }
 
 // Cancellation es la anulación de una orden o una fórmula.
@@ -97,6 +100,9 @@ type Item struct {
 	TotalUnits        int     `json:"total_units"`
 	TotalUnitsWords   string  `json:"total_units_words"`
 	Indications       *string `json:"indications"`
+	// Número de prescripción MIPRES y justificación, si no se financia con la UPC.
+	MIPRESNumber        *string `json:"mipres_number"`
+	MIPRESJustification *string `json:"mipres_justification"`
 }
 
 // Prescription es una fórmula médica (Decreto 780 de 2016, arts. 2.5.3.10.15 y 16).
@@ -128,6 +134,9 @@ type ItemInput struct {
 	DurationDays   int     `json:"duration_days"`
 	TotalUnits     int     `json:"total_units"`
 	Indications    *string `json:"indications"`
+	// Para tecnologías no financiadas con la UPC: número MIPRES y justificación.
+	MIPRESNumber        *string `json:"mipres_number"`
+	MIPRESJustification *string `json:"mipres_justification"`
 }
 
 // PrescriptionInput es la fórmula que se firma.
@@ -137,6 +146,8 @@ type PrescriptionInput struct {
 	Notes         *string     `json:"notes"`
 	Items         []ItemInput `json:"items"`
 }
+
+var mipresRe = regexp.MustCompile(`^[0-9]{20}$`)
 
 var routes = map[string]bool{"oral": true, "sublingual": true, "topical": true, "inhaled": true, "intravenous": true,
 	"intramuscular": true, "subcutaneous": true, "rectal": true, "vaginal": true, "ophthalmic": true, "otic": true, "nasal": true}
@@ -189,6 +200,7 @@ func (in *PrescriptionInput) validate() error {
 		it := &in.Items[i]
 		it.MedicationCode, it.Route, it.Dose = strings.ToUpper(strings.TrimSpace(it.MedicationCode)), strings.TrimSpace(it.Route), strings.TrimSpace(it.Dose)
 		it.Indications = optional(it.Indications)
+		it.MIPRESNumber, it.MIPRESJustification = optional(it.MIPRESNumber), optional(it.MIPRESJustification)
 		switch {
 		case it.MedicationCode == "":
 			return bad("Elige el medicamento", "")
@@ -204,6 +216,12 @@ func (in *PrescriptionInput) validate() error {
 			return bad("Total de unidades inválido", "Entre 1 y 9 999")
 		case it.Indications != nil && !textBetween(*it.Indications, 1, 500):
 			return bad("Indicaciones muy largas", "Máximo 500 caracteres")
+		case it.MIPRESNumber != nil && !mipresRe.MatchString(*it.MIPRESNumber):
+			return bad("Número MIPRES inválido", "Son 20 dígitos")
+		case it.MIPRESJustification != nil && !textBetween(*it.MIPRESJustification, 10, 1000):
+			return bad("Justificación MIPRES inválida", "Entre 10 y 1 000 caracteres")
+		case (it.MIPRESNumber == nil) != (it.MIPRESJustification == nil):
+			return bad("MIPRES incompleto", "Lleva el número de prescripción y la justificación")
 		}
 	}
 	return nil
@@ -306,17 +324,29 @@ func (s *Service) CreatePrescription(ctx context.Context, encounterID string, in
 			return foreignKey(err)
 		}
 		for i, it := range in.Items {
-			tag, err := tx.Exec(ctx, `INSERT INTO records.prescription_items (prescription_id, line, medication_code, medication_version,
-					dci, concentration, form, route, dose, frequency_hours, duration_days, total_units, total_units_words, indications)
-				SELECT $1, $2, m.code, m.version, m.dci, m.concentration, m.form, $4, $5, $6, $7, $8, $9, $10
-				FROM reference.medications m WHERE m.code = $3`,
-				id, i+1, it.MedicationCode, it.Route, it.Dose, it.FrequencyHours, it.DurationDays, it.TotalUnits,
-				unitsInWords(it.TotalUnits), it.Indications)
+			var funded bool
+			err := tx.QueryRow(ctx, `SELECT upc_funded FROM reference.medications WHERE code = $1`, it.MedicationCode).Scan(&funded)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return bad("Medicamento no encontrado", "Usa un medicamento del listado vigente")
+			}
 			if err != nil {
 				return err
 			}
-			if tag.RowsAffected() == 0 {
-				return bad("Medicamento no encontrado", "Usa un medicamento del listado vigente")
+			switch {
+			case !funded && it.MIPRESNumber == nil:
+				return bad("Este medicamento se prescribe en MIPRES",
+					"No se financia con la UPC: escribe el número de prescripción MIPRES y la justificación")
+			case funded && it.MIPRESNumber != nil:
+				return bad("Este medicamento no va por MIPRES", "Se financia con la UPC")
+			}
+			if _, err := tx.Exec(ctx, `INSERT INTO records.prescription_items (prescription_id, line, medication_code, medication_version,
+					dci, concentration, form, route, dose, frequency_hours, duration_days, total_units, total_units_words, indications,
+					mipres_number, mipres_justification)
+				SELECT $1, $2, m.code, m.version, m.dci, m.concentration, m.form, $4, $5, $6, $7, $8, $9, $10, $11, $12
+				FROM reference.medications m WHERE m.code = $3`,
+				id, i+1, it.MedicationCode, it.Route, it.Dose, it.FrequencyHours, it.DurationDays, it.TotalUnits,
+				unitsInWords(it.TotalUnits), it.Indications, it.MIPRESNumber, it.MIPRESJustification); err != nil {
+				return err
 			}
 		}
 		return audited(ctx, tx, "records.prescription", "prescription", id, patientID)
@@ -447,7 +477,7 @@ func (s *Service) prescriptions(ctx context.Context, where string, args ...any) 
 		}
 	}
 	items, err := s.db.Query(ctx, `SELECT prescription_id, line, medication_code, medication_version, dci, concentration, form, route,
-			dose, frequency_hours, duration_days, total_units, total_units_words, indications
+			dose, frequency_hours, duration_days, total_units, total_units_words, indications, mipres_number, mipres_justification
 		FROM records.prescription_items WHERE prescription_id = ANY($1::uuid[]) ORDER BY prescription_id, line`, ids)
 	if err != nil {
 		return nil, err
@@ -457,7 +487,8 @@ func (s *Service) prescriptions(ctx context.Context, where string, args ...any) 
 		var pid string
 		var it Item
 		if err := items.Scan(&pid, &it.Line, &it.MedicationCode, &it.MedicationVersion, &it.DCI, &it.Concentration, &it.Form,
-			&it.Route, &it.Dose, &it.FrequencyHours, &it.DurationDays, &it.TotalUnits, &it.TotalUnitsWords, &it.Indications); err != nil {
+			&it.Route, &it.Dose, &it.FrequencyHours, &it.DurationDays, &it.TotalUnits, &it.TotalUnitsWords, &it.Indications,
+			&it.MIPRESNumber, &it.MIPRESJustification); err != nil {
 			return nil, err
 		}
 		byID[pid].Items = append(byID[pid].Items, it)
@@ -483,12 +514,17 @@ func (s *Service) SearchCUPS(ctx context.Context, q string) ([]Code, error) {
 // SearchMedications busca en el listado por nombre genérico (máximo 20).
 func (s *Service) SearchMedications(ctx context.Context, q string) ([]Medication, error) {
 	q = strings.TrimSpace(q)
-	if utf8.RuneCountInString(q) < 2 {
+	if utf8.RuneCountInString(q) == 1 {
 		return []Medication{}, nil
 	}
-	rows, err := s.db.Query(ctx, `SELECT code, dci, concentration, form, version FROM reference.medications
+	// Sin texto: el listado completo (hasta 200), para los catálogos de inventario.
+	limit := 20
+	if q == "" {
+		limit = 200
+	}
+	rows, err := s.db.Query(ctx, `SELECT code, dci, concentration, form, version, upc_funded FROM reference.medications
 		WHERE public.unaccent('public.unaccent', lower(dci)) LIKE public.unaccent('public.unaccent', lower($1)) || '%'
-		ORDER BY dci, concentration LIMIT 20`, likeEscape(q))
+		ORDER BY dci, concentration LIMIT $2`, likeEscape(q), limit)
 	if err != nil {
 		return nil, err
 	}

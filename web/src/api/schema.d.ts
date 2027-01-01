@@ -3038,6 +3038,8 @@ export interface components {
             concentration: string;
             form: string;
             version: string;
+            /** @description Falso: no se financia con la UPC y se prescribe en MIPRES */
+            upc_funded: boolean;
         };
         Cancellation: {
             reason: string;
@@ -3089,6 +3091,9 @@ export interface components {
             duration_days: number;
             total_units: number;
             indications?: string | null;
+            /** @description Número de prescripción MIPRES */
+            mipres_number?: string | null;
+            mipres_justification?: string | null;
         };
         PrescriptionInput: {
             diagnosis_code: string;
@@ -3111,6 +3116,8 @@ export interface components {
             /** @example quince */
             total_units_words: string;
             indications: string | null;
+            mipres_number: string | null;
+            mipres_justification: string | null;
         };
         AdministrationInput: {
             dose_number: number;

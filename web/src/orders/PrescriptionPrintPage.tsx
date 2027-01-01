@@ -59,6 +59,7 @@ export function PrescriptionPrintPage() {
                 <td>
                   <strong>{it.dci}</strong> {it.concentration} · {it.form}
                   {it.indications && <div className="hint">{it.indications}</div>}
+                  {it.mipres_number && <div className="hint">{t('MIPRES {n}', { n: it.mipres_number })}</div>}
                 </td>
                 <td>{routeLabel(it.route)}</td>
                 <td>{t('{dose} cada {h} horas', { dose: it.dose, h: it.frequency_hours })}</td>
