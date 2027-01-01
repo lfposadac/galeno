@@ -117,6 +117,12 @@ tags:
       Acuerdos de voluntades con los pagadores (Decreto 780 de 2016, capítulo sustituido por el Decreto 441
       de 2022): modalidad de pago, vigencia con alerta de vencimiento, tope con alerta de ejecución, manual
       tarifario con ajuste, servicios incluidos y precios propios, y el precio de un CUPS en una fecha.
+  - name: Cuentas
+    description: |
+      Cuenta del paciente por atención: cargos con el precio del contrato vigente (o el manual para
+      particulares), insumos quirúrgicos al costo, anulación con motivo y facturas parciales y final con
+      la cuota moderadora o el copago de la Circular Externa 48 de 2025. La emisión electrónica (FEV con
+      RIPS) es una etapa aparte.
   - name: Compras
     description: |
       Proveedores con NIT y dígito de verificación, órdenes de compra que aprueba alguien distinto
@@ -3779,6 +3785,174 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /v1/cost-sharing:
+    get:
+      tags: [Cuentas]
+      summary: Montos de cuota moderadora y copago por año
+      operationId: costSharing
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CostSharing" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/accounts:
+    get:
+      tags: [Cuentas]
+      summary: Cuentas de la sede (abiertas, o todas)
+      operationId: listAccounts
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: all, in: query, schema: { type: string, enum: ["true"] } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Account" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Cuentas]
+      summary: Abre la cuenta de una atención por su número de ingreso
+      operationId: openAccount
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OpenAccountInput" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/accounts/{id}:
+    get:
+      tags: [Cuentas]
+      summary: Cuenta con cargos y facturas
+      operationId: getAccount
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/accounts/{id}/charges:
+    post:
+      tags: [Cuentas]
+      summary: Carga un servicio con el precio del contrato
+      operationId: addCharge
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChargeInput" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/accounts/{id}/supplies:
+    post:
+      tags: [Cuentas]
+      summary: Carga los insumos quirúrgicos nuevos al costo
+      operationId: importSupplies
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/accounts/{id}/invoices:
+    post:
+      tags: [Cuentas]
+      summary: Factura lo pendiente (parcial o final)
+      operationId: issueInvoice
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InvoiceInput" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/charges/{id}/void:
+    post:
+      tags: [Cuentas]
+      summary: Anula un cargo sin facturar
+      operationId: voidCharge
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReasonInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /v1/items:
     get:
       tags: [Inventario]
@@ -4281,6 +4455,94 @@ components:
         manual_value: { type: [number, "null"] }
         adjustment_pct: { type: number }
         price: { type: [number, "null"] }
+    CostSharing:
+      type: object
+      required: [year, regime, income_band, moderating_fee, copay_pct, cap_event, cap_year, source]
+      properties:
+        year: { type: integer }
+        regime: { type: string, enum: [contributory, subsidized] }
+        income_band: { type: integer }
+        moderating_fee: { type: number }
+        copay_pct: { type: number }
+        cap_event: { type: number }
+        cap_year: { type: number }
+        source: { type: string }
+    OpenAccountInput:
+      type: object
+      additionalProperties: false
+      required: [admission_number]
+      properties:
+        admission_number: { type: string }
+        income_band: { type: [integer, "null"], minimum: 1, maximum: 3, description: "1 menos de 2 SMLMV, 2 de 2 a 5, 3 más de 5 (contributivo)" }
+    ChargeInput:
+      type: object
+      additionalProperties: false
+      required: [cups_code, quantity]
+      properties:
+        cups_code: { type: string }
+        quantity: { type: integer, minimum: 1, maximum: 1000 }
+    InvoiceInput:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [partial, final] }
+        cost_sharing: { type: string, enum: [moderating_fee, copay, none] }
+        exemption: { type: [string, "null"], maxLength: 500 }
+    AccountCharge:
+      type: object
+      required: [id, source, cups_code, item_id, description, quantity, unit_price, total, price_source, created_by, created_at, invoice_id, void_reason, voided_at]
+      properties:
+        id: { type: string, format: uuid }
+        source: { type: string, enum: [service, supply] }
+        cups_code: { type: [string, "null"] }
+        item_id: { type: [string, "null"], format: uuid }
+        description: { type: string }
+        quantity: { type: number }
+        unit_price: { type: number }
+        total: { type: number }
+        price_source: { type: string, enum: [own, manual, included, private, cost] }
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
+        invoice_id: { type: [string, "null"], format: uuid }
+        void_reason: { type: [string, "null"] }
+        voided_at: { type: [string, "null"], format: date-time }
+    AccountInvoice:
+      type: object
+      required: [id, number, kind, cost_sharing, exemption, subtotal, patient_share, payer_total, issued_by, issued_at]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        kind: { type: string, enum: [partial, final] }
+        cost_sharing: { type: string, enum: [moderating_fee, copay, none, private] }
+        exemption: { type: [string, "null"] }
+        subtotal: { type: number }
+        patient_share: { type: number }
+        payer_total: { type: number }
+        issued_by: { type: string }
+        issued_at: { type: string, format: date-time }
+    Account:
+      type: object
+      required: [id, encounter_id, admission_number, patient_id, patient_name, payer_id, payer_name, contract_id, contract_number, user_type, regime, income_band, status, opened_by, opened_at, pending, charges, invoices]
+      properties:
+        id: { type: string, format: uuid }
+        encounter_id: { type: string, format: uuid }
+        admission_number: { type: string }
+        patient_id: { type: string, format: uuid }
+        patient_name: { type: string }
+        payer_id: { type: [string, "null"], format: uuid }
+        payer_name: { type: [string, "null"] }
+        contract_id: { type: [string, "null"], format: uuid }
+        contract_number: { type: [string, "null"] }
+        user_type: { type: [string, "null"] }
+        regime: { type: [string, "null"], enum: [contributory, subsidized, null] }
+        income_band: { type: [integer, "null"] }
+        status: { type: string, enum: [open, closed] }
+        opened_by: { type: string }
+        opened_at: { type: string, format: date-time }
+        pending: { type: number, description: Suma de los cargos sin facturar ni anular }
+        charges: { type: array, items: { $ref: "#/components/schemas/AccountCharge" } }
+        invoices: { type: array, items: { $ref: "#/components/schemas/AccountInvoice" } }
     PatientSummary:
       type: object
       required: [id, document_type, document_number, full_name, birth_date, sex, has_photo]

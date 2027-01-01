@@ -43,6 +43,7 @@ export function Shell() {
   ].filter(Boolean)
   const billing = [
     can('billing.manage') && <NavLink key="payers" to="/payers">{t('Pagadores')}</NavLink>,
+    can('billing.manage') && <NavLink key="accounts" to="/accounts">{t('Cuentas')}</NavLink>,
     can('billing.manage') && <NavLink key="contracts" to="/contracts">{t('Contratos')}</NavLink>,
   ].filter(Boolean)
   const control = [

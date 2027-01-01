@@ -450,6 +450,18 @@ export function seed(db: Store, api: DemoApi) {
 
   // Números de ingreso en el orden en que se abrieron, como los asigna el servidor.
   for (const e of [...db.encounters].sort((a, b) => a.opened_at.localeCompare(b.opened_at))) e.admission_number = db.nextAdmission(e.site_id, e.opened_at)
+  // Cuenta abierta de la consulta de Rosa (Andina, contributivo, banda 2) con
+  // la consulta y la glucosa cargadas, aún sin facturar.
+  const andinaContract = db.contracts.find((x) => x.payer_id === andina.id)!
+  const rosaAccount = { id: db.id(), encounter_id: consulta.id, admission_number: consulta.admission_number, patient_id: rosa.id, site_id: centro.id,
+    payer_id: andina.id, contract_id: andinaContract.id, user_type: '01', regime: 'contributory' as const, income_band: 2, status: 'open' as const,
+    opened_by: sofia.id, opened_at: ago(1.5) }
+  db.accounts.push(rosaAccount)
+  const charge = (cups: string, description: string, unit_price: number, price_source: string) => db.charges.push({ id: db.id(), seq: db.charges.length + 1,
+    account_id: rosaAccount.id, source: 'service', cups_code: cups, item_id: null, description, quantity: 1, unit_price, price_source, created_by: sofia.id,
+    created_at: ago(1.4), invoice_id: null, void_reason: null, voided_at: null })
+  charge('890201', 'Consulta de primera vez por medicina general', 45000, 'own')
+  charge('903841', 'Glucosa en suero u otro fluido diferente a orina', 8740, 'manual')
   // Escalas de su paso por cuidado intensivo: APACHE II al ingreso y SOFA diaria.
   const sofaIn = (gcs: number, nor: number, plt: number, pf: number): SofaIn => ({ pao2_mmhg: pf * 0.4, fio2: 0.4, respiratory_support: pf < 250,
     platelets_k_ul: plt, bilirubin_mg_dl: 1.1, map_mmhg: 68, norepinephrine_ug_kg_min: nor, gcs, creatinine_mg_dl: 1.3, urine_output_ml_day: 1400 })

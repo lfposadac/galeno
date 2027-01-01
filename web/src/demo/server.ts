@@ -15,6 +15,7 @@ import { lab, type DemoResult, type DemoSample } from './lab'
 import { supplies, type DemoKit, type DemoSupply } from './supplies'
 import { traceability } from './traceability'
 import { contracts, type DemoContract } from './contracts'
+import { billing, type DemoAccount, type DemoCharge, type DemoInvoice } from './billing'
 import { purchasing, type DemoPO, type DemoPOReceipt, type DemoSupplier, type DemoSupplierInvoice } from './purchasing'
 import { pharmacy, type DemoDispensation, type DemoDispLine, type DemoReturn } from './pharmacy'
 import { inventory, StockError, type DemoItem, type DemoLot, type DemoMovement, type DemoWarehouse } from './inventory'
@@ -268,6 +269,9 @@ export class Store {
   kits: DemoKit[] = []
   suppliers: DemoSupplier[] = []
   contracts: DemoContract[] = []
+  accounts: DemoAccount[] = []
+  charges: DemoCharge[] = []
+  invoices: DemoInvoice[] = []
   purchaseOrders: DemoPO[] = []
   poReceipts: DemoPOReceipt[] = []
   supplierInvoices: DemoSupplierInvoice[] = []
@@ -805,6 +809,32 @@ export class DemoApi {
         error: (status, title, detail) => new HttpError(status, title, detail),
       })
       if (ct) return json(ct.status, ct.body)
+      const bl = await billing({
+        db, site: p.site, me: me.id, is, at, q, body,
+        need: (perm) => this.need(p, perm),
+        record: (action, type, id, patient) => this.record(p, action, type, id, patient),
+        name: (id) => this.name(id),
+        patientName: (id) => this.fullName(db.patients.find((x) => x.id === id)!),
+        cups: (code) => {
+          const x = CUPS.find(([k]) => k === code)
+          return x && { description: x[1] }
+        },
+        supplies: (encounterId) => {
+          const by = new Map<string, { quantity: number; total_cost: number }>()
+          for (const s of db.supplies.filter((x) => x.encounter_id === encounterId)) {
+            const a = by.get(s.item_id) ?? { quantity: 0, total_cost: 0 }
+            a.quantity += s.quantity
+            a.total_cost = Math.round((a.total_cost + s.quantity * s.unit_cost) * 100) / 100
+            by.set(s.item_id, a)
+          }
+          return [...by.entries()].filter(([, a]) => a.quantity > 0).map(([id, a]) => {
+            const it = db.items.find((x) => x.id === id)!
+            return { item_id: id, name: it.name, unit: it.unit, ...a }
+          })
+        },
+        error: (status, title, detail) => new HttpError(status, title, detail),
+      })
+      if (bl) return json(bl.status, bl.body)
       const tr = await traceability({
         db, site: p.site, is, q, body,
         need: (perm) => this.need(p, perm),

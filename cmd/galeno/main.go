@@ -24,6 +24,7 @@ import (
 	"github.com/lfposadac/galeno"
 	"github.com/lfposadac/galeno/internal/modules/access"
 	"github.com/lfposadac/galeno/internal/modules/accidents"
+	"github.com/lfposadac/galeno/internal/modules/billing"
 	"github.com/lfposadac/galeno/internal/modules/contracts"
 	"github.com/lfposadac/galeno/internal/modules/coverage"
 	"github.com/lfposadac/galeno/internal/modules/encounters"
@@ -154,12 +155,14 @@ func modules(cfg config.Config, pool *pgxpool.Pool, ids *identity.Service, log *
 	rec := records.New(recSvc, acc, log)
 	inp := inpatient.New(inpatient.NewService(pool, encSvc, patSvc, nil), acc, log)
 	acd := accidents.New(accidents.NewService(pool, encSvc, patSvc, nil), acc, log)
-	sur := surgery.New(surgery.NewService(pool, encSvc, patSvc, accSvc, nil), acc, log)
+	surSvc := surgery.NewService(pool, encSvc, patSvc, accSvc, nil)
+	sur := surgery.New(surSvc, acc, log)
 	inv := inventory.New(inventory.NewService(pool, nil), acc, log)
 	phm := pharmacy.New(pharmacy.NewService(pool, recSvc, accSvc, nil), acc, log)
 	buy := purchasing.New(purchasing.NewService(pool, nil), acc, log)
 	trc := traceability.New(traceability.NewService(pool, patSvc, nil), acc, log)
 	con := contracts.New(contracts.NewService(pool, covSvc, nil), acc, log)
+	bil := billing.New(billing.NewService(pool, encSvc, covSvc, patSvc, surSvc, nil), acc, log)
 	lbm := lab.New(lab.NewService(pool, recSvc, patSvc, encSvc, nil), acc, log)
 	img := imaging.New(imaging.NewService(pool, recSvc, patSvc, encSvc, accSvc, cfg.ViewerURL, nil), acc, log)
 
@@ -171,7 +174,7 @@ func modules(cfg config.Config, pool *pgxpool.Pool, ids *identity.Service, log *
 	}
 	dispatch := outbox.NewDispatcher(pool, log, nil)
 	interop.NewService(pool, encSvc, patSvc, recSvc, accSvc, sender, nil).Register(dispatch)
-	return []server.Module{id, acc, pat, cov, sch, enc, rec, inp, acd, sur, inv, phm, lbm, img, buy, trc, con, interop.New(pool, acc, log)}, dispatch
+	return []server.Module{id, acc, pat, cov, sch, enc, rec, inp, acd, sur, inv, phm, lbm, img, buy, trc, con, bil, interop.New(pool, acc, log)}, dispatch
 }
 
 func readPassword() (string, error) {

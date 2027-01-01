@@ -63,8 +63,8 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [x] Manuales tarifarios con vigencia y ajuste por contrato, y precios propios por servicio (los valores cargados son de muestra)
 - [x] Modalidades de pago: por evento, capitación (población y valor por persona al mes), pago global prospectivo y paquetes
 - [ ] Liquidación quirúrgica por grupos y por puntos
-- [ ] Cargue en línea de servicios e insumos desde cada servicio; prefactura, factura parcial y global
-- [ ] Cuotas moderadoras, copagos y distribución de la cuenta entre pagadores (SOAT, ADRES, EPS)
+- [x] Cuenta por atención con cargos de servicios al precio del contrato (o manual pleno para particulares) e insumos quirúrgicos al costo, anulación con motivo, prefactura parcial y final (pendiente: cargue automático desde cada servicio, liquidación quirúrgica y facturas globales por pagador)
+- [x] Cuotas moderadoras y copagos con topes por evento y por año según la tabla del año (pendiente: distribución de la cuenta entre pagadores SOAT, ADRES y EPS)
 - [ ] Factura electrónica en salud con RIPS (Res. 948 de 2026) y validación en el mecanismo del Ministerio
 - [ ] Radicación, devoluciones, glosas y respuestas
 - [ ] Cartera por pagador y edades, extractos, acuerdos de pago y cartera de difícil recaudo

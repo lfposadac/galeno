@@ -811,4 +811,24 @@ describe('la API de la demo de Galeno', () => {
     const end = await call<{ status: string }>('POST', `/v1/contracts/${ok.data.id}/terminate`, { ...billing, body: { reason: 'Registrado por error en la demo' } })
     expect(end.data.status).toBe('terminated')
   })
+
+  it('cuentas: cargos con el precio del contrato, anulación y factura con cuota moderadora y copago', async () => {
+    const billing = await signIn('facturacion@clinica.example')
+    type A = { id: string; admission_number: string; status: string; pending: number; charges: { id: string; total: number; invoice_id: string | null }[]; invoices: { number: string; patient_share: number; payer_total: number }[] }
+    const [rosa] = (await call<A[]>('GET', '/v1/accounts', billing)).data
+    expect(rosa!.pending).toBe(53740)
+    expect((await call('POST', '/v1/accounts', { ...billing, body: { admission_number: rosa!.admission_number, income_band: 2 } })).status).toBe(409)
+    const add = await call<A>('POST', `/v1/accounts/${rosa!.id}/charges`, { ...billing, body: { cups_code: '902210', quantity: 1 } })
+    expect(add.status).toBe(201)
+    expect(add.data.pending).toBe(53740 + 19320)
+    expect((await call('POST', `/v1/accounts/${rosa!.id}/charges`, { ...billing, body: { cups_code: '906249', quantity: 1 } })).status).toBe(409)
+    const last = add.data.charges.at(-1)!
+    expect((await call<A>('POST', `/v1/charges/${last.id}/void`, { ...billing, body: { reason: 'Cargado por error en la demo' } })).data.pending).toBe(53740)
+    const inv = await call<A>('POST', `/v1/accounts/${rosa!.id}/invoices`, { ...billing, body: { kind: 'partial', cost_sharing: 'moderating_fee' } })
+    expect(inv.status).toBe(201)
+    expect(inv.data.invoices[0]).toMatchObject({ patient_share: 20100, payer_total: 33640 })
+    expect((await call('POST', `/v1/accounts/${rosa!.id}/invoices`, { ...billing, body: { kind: 'partial', cost_sharing: 'copay' } })).status).toBe(409)
+    const fin = await call<A>('POST', `/v1/accounts/${rosa!.id}/invoices`, { ...billing, body: { kind: 'final', cost_sharing: 'none', exemption: 'Cierre de la cuenta sin cargos nuevos' } })
+    expect(fin.data.status).toBe('closed')
+  })
 })

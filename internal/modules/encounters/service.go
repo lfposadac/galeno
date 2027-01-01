@@ -300,6 +300,31 @@ func (s *Service) ByAdmission(ctx context.Context, number string) (Encounter, er
 	return s.View(ctx, id)
 }
 
+// Admission es lo mínimo de una atención para procesos administrativos
+// (facturación): sin equipo ni nada clínico.
+type Admission struct {
+	ID              string
+	AdmissionNumber string
+	PatientID       string
+	Scope           string
+}
+
+// AdmissionAt busca una atención de la sede por número de ingreso, sin
+// exigir relación de cuidado: solo devuelve identificadores.
+func (s *Service) AdmissionAt(ctx context.Context, number string) (Admission, error) {
+	pr, _ := httpx.PrincipalFrom(ctx)
+	if !admissionNumber.MatchString(number) {
+		return Admission{}, bad("Número de ingreso inválido", "Formato: CODIGO-SEDE-AAAA-NNNNNN")
+	}
+	var a Admission
+	err := s.db.QueryRow(ctx, `SELECT id, admission_number, patient_id, scope FROM encounters.encounters
+		WHERE site_id = $1 AND admission_number = $2`, pr.SiteID, number).Scan(&a.ID, &a.AdmissionNumber, &a.PatientID, &a.Scope)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return a, errNotFound
+	}
+	return a, err
+}
+
 // Get devuelve la atención con su equipo vigente.
 func (s *Service) Get(ctx context.Context, id string) (Encounter, error) {
 	var e Encounter

@@ -538,3 +538,5 @@ table.lab-values tr.critical > th { box-shadow: inset 6px 0 0 var(--danger); }
 .facts dd.prose { white-space: pre-wrap; }
 textarea.mono, pre.mono { font-family: ui-monospace, monospace; font-size: 0.82rem; }
 pre.hl7 { margin: 0; white-space: pre-wrap; word-break: break-all; }
+
+tr.voided th, tr.voided td.num { text-decoration: line-through; color: var(--muted); }

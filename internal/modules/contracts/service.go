@@ -130,13 +130,32 @@ type Contract struct {
 	Expiring      bool `json:"expiring"`
 }
 
-const contractCols = `c.id, c.payer_id, p.name, c.number, c.modality, c.manual, c.adjustment_pct, to_char(c.valid_from, 'YYYY-MM-DD'),
+const contractCols = `c.id, c.payer_id, '', c.number, c.modality, c.manual, c.adjustment_pct, to_char(c.valid_from, 'YYYY-MM-DD'),
 	to_char(c.valid_to, 'YYYY-MM-DD'), c.cap_amount, c.alert_pct, c.members, c.monthly_rate, c.global_amount, c.status,
 	c.terminated_reason, c.terminated_at, u.full_name, c.created_at`
 
-const contractFrom = ` FROM billing.contracts c JOIN coverage.payers p ON p.id = c.payer_id JOIN identity.users u ON u.id = c.created_by`
+const contractFrom = ` FROM billing.contracts c JOIN identity.users u ON u.id = c.created_by`
 
 func (s *Service) scan(rows pgx.Rows) ([]Contract, error) {
+	list, err := s.scanRows(rows)
+	if err != nil || len(list) == 0 {
+		return list, err
+	}
+	payers, err := s.payers.Payers(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	names := map[string]string{}
+	for _, p := range payers {
+		names[p.ID] = p.Name
+	}
+	for i := range list {
+		list[i].PayerName = names[list[i].PayerID]
+	}
+	return list, nil
+}
+
+func (s *Service) scanRows(rows pgx.Rows) ([]Contract, error) {
 	today := s.today()
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Contract, error) {
 		var c Contract
@@ -161,7 +180,7 @@ func (s *Service) List(ctx context.Context, payerID string) ([]Contract, error) 
 		return nil, bad("Pagador inválido", "")
 	}
 	rows, err := s.db.Query(ctx, `SELECT `+contractCols+contractFrom+`
-		WHERE ($1::uuid IS NULL OR c.payer_id = $1) ORDER BY c.status, c.valid_to DESC, p.name`, nullable(payerID))
+		WHERE ($1::uuid IS NULL OR c.payer_id = $1) ORDER BY c.status, c.valid_to DESC`, nullable(payerID))
 	if err != nil {
 		return nil, err
 	}
@@ -554,4 +573,58 @@ func (s *Service) Quote(ctx context.Context, id, cups, on string) (Quote, error)
 		day = d
 	}
 	return Price(ctx, s.db, id, strings.TrimSpace(cups), day)
+}
+
+// Current devuelve el contrato activo del pagador vigente en la fecha (el
+// que empezó más recientemente), o "" si no hay.
+func Current(ctx context.Context, q Querier, payerID string, day time.Time) (string, error) {
+	var id string
+	err := q.QueryRow(ctx, `SELECT id FROM billing.contracts WHERE payer_id = $1 AND status = 'active'
+		AND valid_from <= $2 AND valid_to >= $2 ORDER BY valid_from DESC LIMIT 1`, payerID, day).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return id, err
+}
+
+// PrivateManual es el manual con que se cobra a un particular (sin pagador).
+const PrivateManual = "SOAT-MUESTRA"
+
+// PrivatePrice es el valor del manual para un particular.
+func PrivatePrice(ctx context.Context, q Querier, cups string, day time.Time) (string, float64, error) {
+	var desc string
+	var v *float64
+	err := q.QueryRow(ctx, `SELECT c.description, (SELECT t.value FROM reference.tariffs t WHERE t.manual = $2 AND t.cups_code = c.code
+			AND t.valid_from <= $3 AND (t.valid_to IS NULL OR t.valid_to >= $3) ORDER BY t.valid_from DESC LIMIT 1)
+		FROM reference.cups c WHERE c.code = $1`, cups, PrivateManual, day).Scan(&desc, &v)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", 0, bad("Código CUPS desconocido", cups)
+	}
+	if err != nil {
+		return "", 0, err
+	}
+	if v == nil {
+		return "", 0, conflict("El servicio no tiene valor en el manual para particulares", cups)
+	}
+	return desc, *v, nil
+}
+
+// Numbers devuelve el número de cada contrato.
+func Numbers(ctx context.Context, q interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}, ids []string) (map[string]string, error) {
+	rows, err := q.Query(ctx, `SELECT id, number FROM billing.contracts WHERE id = ANY($1::uuid[])`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var id, n string
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
 }
