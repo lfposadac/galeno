@@ -144,15 +144,15 @@ type Parameter struct {
 
 // Test es un examen del catálogo.
 type Test struct {
-	CUPSCode        string      `json:"cups_code"`
-	Description     string      `json:"description"`
-	Area            string      `json:"area"`
-	Specimen        string      `json:"specimen"`
-	Container       string      `json:"container"`
-	Conditions      *string     `json:"conditions"`
-	Notifiable      bool        `json:"notifiable"`
-	ConsentRequired bool        `json:"consent_required"`
-	Version         string      `json:"version"`
+	CUPSCode        string  `json:"cups_code"`
+	Description     string  `json:"description"`
+	Area            string  `json:"area"`
+	Specimen        string  `json:"specimen"`
+	Container       string  `json:"container"`
+	Conditions      *string `json:"conditions"`
+	Notifiable      bool    `json:"notifiable"`
+	ConsentRequired bool    `json:"consent_required"`
+	Version         string  `json:"version"`
 	// values, culture o pathology: qué plantilla de informe usa.
 	ReportKind string      `json:"report_kind"`
 	Parameters []Parameter `json:"parameters"`
