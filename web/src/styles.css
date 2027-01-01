@@ -153,6 +153,7 @@ th { background: #e8edee; font-size: 0.85rem; text-transform: uppercase; letter-
 tbody tr:hover { background: #f7fafb; }
 td.danger { color: var(--danger); font-weight: 700; }
 table.audit td.id { white-space: nowrap; }
+td.nowrap { white-space: nowrap; }
 .short-id { font-family: ui-monospace, monospace; font-size: 0.82rem; background: #eef1f3; border-radius: 4px; padding: 0.05rem 0.3rem; cursor: help; }
 table.audit td { font-size: 0.9rem; }
 

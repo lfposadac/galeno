@@ -38,6 +38,7 @@ import (
 	"github.com/lfposadac/galeno/internal/modules/records"
 	"github.com/lfposadac/galeno/internal/modules/scheduling"
 	"github.com/lfposadac/galeno/internal/modules/surgery"
+	"github.com/lfposadac/galeno/internal/modules/traceability"
 	"github.com/lfposadac/galeno/internal/platform/config"
 	"github.com/lfposadac/galeno/internal/platform/database"
 	"github.com/lfposadac/galeno/internal/platform/outbox"
@@ -156,6 +157,7 @@ func modules(cfg config.Config, pool *pgxpool.Pool, ids *identity.Service, log *
 	inv := inventory.New(inventory.NewService(pool, nil), acc, log)
 	phm := pharmacy.New(pharmacy.NewService(pool, recSvc, accSvc, nil), acc, log)
 	buy := purchasing.New(purchasing.NewService(pool, nil), acc, log)
+	trc := traceability.New(traceability.NewService(pool, patSvc, nil), acc, log)
 	lbm := lab.New(lab.NewService(pool, recSvc, patSvc, encSvc, nil), acc, log)
 	img := imaging.New(imaging.NewService(pool, recSvc, patSvc, encSvc, accSvc, cfg.ViewerURL, nil), acc, log)
 
@@ -167,7 +169,7 @@ func modules(cfg config.Config, pool *pgxpool.Pool, ids *identity.Service, log *
 	}
 	dispatch := outbox.NewDispatcher(pool, log, nil)
 	interop.NewService(pool, encSvc, patSvc, recSvc, accSvc, sender, nil).Register(dispatch)
-	return []server.Module{id, acc, pat, cov, sch, enc, rec, inp, acd, sur, inv, phm, lbm, img, buy, interop.New(pool, acc, log)}, dispatch
+	return []server.Module{id, acc, pat, cov, sch, enc, rec, inp, acd, sur, inv, phm, lbm, img, buy, trc, interop.New(pool, acc, log)}, dispatch
 }
 
 func readPassword() (string, error) {

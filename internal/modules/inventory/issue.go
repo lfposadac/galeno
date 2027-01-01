@@ -296,3 +296,105 @@ func Labels(ctx context.Context, q Querier, lotIDs, warehouseIDs []string) (map[
 func Pharmacies(ctx context.Context, q Querier, siteID string) ([]Warehouse, error) {
 	return WarehousesOfKind(ctx, q, siteID, "pharmacy")
 }
+
+// TraceMovement es un movimiento de un lote en el rastreo.
+type TraceMovement struct {
+	Warehouse string    `json:"warehouse"`
+	Kind      string    `json:"kind"`
+	Quantity  float64   `json:"quantity"`
+	UnitCost  float64   `json:"unit_cost"`
+	Reference *string   `json:"reference_type"`
+	At        time.Time `json:"at"`
+}
+
+// LotInfo es un lote con su producto, para el rastreo.
+type LotInfo struct {
+	LotID     string  `json:"lot_id"`
+	LotNumber string  `json:"lot_number"`
+	ExpiresOn string  `json:"expires_on"`
+	ItemID    string  `json:"item_id"`
+	Code      string  `json:"code"`
+	Name      string  `json:"name"`
+	CUM       *string `json:"cum"`
+	INVIMA    *string `json:"invima"`
+	// Lo que queda del lote en las bodegas de la sede.
+	OnHand float64 `json:"on_hand"`
+}
+
+// FindLot busca un lote por producto y número, con sus movimientos en las
+// bodegas de la sede.
+func FindLot(ctx context.Context, q Querier, siteID, itemID, lotNumber string) (LotInfo, []TraceMovement, error) {
+	var info LotInfo
+	rows, err := q.Query(ctx, `SELECT l.id, l.lot_number, to_char(l.expires_on, 'YYYY-MM-DD'), i.id, i.code, i.name, i.cum, i.invima,
+			coalesce((SELECT sum(b.quantity) FROM inventory.balances b JOIN inventory.warehouses w ON w.id = b.warehouse_id
+				WHERE b.lot_id = l.id AND w.site_id = $3), 0)
+		FROM inventory.lots l JOIN inventory.items i ON i.id = l.item_id WHERE l.item_id = $1 AND l.lot_number = $2`, itemID, lotNumber, siteID)
+	if err != nil {
+		return info, nil, err
+	}
+	found, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (LotInfo, error) {
+		var x LotInfo
+		err := r.Scan(&x.LotID, &x.LotNumber, &x.ExpiresOn, &x.ItemID, &x.Code, &x.Name, &x.CUM, &x.INVIMA, &x.OnHand)
+		return x, err
+	})
+	if err != nil {
+		return info, nil, err
+	}
+	if len(found) == 0 {
+		return info, nil, errNoLot
+	}
+	info = found[0]
+	rows, err = q.Query(ctx, `SELECT w.code || ' · ' || w.name, m.kind, m.quantity, m.unit_cost, m.reference_type, m.created_at
+		FROM inventory.movements m JOIN inventory.warehouses w ON w.id = m.warehouse_id
+		WHERE m.lot_id = $1 AND w.site_id = $2 ORDER BY m.id`, info.LotID, siteID)
+	if err != nil {
+		return info, nil, err
+	}
+	moves, err := pgx.CollectRows(rows, pgx.RowToStructByPos[TraceMovement])
+	return info, moves, err
+}
+
+var errNoLot = httpx.Errf(http.StatusNotFound, "No hay un lote con ese número para ese producto", "")
+
+// SismedRow es lo que entró y salió de un producto con CUM en un mes.
+type SismedRow struct {
+	Month  string  `json:"month"`
+	ItemID string  `json:"item_id"`
+	Code   string  `json:"code"`
+	Name   string  `json:"name"`
+	Unit   string  `json:"unit"`
+	CUM    string  `json:"cum"`
+	INVIMA *string `json:"invima"`
+	// Compras: entradas por compra o recepción, al costo de adquisición.
+	PurchasedUnits float64  `json:"purchased_units"`
+	PurchaseValue  float64  `json:"purchase_value"`
+	MinUnitCost    *float64 `json:"min_unit_cost"`
+	MaxUnitCost    *float64 `json:"max_unit_cost"`
+	// Salidas a pacientes (farmacia y cirugía), menos devoluciones, al costo.
+	DispensedUnits float64 `json:"dispensed_units"`
+	DispensedValue float64 `json:"dispensed_value"`
+}
+
+// Sismed consolida por mes y por CUM lo comprado y lo entregado a pacientes
+// en las bodegas de la sede, entre from (incluido) y to (excluido).
+func Sismed(ctx context.Context, q Querier, siteID string, from, to time.Time) ([]SismedRow, error) {
+	rows, err := q.Query(ctx, `SELECT to_char(m.created_at AT TIME ZONE 'America/Bogota', 'YYYY-MM'), i.id, i.code, i.name, i.unit, i.cum, i.invima,
+			coalesce(sum(m.quantity) FILTER (WHERE m.kind = 'receipt'), 0),
+			coalesce(sum(m.total_cost) FILTER (WHERE m.kind = 'receipt'), 0),
+			min(m.unit_cost) FILTER (WHERE m.kind = 'receipt'),
+			max(m.unit_cost) FILTER (WHERE m.kind = 'receipt'),
+			coalesce(-sum(m.quantity) FILTER (WHERE m.reference_type IN ('dispensation', 'surgery')), 0),
+			coalesce(-sum(m.total_cost) FILTER (WHERE m.reference_type IN ('dispensation', 'surgery')), 0)
+		FROM inventory.movements m
+		JOIN inventory.items i ON i.id = m.item_id
+		JOIN inventory.warehouses w ON w.id = m.warehouse_id
+		WHERE w.site_id = $1 AND i.cum IS NOT NULL AND m.created_at >= $2 AND m.created_at < $3
+		GROUP BY 1, i.id
+		HAVING sum(m.quantity) FILTER (WHERE m.kind = 'receipt') IS NOT NULL
+			OR sum(m.quantity) FILTER (WHERE m.reference_type IN ('dispensation', 'surgery')) IS NOT NULL
+		ORDER BY 1, i.name`, siteID, from, to)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[SismedRow])
+}

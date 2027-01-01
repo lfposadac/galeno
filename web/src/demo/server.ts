@@ -13,6 +13,7 @@ import { FUR_CODES, FUR_VERSION, missingOf, payerOf, validateAccident, type Acci
 import { imaging, type DemoImagingReport, type DemoStudy } from './imaging'
 import { lab, type DemoResult, type DemoSample } from './lab'
 import { supplies, type DemoKit, type DemoSupply } from './supplies'
+import { traceability } from './traceability'
 import { purchasing, type DemoPO, type DemoPOReceipt, type DemoSupplier, type DemoSupplierInvoice } from './purchasing'
 import { pharmacy, type DemoDispensation, type DemoDispLine, type DemoReturn } from './pharmacy'
 import { inventory, StockError, type DemoItem, type DemoLot, type DemoMovement, type DemoWarehouse } from './inventory'
@@ -790,6 +791,16 @@ export class DemoApi {
         name: (id) => this.name(id),
       })
       if (pu) return json(pu.status, pu.body)
+      const tr = await traceability({
+        db, site: p.site, is, q, body,
+        need: (perm) => this.need(p, perm),
+        record: (action, type, id, patient, reason) => this.record(p, action, type, id, patient, reason),
+        patient: (id) => {
+          const x = db.patients.find((y) => y.id === id)!
+          return { id: x.id, document_type: x.document_type, document_number: x.document_number, full_name: this.fullName(x), birth_date: x.birth_date, sex: x.sex, has_photo: db.photos.has(x.id) }
+        },
+      })
+      if (tr) return json(tr.status, tr.body)
       const sp = await supplies({
         db, site: p.site, me: me.id, is, at, q, body,
         need: (perm) => this.need(p, perm),

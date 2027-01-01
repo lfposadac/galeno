@@ -106,6 +106,12 @@ tags:
       radiación ionizante. El médico (`clinical.write`) ve los estudios sin informe y firma el
       informe, que no cambia: se amplía o corrige con una versión nueva que dice por qué. Si el
       servidor tiene `VIEWER_URL`, cada estudio trae el enlace a su visor DICOMweb.
+  - name: Trazabilidad
+    description: |
+      Rastreo de un lote por CUM y registro INVIMA hasta los pacientes que lo recibieron (retiro del
+      mercado o alerta sanitaria, con motivo en la bitácora) y consolidado trimestral de compras y
+      entregas por CUM, base del reporte de precios al SISMED (Circular 21 de 2026, modificada por la
+      Circular 24 de 2026). No genera el archivo MED101 del anexo técnico 2.
   - name: Compras
     description: |
       Proveedores con NIT y dígito de verificación, órdenes de compra que aprueba alguien distinto
@@ -3493,6 +3499,72 @@ paths:
               schema: { type: array, items: { $ref: "#/components/schemas/PayablesAging" } }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
+  /v1/lot-trace:
+    get:
+      tags: [Trazabilidad]
+      summary: Movimientos de un lote en la sede y cuántos pacientes lo recibieron
+      operationId: traceLot
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: item_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: lot_number, in: query, required: true, schema: { type: string, maxLength: 30 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LotTrace" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/lot-trace/recipients:
+    post:
+      tags: [Trazabilidad]
+      summary: Pacientes que recibieron un lote, con el motivo de la consulta
+      description: Pide inventory.manage y pharmacy.dispense. Cada paciente de la lista queda en la bitácora con el motivo.
+      operationId: lotRecipients
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LotRecipientsInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/LotRecipient" } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /v1/reports/sismed:
+    get:
+      tags: [Trazabilidad]
+      summary: Consolidado trimestral por CUM de compras y entregas a pacientes
+      operationId: sismedReport
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: year, in: query, required: true, schema: { type: integer, minimum: 2020, maximum: 2100 } }
+        - { name: quarter, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 4 } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv] } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SismedReport" }
+            text/csv:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /v1/items:
     get:
       tags: [Inventario]
@@ -3828,6 +3900,80 @@ components:
             id: { type: string, format: uuid }
             updated_at: { type: string, format: date-time }
             has_photo: { type: boolean, description: "Si tiene foto en /v1/patients/{id}/photo" }
+    LotInfo:
+      type: object
+      required: [lot_id, lot_number, expires_on, item_id, code, name, cum, invima, on_hand]
+      properties:
+        lot_id: { type: string, format: uuid }
+        lot_number: { type: string }
+        expires_on: { type: string, format: date }
+        item_id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        cum: { type: [string, "null"] }
+        invima: { type: [string, "null"] }
+        on_hand: { type: number }
+    LotMovement:
+      type: object
+      required: [warehouse, kind, quantity, unit_cost, reference_type, at]
+      properties:
+        warehouse: { type: string }
+        kind: { type: string, enum: [receipt, transfer_in, transfer_out, adjustment_in, adjustment_out, issue, return] }
+        quantity: { type: number }
+        unit_cost: { type: number }
+        reference_type: { type: [string, "null"] }
+        at: { type: string, format: date-time }
+    LotTrace:
+      type: object
+      required: [lot, movements, patients, dispensed]
+      properties:
+        lot: { $ref: "#/components/schemas/LotInfo" }
+        movements: { type: array, items: { $ref: "#/components/schemas/LotMovement" } }
+        patients: { type: integer }
+        dispensed: { type: number }
+    LotRecipientsInput:
+      type: object
+      required: [item_id, lot_number, reason]
+      properties:
+        item_id: { type: string, format: uuid }
+        lot_number: { type: string, maxLength: 30 }
+        reason: { type: string, minLength: 10, maxLength: 500 }
+    LotRecipient:
+      type: object
+      required: [patient, source, reference, quantity, at]
+      properties:
+        patient: { $ref: "#/components/schemas/PatientSummary" }
+        source: { type: string, enum: [dispensation, surgery] }
+        reference: { type: string, format: uuid }
+        quantity: { type: number }
+        at: { type: string, format: date-time }
+    SismedRow:
+      type: object
+      required: [month, item_id, code, name, unit, cum, invima, purchased_units, purchase_value, min_unit_cost, max_unit_cost, dispensed_units, dispensed_value]
+      properties:
+        month: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$" }
+        item_id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        unit: { type: string }
+        cum: { type: string }
+        invima: { type: [string, "null"] }
+        purchased_units: { type: number }
+        purchase_value: { type: number }
+        min_unit_cost: { type: [number, "null"] }
+        max_unit_cost: { type: [number, "null"] }
+        dispensed_units: { type: number }
+        dispensed_value: { type: number }
+    SismedReport:
+      type: object
+      required: [year, quarter, from, to, due_on, rows]
+      properties:
+        year: { type: integer }
+        quarter: { type: integer }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        due_on: { type: string, format: date }
+        rows: { type: array, items: { $ref: "#/components/schemas/SismedRow" } }
     PatientSummary:
       type: object
       required: [id, document_type, document_number, full_name, birth_date, sex, has_photo]

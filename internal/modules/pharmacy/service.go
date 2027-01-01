@@ -717,3 +717,26 @@ func (s *Service) Queue(ctx context.Context) ([]QueueRow, error) {
 	})
 	return out, nil
 }
+
+// LotUse es a quién llegó parte de un lote.
+type LotUse struct {
+	PatientID string    `json:"patient_id"`
+	Quantity  float64   `json:"quantity"`
+	At        time.Time `json:"at"`
+	Reference string    `json:"reference"`
+}
+
+// LotRecipients dice a qué pacientes de la sede se les dispensó un lote (lo
+// entregado menos lo devuelto), para un retiro del mercado.
+func LotRecipients(ctx context.Context, q inventory.Querier, siteID, lotID string) ([]LotUse, error) {
+	rows, err := q.Query(ctx, `SELECT d.patient_id, sum(l.quantity - coalesce(r.q, 0)), min(d.dispensed_at), d.prescription_id::text
+		FROM pharmacy.dispensation_lines l JOIN pharmacy.dispensations d ON d.id = l.dispensation_id
+		LEFT JOIN LATERAL (SELECT sum(x.quantity) AS q FROM pharmacy.returns x WHERE x.line_id = l.id) r ON true
+		WHERE l.lot_id = $1 AND d.site_id = $2
+		GROUP BY d.patient_id, d.prescription_id HAVING sum(l.quantity - coalesce(r.q, 0)) > 0
+		ORDER BY min(d.dispensed_at)`, lotID, siteID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[LotUse])
+}

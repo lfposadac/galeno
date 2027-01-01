@@ -2380,6 +2380,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/lot-trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Movimientos de un lote en la sede y cuántos pacientes lo recibieron */
+        get: operations["traceLot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lot-trace/recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pacientes que recibieron un lote, con el motivo de la consulta
+         * @description Pide inventory.manage y pharmacy.dispense. Cada paciente de la lista queda en la bitácora con el motivo.
+         */
+        post: operations["lotRecipients"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/sismed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consolidado trimestral por CUM de compras y entregas a pacientes */
+        get: operations["sismedReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/items": {
         parameters: {
             query?: never;
@@ -2653,6 +2707,79 @@ export interface components {
             updated_at: string;
             /** @description Si tiene foto en /v1/patients/{id}/photo */
             has_photo: boolean;
+        };
+        LotInfo: {
+            /** Format: uuid */
+            lot_id: string;
+            lot_number: string;
+            /** Format: date */
+            expires_on: string;
+            /** Format: uuid */
+            item_id: string;
+            code: string;
+            name: string;
+            cum: string | null;
+            invima: string | null;
+            on_hand: number;
+        };
+        LotMovement: {
+            warehouse: string;
+            /** @enum {string} */
+            kind: "receipt" | "transfer_in" | "transfer_out" | "adjustment_in" | "adjustment_out" | "issue" | "return";
+            quantity: number;
+            unit_cost: number;
+            reference_type: string | null;
+            /** Format: date-time */
+            at: string;
+        };
+        LotTrace: {
+            lot: components["schemas"]["LotInfo"];
+            movements: components["schemas"]["LotMovement"][];
+            patients: number;
+            dispensed: number;
+        };
+        LotRecipientsInput: {
+            /** Format: uuid */
+            item_id: string;
+            lot_number: string;
+            reason: string;
+        };
+        LotRecipient: {
+            patient: components["schemas"]["PatientSummary"];
+            /** @enum {string} */
+            source: "dispensation" | "surgery";
+            /** Format: uuid */
+            reference: string;
+            quantity: number;
+            /** Format: date-time */
+            at: string;
+        };
+        SismedRow: {
+            month: string;
+            /** Format: uuid */
+            item_id: string;
+            code: string;
+            name: string;
+            unit: string;
+            cum: string;
+            invima: string | null;
+            purchased_units: number;
+            purchase_value: number;
+            min_unit_cost: number | null;
+            max_unit_cost: number | null;
+            dispensed_units: number;
+            dispensed_value: number;
+        };
+        SismedReport: {
+            year: number;
+            quarter: number;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: date */
+            due_on: string;
+            rows: components["schemas"]["SismedRow"][];
         };
         PatientSummary: {
             /** Format: uuid */
@@ -9402,6 +9529,98 @@ export interface operations {
                     "application/json": components["schemas"]["PayablesAging"][];
                 };
             };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    traceLot: {
+        parameters: {
+            query: {
+                item_id: string;
+                lot_number: string;
+            };
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotTrace"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    lotRecipients: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LotRecipientsInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotRecipient"][];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    sismedReport: {
+        parameters: {
+            query: {
+                year: number;
+                quarter: number;
+                format?: "json" | "csv";
+            };
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SismedReport"];
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
         };

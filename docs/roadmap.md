@@ -53,7 +53,7 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [x] Imágenes diagnósticas: lista del tecnólogo con accesión, StudyInstanceUID y dosis, lista de lectura, informe firmado con versiones y enlace al visor DICOMweb del PACS (`VIEWER_URL`)
 - [x] Bodegas, lotes, vencimientos, mínimos y máximos; kárdex con costo promedio ponderado
 - [x] Dispensación por lote leído del empaque o el que vence antes, entregas parciales y pendientes a 48 horas, devoluciones, medicamentos de control especial con libro de control
-- [ ] Trazabilidad con CUM y registro INVIMA; reporte de precios de medicamentos al SISMED
+- [x] Trazabilidad con CUM y registro INVIMA: rastreo de un lote hasta los pacientes que lo recibieron y consolidado trimestral para el reporte de precios al SISMED (falta el archivo MED101 y las ventas con factura electrónica)
 - [x] MIPRES: un medicamento no financiado con la UPC no se formula sin el número de prescripción MIPRES (20 dígitos) y su justificación, que quedan en la fórmula (pendiente: consulta y direccionamiento por los servicios web del Ministerio)
 - [x] Proveedores con NIT y dígito de verificación, órdenes de compra aprobadas por otra persona, recepción parcial o total en inventario, legalización con la factura del proveedor (que debe cuadrar) y cuentas por pagar con pagos y edades
 

@@ -39,6 +39,7 @@ import (
 	"github.com/lfposadac/galeno/internal/modules/records"
 	"github.com/lfposadac/galeno/internal/modules/scheduling"
 	"github.com/lfposadac/galeno/internal/modules/surgery"
+	"github.com/lfposadac/galeno/internal/modules/traceability"
 	"github.com/lfposadac/galeno/internal/platform/security"
 	"github.com/lfposadac/galeno/internal/platform/testdb"
 	"github.com/lfposadac/galeno/internal/server"
@@ -108,11 +109,12 @@ func New(t *testing.T) *Env {
 	inv := inventory.New(inventory.NewService(pool, c.Now), acc, log)
 	phm := pharmacy.New(pharmacy.NewService(pool, recSvc, accSvc, c.Now), acc, log)
 	buy := purchasing.New(purchasing.NewService(pool, c.Now), acc, log)
+	trc := traceability.New(traceability.NewService(pool, patSvc, c.Now), acc, log)
 	lbm := lab.New(lab.NewService(pool, recSvc, patSvc, encSvc, c.Now), acc, log)
 	img := imaging.New(imaging.NewService(pool, recSvc, patSvc, encSvc, accSvc, "https://visor.example/viewer?StudyInstanceUIDs={study}", c.Now), acc, log)
 	e := &Env{T: t, Pool: pool, Clock: c, Access: accSvc, Encounters: encSvc, Records: recSvc, secrets: map[string][]byte{},
 		Handler: server.New(server.Deps{Log: log, DB: pool, Spec: galeno.Spec,
-			Modules: []server.Module{idm, acc, pat, cov, sch, enc, rec, inp, acd, sur, inv, phm, lbm, img, buy, interop.New(pool, acc, log)}})}
+			Modules: []server.Module{idm, acc, pat, cov, sch, enc, rec, inp, acd, sur, inv, phm, lbm, img, buy, trc, interop.New(pool, acc, log)}})}
 	e.Patients = patSvc
 	e.Coverage = covSvc
 	e.Scheduling = schSvc
@@ -139,6 +141,18 @@ type Request struct {
 // Do envía la petición y devuelve el estado y el JSON decodificado.
 func (e *Env) Do(r Request) (int, any) {
 	e.T.Helper()
+	rec := e.Raw(r)
+	var out any
+	raw, _ := io.ReadAll(rec.Body)
+	if len(raw) > 0 {
+		require.NoError(e.T, json.Unmarshal(raw, &out), string(raw))
+	}
+	return rec.Code, out
+}
+
+// Raw envía la petición y devuelve la respuesta sin decodificar (CSV, PDF…).
+func (e *Env) Raw(r Request) *httptest.ResponseRecorder {
+	e.T.Helper()
 	var buf bytes.Buffer
 	if r.Body != nil {
 		require.NoError(e.T, json.NewEncoder(&buf).Encode(r.Body))
@@ -156,12 +170,7 @@ func (e *Env) Do(r Request) (int, any) {
 	}
 	rec := httptest.NewRecorder()
 	e.Handler.ServeHTTP(rec, req)
-	var out any
-	raw, _ := io.ReadAll(rec.Body)
-	if len(raw) > 0 {
-		require.NoError(e.T, json.Unmarshal(raw, &out), string(raw))
-	}
-	return rec.Code, out
+	return rec
 }
 
 // ipFor da a cada cuenta su propia IP de documentación (RFC 5737), para que

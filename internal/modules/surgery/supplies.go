@@ -583,3 +583,23 @@ func (s *Service) Charges(ctx context.Context, encounterID string) ([]Charge, er
 	sort.Slice(list, func(a, b int) bool { return list[a].Name < list[b].Name })
 	return list, nil
 }
+
+// LotUse es a quién llegó parte de un lote en cirugía.
+type LotUse struct {
+	PatientID string    `json:"patient_id"`
+	Quantity  float64   `json:"quantity"`
+	At        time.Time `json:"at"`
+	Reference string    `json:"reference"`
+}
+
+// LotPatients dice en qué cirugías de la sede se usó un lote (lo usado menos
+// lo devuelto), para un retiro del mercado.
+func LotPatients(ctx context.Context, q inventory.Querier, siteID, lotID string) ([]LotUse, error) {
+	rows, err := q.Query(ctx, `SELECT s.patient_id, sum(s.quantity), min(s.recorded_at), s.surgery_id::text
+		FROM surgery.supplies s JOIN surgery.surgeries g ON g.id = s.surgery_id
+		WHERE s.lot_id = $1 AND g.site_id = $2 GROUP BY s.patient_id, s.surgery_id HAVING sum(s.quantity) > 0 ORDER BY min(s.recorded_at)`, lotID, siteID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[LotUse])
+}

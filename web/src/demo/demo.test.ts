@@ -718,4 +718,32 @@ describe('la API de la demo de Galeno', () => {
     const aging = (await call<A[]>('GET', '/v1/payables', buyer)).data
     expect(aging[0]!.days_1_30).toBeCloseTo(77660, 2)
   })
+
+  it('trazabilidad: rastreo del lote, pacientes solo para farmacia con motivo y consolidado SISMED', async () => {
+    const buyer = await signIn('compras@clinica.example')
+    const pharma = await signIn('farmacia@clinica.example')
+    type It = { id: string; code: string }
+    const amox = (await call<It[]>('GET', '/v1/items', buyer)).data.find((i) => i.code === 'AMOX-500')!
+    type Tr = { lot: { cum: string; on_hand: number }; patients: number; dispensed: number; movements: unknown[] }
+    const tr = await call<Tr>('GET', `/v1/lot-trace?item_id=${amox.id}&lot_number=x5521`, buyer)
+    expect(tr.status).toBe(200)
+    expect(tr.data.lot.cum).toBe('19900005-01')
+    expect(tr.data.patients).toBe(1)
+    expect(tr.data.dispensed).toBe(14)
+    expect((await call('GET', `/v1/lot-trace?item_id=${amox.id}&lot_number=NOPE`, buyer)).status).toBe(404)
+    const body = { item_id: amox.id, lot_number: 'X5521', reason: 'Alerta sanitaria del INVIMA por el lote X5521' }
+    expect((await call('POST', '/v1/lot-trace/recipients', { ...buyer, body })).status).toBe(403)
+    expect((await call('POST', '/v1/lot-trace/recipients', { ...pharma, body: { ...body, reason: 'corto' } })).status).toBe(400)
+    type R = { patient: { full_name: string }; source: string; quantity: number }
+    const list = await call<R[]>('POST', '/v1/lot-trace/recipients', { ...pharma, body })
+    expect(list.status).toBe(200)
+    expect(list.data).toHaveLength(1)
+    expect(list.data[0]!.source).toBe('dispensation')
+    const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Bogota' }))
+    type S = { rows: { cum: string; purchased_units: number }[]; due_on: string }
+    const rep = await call<S>('GET', `/v1/reports/sismed?year=${now.getFullYear()}&quarter=${Math.floor(now.getMonth() / 3) + 1}`, buyer)
+    expect(rep.status).toBe(200)
+    expect(rep.data.rows.some((r) => r.cum === '19900001-01')).toBe(true)
+    expect((await call('GET', `/v1/reports/sismed?year=${now.getFullYear() + 1}&quarter=1`, buyer)).status).toBe(400)
+  })
 })
