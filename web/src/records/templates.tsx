@@ -13,6 +13,8 @@ export function useTemplates(kind: string) {
   return useQuery({
     queryKey: ['templates', site, kind],
     staleTime: 5 * 60_000,
+    // La epicrisis no tiene modelos por especialidad.
+    enabled: kind !== 'epicrisis',
     queryFn: async () => unwrap(await api.GET('/v1/templates', { params: { header: siteHeader(), query: { kind: kind as 'consultation' } } })),
   })
 }

@@ -305,6 +305,12 @@ describe('la API de la demo de Galeno', () => {
     expect((await call('POST', `/v1/beds/${by('301-A').id}/state`, { ...adm, body: { state: 'available' } })).status).toBe(200)
 
     const doctor = await signIn('medica@clinica.example')
+    expect((await call('POST', `/v1/encounters/${enc}/close`, doctor)).status).toBe(409)
+    const epi = await call<{ id: string }>('POST', `/v1/encounters/${enc}/notes`, { ...doctor, body: { kind: 'epicrisis',
+      content: { reason: 'Dolor', current_illness: 'Un día', history: 'Ninguno', review_of_systems: 'Negativa', vital_signs: 'Normales',
+        physical_exam: 'Normal', conduct: 'Observación', discharge_plan: 'Control' },
+      diagnoses: [{ code: 'R51X', role: 'principal', type: 'confirmed_new' }], discharge: { condition: 'alive', incapacity_days: null } } })
+    expect((await call('POST', `/v1/notes/${epi.data.id}/sign`, doctor)).status).toBe(200)
     expect((await call('POST', `/v1/encounters/${enc}/close`, doctor)).status).toBe(200)
     const after = await call<Stay[]>('GET', `/v1/encounters/${enc}/stays`, doctor)
     expect(after.data[0]!.end_reason).toBe('discharge')
@@ -362,5 +368,35 @@ describe('la API de la demo de Galeno', () => {
     expect(fix.data.supersedes).toBe(rec.data.id)
     const again = (await call<Item[]>('GET', `/v1/encounters/${hosp.id}/kardex`, nurse)).data[0]!.doses.find((d) => d.number === overdue.number)!
     expect(again).toMatchObject({ state: 'not_given', corrections: 1 })
+  })
+
+  it('epicrisis: se escribe en la hospitalización, se firma completa y sin ella no hay egreso', async () => {
+    const doctor = await signIn('medica@clinica.example')
+    const adm = await signIn('admisiones@clinica.example')
+    type Enc = { id: string; scope: string; opened_at: string; status: string }
+    const hosp = (await call<Enc[]>('GET', '/v1/encounters', adm)).data.filter((e) => e.scope === 'inpatient')
+      .sort((a, b) => a.opened_at.localeCompare(b.opened_at))[0]!
+    expect((await call('POST', `/v1/encounters/${hosp.id}/close`, doctor)).status).toBe(409)
+    const content = { reason: 'Cefalea', current_illness: 'Dos días', history: 'Migraña', review_of_systems: 'Negativa', vital_signs: 'Normales',
+      physical_exam: 'Sin déficit', conduct: 'Analgesia', discharge_plan: 'Control en una semana' }
+    const draft = await call<{ id: string }>('POST', `/v1/encounters/${hosp.id}/notes`, { ...doctor, body: { kind: 'epicrisis', content,
+      diagnoses: [{ code: 'R51X', role: 'principal', type: 'confirmed_new' }] } })
+    expect(draft.status).toBe(201)
+    expect((await call('POST', `/v1/encounters/${hosp.id}/notes`, { ...doctor, body: { kind: 'epicrisis', content } })).status).toBe(409)
+    const incomplete = await call<{ detail: string }>('POST', `/v1/notes/${draft.data.id}/sign`, doctor)
+    expect(incomplete.status).toBe(409)
+    expect(incomplete.data.detail).toContain('condición al egreso')
+    expect((await call('PUT', `/v1/notes/${draft.data.id}`, { ...doctor, body: { content, diagnoses: [{ code: 'R51X', role: 'principal', type: 'confirmed_new' }],
+      discharge: { condition: 'dead', incapacity_days: 3 } } })).status).toBe(400)
+    expect((await call('PUT', `/v1/notes/${draft.data.id}`, { ...doctor, body: { content, diagnoses: [{ code: 'R51X', role: 'principal', type: 'confirmed_new' }],
+      discharge: { condition: 'alive', incapacity_days: 4 } } })).status).toBe(200)
+    expect((await call('POST', `/v1/notes/${draft.data.id}/sign`, doctor)).status).toBe(200)
+    type Doc = { admission_diagnoses: { code: string }[]; note: { id: string; discharge: { incapacity_days: number } }; patient: { age_years: number } }
+    const doc = await call<Doc>('GET', `/v1/encounters/${hosp.id}/epicrisis`, doctor)
+    expect(doc.status).toBe(200)
+    expect(doc.data.admission_diagnoses[0]?.code).toBe('R51X')
+    expect(doc.data.note.discharge.incapacity_days).toBe(4)
+    expect(doc.data.patient.age_years).toBeGreaterThan(0)
+    expect((await call('POST', `/v1/encounters/${hosp.id}/close`, doctor)).status).toBe(200)
   })
 })

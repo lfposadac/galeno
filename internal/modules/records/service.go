@@ -37,7 +37,11 @@ func NewService(db *pgxpool.Pool, acc *access.Service, care *encounters.Service,
 	if now == nil {
 		now = time.Now
 	}
-	return &Service{db: db, access: acc, care: care, patients: patients, now: now}
+	s := &Service{db: db, access: acc, care: care, patients: patients, now: now}
+	if care != nil {
+		care.AddCloseCheck(s.closeCheck)
+	}
+	return s
 }
 
 var (
@@ -71,15 +75,21 @@ type Input struct {
 	// Modelo de historia (opcional) y sus campos; las fórmulas las calcula el servidor.
 	Template *TemplateRef      `json:"template"`
 	Fields   map[string]string `json:"fields"`
+	// Solo en la epicrisis: condición al egreso e incapacidad.
+	Discharge *Discharge `json:"discharge"`
 }
 
 func (in *Input) validate() error {
 	if len(in.Content) == 0 && len(in.Fields) == 0 {
 		return bad("La nota está vacía", "")
 	}
+	allowed, list := sections, "reason, current_illness, history, review_of_systems, physical_exam, vital_signs, analysis, plan o nursing_note"
+	if in.Kind == "epicrisis" {
+		allowed, list = epicrisisSections, epicrisisList
+	}
 	for k, v := range in.Content {
-		if !sections[k] {
-			return bad("Sección desconocida: "+k, "reason, current_illness, history, review_of_systems, physical_exam, vital_signs, analysis, plan o nursing_note")
+		if !allowed[k] {
+			return bad("Sección desconocida: "+k, list)
 		}
 		if utf8.RuneCountInString(v) > 10000 {
 			return bad("Sección demasiado larga: "+k, "Hasta 10.000 caracteres")
@@ -111,13 +121,13 @@ func (in *Input) validate() error {
 	if in.Kind == "nursing" && len(in.Diagnoses) > 0 {
 		return bad("Las notas de enfermería no llevan diagnósticos médicos", "")
 	}
-	return nil
+	return in.validateDischarge()
 }
 
 // permissionFor es el permiso que exige escribir cada tipo de nota.
 func permissionFor(kind string) (access.Permission, error) {
 	switch kind {
-	case "consultation", "evolution":
+	case "consultation", "evolution", "epicrisis":
 		return access.ClinicalWrite, nil
 	case "nursing":
 		return access.NursingWrite, nil
@@ -126,7 +136,7 @@ func permissionFor(kind string) (access.Permission, error) {
 	case "prescription":
 		return access.ClinicalPrescribe, nil
 	}
-	return access.Permission{}, bad("Tipo de nota inválido", "consultation, evolution o nursing")
+	return access.Permission{}, bad("Tipo de nota inválido", "consultation, evolution, nursing o epicrisis")
 }
 
 // Note es una nota de la historia.
@@ -147,6 +157,7 @@ type Note struct {
 	SupersededBy *string           `json:"superseded_by"`
 	Template     *TemplateRef      `json:"template"`
 	Fields       map[string]string `json:"fields"`
+	Discharge    *Discharge        `json:"discharge"`
 }
 
 func record(ctx context.Context, tx pgx.Tx, action, noteID, patientID string) error {
@@ -227,16 +238,29 @@ func (s *Service) Create(ctx context.Context, encounterID string, in Input) (Not
 		if err != nil {
 			return err
 		}
+		if in.Kind == "epicrisis" {
+			if err := epicrisisAllowed(ctx, tx, encounterID); err != nil {
+				return err
+			}
+		}
 		tcode, tver, fields, err := s.applyTemplate(ctx, tx, in.Kind, &in, s.now())
 		if err != nil {
 			return err
 		}
 		content, _ := json.Marshal(in.Content)
-		if err := tx.QueryRow(ctx, `INSERT INTO records.notes (encounter_id, patient_id, author_id, kind, content, created_at, template_code, template_version, fields)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`, encounterID, patientID, pr.UserID, in.Kind, content, s.now(), tcode, tver, fields).Scan(&id); err != nil {
+		err = tx.QueryRow(ctx, `INSERT INTO records.notes (encounter_id, patient_id, author_id, kind, content, created_at, template_code, template_version, fields)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`, encounterID, patientID, pr.UserID, in.Kind, content, s.now(), tcode, tver, fields).Scan(&id)
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return errEpicrisisExists
+		}
+		if err != nil {
 			return err
 		}
 		if err := saveDiagnoses(ctx, tx, id, in.Diagnoses); err != nil {
+			return err
+		}
+		if err := saveDischarge(ctx, tx, id, in.Discharge); err != nil {
 			return err
 		}
 		return record(ctx, tx, "records.create", id, patientID)
@@ -292,6 +316,9 @@ func (s *Service) Update(ctx context.Context, noteID string, in Input) (Note, er
 		if err := saveDiagnoses(ctx, tx, noteID, in.Diagnoses); err != nil {
 			return err
 		}
+		if err := saveDischarge(ctx, tx, noteID, in.Discharge); err != nil {
+			return err
+		}
 		return record(ctx, tx, "records.update_draft", noteID, patientID)
 	})
 	if err != nil {
@@ -314,6 +341,11 @@ func (s *Service) Sign(ctx context.Context, noteID string) (Note, error) {
 			}
 			if !principal {
 				return httpx.Errf(http.StatusConflict, "Falta el diagnóstico principal", "Una nota de consulta se firma con un diagnóstico principal CIE-10")
+			}
+		}
+		if kind == "epicrisis" {
+			if err := epicrisisComplete(ctx, tx, noteID); err != nil {
+				return err
 			}
 		}
 		if _, err := tx.Exec(ctx, `UPDATE records.notes SET status = 'signed', signed_at = $2 WHERE id = $1`, noteID, s.now()); err != nil {
@@ -384,6 +416,9 @@ func (s *Service) Amend(ctx context.Context, noteID, reason string, in Input) (N
 		if err := saveDiagnoses(ctx, tx, id, in.Diagnoses); err != nil {
 			return err
 		}
+		if err := saveDischarge(ctx, tx, id, in.Discharge); err != nil {
+			return err
+		}
 		return record(ctx, tx, "records.amend", id, patientID)
 	})
 	if err != nil {
@@ -424,6 +459,11 @@ func (s *Service) scanNotes(ctx context.Context, rows pgx.Rows) ([]Note, error) 
 		}
 		if notes[i].Diagnoses, err = pgx.CollectRows(drows, pgx.RowToStructByPos[Diagnosis]); err != nil {
 			return nil, err
+		}
+		if notes[i].Kind == "epicrisis" {
+			if notes[i].Discharge, err = loadDischarge(ctx, s.db, notes[i].ID); err != nil {
+				return nil, err
+			}
 		}
 	}
 	return notes, nil

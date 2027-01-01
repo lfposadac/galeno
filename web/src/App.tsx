@@ -13,6 +13,7 @@ import { LoginPage } from './auth/LoginPage'
 import { EncounterPage } from './encounters/EncounterPage'
 import { WristbandPage } from './encounters/WristbandPage'
 import { PrescriptionPrintPage } from './orders/PrescriptionPrintPage'
+import { EpicrisisPage } from './records/EpicrisisPage'
 import { MyEncountersPage, SiteEncountersPage } from './encounters/WorklistPages'
 import { useLang } from './i18n'
 import { Home, Shell } from './layout/Shell'
@@ -45,6 +46,7 @@ export function App() {
           <Route path="encounters/:id" element={<EncounterPage />} />
           <Route path="encounters/:id/wristband" element={<WristbandPage />} />
           <Route path="encounters/:id/prescriptions/:pid" element={<PrescriptionPrintPage />} />
+          <Route path="encounters/:id/epicrisis" element={<EpicrisisPage />} />
           <Route path="emergency-access" element={<EmergencyReviewPage />} />
           <Route path="audit" element={<AuditPage />} />
           <Route path="admin/users" element={<UsersPage />} />

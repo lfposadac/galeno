@@ -4,14 +4,14 @@ import { api, siteHeader, unwrap, type Schemas } from '../api/client'
 import { t } from '../i18n'
 import { ErrorBox, Field } from '../ui/ui'
 import { DiagnosisPicker } from './DiagnosisPicker'
-import { kindLabel, sectionLabel, sectionsOf, type Kind } from './sections'
+import { conditionLabel, kindLabel, optionalEpicrisis, sectionLabel, sectionsOf, type Kind } from './sections'
 import { TemplateFieldsForm, useTemplates, type TemplateRef } from './templates'
 
 type Note = Schemas['Note']
 type Content = Schemas['NoteContent']['content']
 
 export type EditorMode =
-  | { kind: 'new'; encounterId: string; kinds: Kind[] }
+  | { kind: 'new'; encounterId: string; kinds: Kind[]; prefill?: Record<string, string> }
   | { kind: 'draft'; note: Note }
   | { kind: 'amend'; note: Note }
 
@@ -20,7 +20,9 @@ export function NoteEditor({ mode, onDone }: { mode: EditorMode; onDone: () => v
   const client = useQueryClient()
   const initial = mode.kind === 'new' ? undefined : mode.note
   const [kind, setKind] = useState<Kind>(initial ? (initial.kind as Kind) : mode.kind === 'new' ? mode.kinds[0]! : 'consultation')
-  const [content, setContent] = useState<Record<string, string>>(initial?.content ?? {})
+  const [content, setContent] = useState<Record<string, string>>(initial?.content ?? (mode.kind === 'new' ? mode.prefill ?? {} : {}))
+  const [condition, setCondition] = useState(initial?.discharge?.condition ?? '')
+  const [incapacity, setIncapacity] = useState(initial?.discharge?.incapacity_days?.toString() ?? '')
   const [diagnoses, setDiagnoses] = useState<Schemas['Diagnosis'][]>(initial?.diagnoses ?? [])
   const [reason, setReason] = useState('')
   const [templateRef, setTemplateRef] = useState<TemplateRef | null>(initial?.template ?? null)
@@ -34,7 +36,14 @@ export function NoteEditor({ mode, onDone }: { mode: EditorMode; onDone: () => v
       const values = template
         ? Object.fromEntries(Object.entries(fields).filter(([k, v]) => v.trim() !== '' && template.fields.some((f) => f.key === k && f.type !== 'computed')))
         : {}
-      const body = { content: filled as Content, diagnoses: kind === 'nursing' ? [] : diagnoses, ...(templateRef ? { template: templateRef, fields: values } : {}) }
+      const discharge = kind === 'epicrisis' && condition
+        ? { condition: condition as 'alive' | 'dead', incapacity_days: condition === 'alive' && incapacity ? Number(incapacity) : null }
+        : null
+      const body = {
+        content: filled as Content, diagnoses: kind === 'nursing' ? [] : diagnoses,
+        ...(templateRef ? { template: templateRef, fields: values } : {}),
+        ...(kind === 'epicrisis' ? { discharge } : {}),
+      }
       if (mode.kind === 'new')
         return unwrap(await api.POST('/v1/encounters/{id}/notes', { params: { header: siteHeader(), path: { id: mode.encounterId } }, body: { ...body, kind } }))
       if (mode.kind === 'draft') return unwrap(await api.PUT('/v1/notes/{id}', { params: { header: siteHeader(), path: { id: mode.note.id } }, body }))
@@ -49,8 +58,10 @@ export function NoteEditor({ mode, onDone }: { mode: EditorMode; onDone: () => v
     e.preventDefault()
     save.mutate()
   }
-  const title =
-    mode.kind === 'new' ? t('Nueva nota') : mode.kind === 'draft' ? t('Editar borrador') : t('Corregir nota firmada')
+  const epicrisis = kind === 'epicrisis'
+  const title = epicrisis
+    ? mode.kind === 'amend' ? t('Corregir la epicrisis') : t('Epicrisis')
+    : mode.kind === 'new' ? t('Nueva nota') : mode.kind === 'draft' ? t('Editar borrador') : t('Corregir nota firmada')
 
   return (
     <form className="panel editor" onSubmit={submit} aria-label={title}>
@@ -86,14 +97,34 @@ export function NoteEditor({ mode, onDone }: { mode: EditorMode; onDone: () => v
           </select>
         </Field>
       )}
+      {epicrisis && mode.kind === 'new' && mode.prefill && Object.keys(mode.prefill).length > 0 && (
+        <p className="hint">{t('Los datos de ingreso vienen de la nota de consulta firmada. Revísalos antes de guardar.')}</p>
+      )}
       {template && <TemplateFieldsForm template={template} values={fields} onChange={setFields} />}
       {sectionsOf[kind].map((s) => (
-        <Field key={s} label={sectionLabel(s)}>
+        <Field key={s} label={epicrisis && optionalEpicrisis.includes(s) ? t('{label} (si aplica)', { label: sectionLabel(s) }) : sectionLabel(s)}>
           <textarea rows={s === 'vital_signs' || s === 'reason' ? 2 : 4} maxLength={10000} value={content[s] ?? ''}
             onChange={(e) => setContent((c) => ({ ...c, [s]: e.target.value }))} />
         </Field>
       ))}
       {kind !== 'nursing' && <DiagnosisPicker value={diagnoses} onChange={setDiagnoses} />}
+      {epicrisis && (
+        <div className="row">
+          <fieldset className="choice">
+            <legend>{t('Condición al egreso')}</legend>
+            {(['alive', 'dead'] as const).map((c) => (
+              <label key={c}>
+                <input type="radio" name="condition" checked={condition === c} onChange={() => setCondition(c)} /> {conditionLabel(c)}
+              </label>
+            ))}
+          </fieldset>
+          {condition === 'alive' && (
+            <Field label={t('Días de incapacidad')} hint={t('Déjalo vacío si no hay incapacidad.')}>
+              <input type="number" min={1} max={180} inputMode="numeric" value={incapacity} onChange={(e) => setIncapacity(e.target.value)} />
+            </Field>
+          )}
+        </div>
+      )}
       <p className="hint">{t('Se guarda como borrador. Solo tú lo ves hasta que lo firmes; firmado, ya no se puede cambiar.')}</p>
       <ErrorBox error={save.error} />
       <div className="actions">

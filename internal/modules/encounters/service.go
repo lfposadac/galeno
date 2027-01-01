@@ -39,7 +39,16 @@ type Service struct {
 	access   *access.Service
 	patients Directory
 	now      func() time.Time
+	checks   []CloseCheck
 }
+
+// CloseCheck revisa, dentro de la transacción del cierre, que la atención se
+// pueda cerrar; un error lo impide. Lo registran otros módulos (la historia
+// exige la epicrisis firmada en hospitalización) sin que este lea sus tablas.
+type CloseCheck func(ctx context.Context, tx pgx.Tx, encounterID, scope string) error
+
+// AddCloseCheck agrega una revisión al cierre. Se llama al armar los servicios.
+func (s *Service) AddCloseCheck(c CloseCheck) { s.checks = append(s.checks, c) }
 
 func NewService(db *pgxpool.Pool, acc *access.Service, patients Directory, now func() time.Time) *Service {
 	if now == nil {
@@ -401,16 +410,21 @@ func (s *Service) RemoveMember(ctx context.Context, encounterID, userID string) 
 func (s *Service) Close(ctx context.Context, encounterID string) (Encounter, error) {
 	pr, _ := httpx.PrincipalFrom(ctx)
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		var patient string
+		var patient, scope string
 		err := tx.QueryRow(ctx, `UPDATE encounters.encounters e SET status = 'closed', closed_at = $2, closed_by = $3
 			WHERE e.id = $1 AND e.status = 'open' AND e.site_id = $4 AND EXISTS (SELECT 1 FROM encounters.care_team c
 			  WHERE c.encounter_id = e.id AND c.user_id = $3 AND c.role = 'attending' AND c.removed_at IS NULL)
-			RETURNING patient_id`, encounterID, s.now(), pr.UserID, pr.SiteID).Scan(&patient)
+			RETURNING patient_id, scope`, encounterID, s.now(), pr.UserID, pr.SiteID).Scan(&patient, &scope)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return httpx.Errf(http.StatusConflict, "No puedes cerrar esta atención", "Debe estar abierta y ser tuya como tratante")
 		}
 		if err != nil {
 			return err
+		}
+		for _, check := range s.checks {
+			if err := check(ctx, tx, encounterID, scope); err != nil {
+				return err
+			}
 		}
 		// El Resumen Digital de Atención (Res. 1888 de 2025) sale por el outbox.
 		if err := outbox.Enqueue(ctx, tx, TopicClosed, encounterID, s.now()); err != nil {

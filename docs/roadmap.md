@@ -33,7 +33,7 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [x] Censo diario, asignación y traslados con histórico; el egreso al cerrar la atención libera la cama (pendiente: cobro de la estancia, que llega con facturación)
 - [x] Órdenes médicas, administración de medicamentos (kárdex con dosis programadas, omisiones con motivo y correcciones) y notas de enfermería
 - [x] Indicadores de camas por unidad: porcentaje ocupacional, giro de cama y estancia promedio, para gerencia y sin datos de pacientes
-- [ ] Epicrisis y egreso
+- [x] Epicrisis y egreso: epicrisis con los datos del anexo técnico 1 de la Res. 2284 de 2023 (sustituido por la Res. 1885 de 2024), precargada desde la nota de ingreso, con diagnósticos de ingreso y egreso, condición al egreso e incapacidad; una hospitalización no se cierra sin ella (pendiente: documento de identidad del profesional, que hoy se identifica con su registro ReTHUS)
 - [ ] Accidentes de tránsito y eventos catastróficos: formularios de reclamación ante la ADRES y aseguradoras SOAT
 
 ## Fase 3: cirugía

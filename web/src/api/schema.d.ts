@@ -1097,7 +1097,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cierra la atención (solo su tratante, clinical.write) */
+        /**
+         * Cierra la atención (solo su tratante, clinical.write)
+         * @description No se cierra con una epicrisis en borrador, y una hospitalización no se cierra sin su epicrisis firmada (409). Cerrar una hospitalización cierra también su estancia en cama.
+         */
         post: operations["closeEncounter"];
         delete?: never;
         options?: never;
@@ -1429,6 +1432,26 @@ export interface paths {
          * @description Solo en hospitalización y urgencias, sobre fórmulas vigentes. La dosis k se programa a la hora de la fórmula más k veces la frecuencia. Dada lleva hora y dosis; no dada, el motivo (antes de su hora solo "held", suspendida por orden médica). Una dosis se registra una vez: para cambiarla se envía correction_reason y queda una fila nueva que apunta a la anterior.
          */
         post: operations["administerDose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/encounters/{id}/epicrisis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Epicrisis firmada vigente de la atención, con las mismas reglas de lectura que la historia
+         * @description Reúne los datos del numeral 2.2 del anexo técnico 1 de la Resolución 2284 de 2023 (sustituido por la Resolución 1885 de 2024): paciente y edad al ingreso, fechas y servicio, diagnósticos de ingreso (de la primera nota de consulta firmada de la atención, en su versión vigente) y la epicrisis con sus diagnósticos de egreso y la condición al egreso.
+         */
+        get: operations["getEpicrisis"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2081,8 +2104,19 @@ export interface components {
                 analysis?: string;
                 plan?: string;
                 nursing_note?: string;
+                /** @description Solo en la epicrisis */
+                conduct?: string;
+                /** @description Solo en la epicrisis: cambios de estado, complicaciones y eventos adversos */
+                course?: string;
+                /** @description Solo en la epicrisis: interpretación de ayudas diagnósticas */
+                results?: string;
+                /** @description Solo en la epicrisis */
+                therapy_justification?: string;
+                /** @description Solo en la epicrisis: plan de manejo ambulatorio */
+                discharge_plan?: string;
             };
             diagnoses?: components["schemas"]["Diagnosis"][];
+            discharge?: components["schemas"]["Discharge"] | null;
             /** @description Solo en correcciones */
             reason?: string;
             template?: components["schemas"]["TemplateRef"];
@@ -2121,7 +2155,35 @@ export interface components {
         };
         NoteInput: components["schemas"]["NoteContent"] & {
             /** @enum {string} */
-            kind: "consultation" | "evolution" | "nursing";
+            kind: "consultation" | "evolution" | "nursing" | "epicrisis";
+        };
+        Discharge: {
+            /** @enum {string} */
+            condition: "alive" | "dead";
+            incapacity_days: number | null;
+        };
+        EpicrisisDoc: {
+            /** Format: uuid */
+            encounter_id: string;
+            admission_number: string | null;
+            /** @enum {string} */
+            scope: "outpatient" | "emergency" | "inpatient";
+            service: string;
+            /** Format: date-time */
+            opened_at: string;
+            /** Format: date-time */
+            closed_at: string | null;
+            patient: {
+                full_name: string;
+                document_type: string;
+                document_number: string;
+                sex: string;
+                /** @description Años cumplidos al ingreso */
+                age_years: number;
+            };
+            admission_diagnoses: components["schemas"]["Diagnosis"][];
+            note: components["schemas"]["Note"];
+            author_rethus: string | null;
         };
         CatalogCode: {
             code: string;
@@ -2306,7 +2368,7 @@ export interface components {
             author_id: string;
             author_name: string;
             /** @enum {string} */
-            kind: "consultation" | "evolution" | "nursing";
+            kind: "consultation" | "evolution" | "nursing" | "epicrisis";
             content: {
                 [key: string]: string;
             };
@@ -2326,6 +2388,7 @@ export interface components {
             amend_reason: string | null;
             /** Format: uuid */
             superseded_by: string | null;
+            discharge: components["schemas"]["Discharge"] | null;
         };
         Problem: {
             type: string;
@@ -5396,6 +5459,34 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    getEpicrisis: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Documento de la epicrisis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpicrisisDoc"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     kardex: {

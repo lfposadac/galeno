@@ -7,6 +7,7 @@
 import { scheduling, type Appointment, type Block, type ClinicService, type Room, type Unmet } from './scheduling'
 import { emergency, type DemoTargets, type DemoTriage } from './emergency'
 import { kardex, type DemoAdministration } from './kardex'
+import { EPICRISIS_SECTIONS, ageAt, checkDischarge, closeBlocked, epicrisisMissing } from './epicrisis'
 import { discharge, inpatient, type DemoBed, type DemoStay, type DemoWard } from './inpatient'
 import { orders, type DemoOrder, type DemoPrescription } from './orders'
 import { seed } from './seed'
@@ -109,7 +110,7 @@ export interface Note {
   encounter_id: string
   patient_id: string
   author_id: string
-  kind: 'consultation' | 'evolution' | 'nursing'
+  kind: 'consultation' | 'evolution' | 'nursing' | 'epicrisis'
   content: Record<string, string>
   diagnoses: Diagnosis[]
   status: 'draft' | 'signed'
@@ -119,6 +120,7 @@ export interface Note {
   amend_reason: string | null
   template?: { code: string; version: number } | null
   fields?: Record<string, string> | null
+  discharge?: { condition: 'alive' | 'dead'; incapacity_days: number | null } | null
 }
 export interface Emergency {
   id: string
@@ -388,6 +390,7 @@ export class DemoApi {
       superseded_by: this.db.notes.find((x) => x.supersedes === n.id)?.id ?? null,
       template: n.template ?? null,
       fields: n.fields ?? null,
+      discharge: n.discharge ?? null,
     }
   }
 
@@ -414,10 +417,10 @@ export class DemoApi {
 
   // ---------- notas ----------
 
-  private noteInput(body: { content?: Record<string, unknown>; diagnoses?: Diagnosis[]; template?: { code: string; version: number } | null; fields?: Record<string, unknown> }, kind: Note['kind']) {
+  private noteInput(body: { content?: Record<string, unknown>; diagnoses?: Diagnosis[]; template?: { code: string; version: number } | null; fields?: Record<string, unknown>; discharge?: Note['discharge'] }, kind: Note['kind']) {
     const content: Record<string, string> = {}
     for (const [k, v] of Object.entries(body.content ?? {})) {
-      if (!SECTIONS.has(k)) throw bad('Sección desconocida', k)
+      if (!(kind === 'epicrisis' ? EPICRISIS_SECTIONS : SECTIONS).has(k)) throw bad('Sección desconocida', k)
       if (typeof v !== 'string' || v.length > 20000) throw bad('Sección inválida', k)
       if (v.trim()) content[k] = v.trim()
     }
@@ -426,9 +429,11 @@ export class DemoApi {
       return { code: d.code, role: d.role, type: d.type }
     })
     if (diagnoses.filter((d) => d.role === 'principal').length > 1) throw bad('Solo un diagnóstico principal')
+    const discharge = kind === 'epicrisis' ? checkDischarge(body.discharge ?? null, bad) : null
+    if (kind !== 'epicrisis' && body.discharge) throw bad('Solo la epicrisis lleva datos de egreso')
     if (!body.template) {
       if (body.fields && Object.keys(body.fields).length) throw bad('Campos sin modelo', 'Elige el modelo de historia que los define')
-      return { content, diagnoses, template: null, fields: null }
+      return { content, diagnoses, template: null, fields: null, discharge }
     }
     const tpl = TEMPLATES.find((x) => x.code === body.template!.code && x.version === body.template!.version)
     if (!tpl) throw bad('Modelo de historia no encontrado')
@@ -995,6 +1000,8 @@ export class DemoApi {
       const e = encounter(at(2))
       if (!e.team.some((m) => m.user_id === me.id && m.role === 'attending')) throw new HttpError(403, 'Solo el tratante cierra la atención')
       if (e.status !== 'open') throw new HttpError(409, 'La atención ya está cerrada')
+      const blocked = closeBlocked(db.notes, e.id, e.scope)
+      if (blocked) throw new HttpError(409, blocked[0], blocked[1])
       Object.assign(e, { status: 'closed', closed_at: now() })
       discharge(db, e.id, e.closed_at!, me.id)
       this.record(p, 'encounters.close', 'encounter', e.id, e.patient_id)
@@ -1005,10 +1012,14 @@ export class DemoApi {
     if (is('POST', '/v1/encounters/:id/notes')) {
       const e = encounter(at(2))
       const input = await body<{ kind: Note['kind']; content?: Record<string, unknown>; diagnoses?: Diagnosis[] }>()
-      if (!['consultation', 'evolution', 'nursing'].includes(input.kind)) throw bad('Tipo de nota inválido')
+      if (!['consultation', 'evolution', 'nursing', 'epicrisis'].includes(input.kind)) throw bad('Tipo de nota inválido')
       this.need(p, this.writePermission(input.kind))
       if (e.status !== 'open') throw new HttpError(409, 'La atención está cerrada')
       if (!e.team.some((m) => m.user_id === me.id)) throw new HttpError(403, 'Solo el equipo tratante escribe en esta atención')
+      if (input.kind === 'epicrisis') {
+        if (e.scope === 'outpatient') throw new HttpError(409, 'La epicrisis es de urgencias y hospitalización')
+        if (db.notes.some((x) => x.encounter_id === e.id && x.kind === 'epicrisis')) throw new HttpError(409, 'Esta atención ya tiene epicrisis', 'Edita el borrador o, si está firmada, corrígela')
+      }
       const n: Note = { id: db.id(), encounter_id: e.id, patient_id: e.patient_id, author_id: me.id, kind: input.kind, ...this.noteInput(input, input.kind), status: 'draft', created_at: now(), signed_at: null, supersedes: null, amend_reason: null }
       db.notes.push(n)
       this.record(p, 'records.draft', 'clinical_note', n.id, n.patient_id)
@@ -1039,6 +1050,10 @@ export class DemoApi {
       if (n.status !== 'draft') throw new HttpError(409, 'La nota ya está firmada')
       this.need(p, this.writePermission(n.kind))
       if (n.kind === 'consultation' && !n.diagnoses.some((d) => d.role === 'principal')) throw bad('Falta el diagnóstico principal', 'Las notas de consulta se firman con un diagnóstico principal')
+      if (n.kind === 'epicrisis') {
+        const missing = epicrisisMissing(n)
+        if (missing.length) throw new HttpError(409, 'La epicrisis está incompleta', `Falta ${missing.join(', ')}`)
+      }
       if (!Object.keys(n.content).length) throw bad('La nota está vacía')
       Object.assign(n, { status: 'signed', signed_at: now() })
       db.outbox.pending++
@@ -1051,13 +1066,37 @@ export class DemoApi {
       if (db.notes.some((x) => x.supersedes === n.id)) throw new HttpError(409, 'Esta nota ya tiene una corrección')
       if (n.author_id !== me.id) throw new HttpError(403, 'Solo el autor corrige su nota')
       this.need(p, this.writePermission(n.kind))
-      const input = await body<{ reason?: string; content?: Record<string, unknown>; diagnoses?: Diagnosis[] }>()
+      const input = await body<{ reason?: string; content?: Record<string, unknown>; diagnoses?: Diagnosis[]; discharge?: Note['discharge'] }>()
       const reason = (input.reason ?? '').trim()
       if (reason.length < 10 || reason.length > 500) throw bad('Explica la corrección', 'Entre 10 y 500 caracteres')
       const amended: Note = { ...n, id: db.id(), ...this.noteInput(input, n.kind), status: 'draft', created_at: now(), signed_at: null, supersedes: n.id, amend_reason: reason }
       db.notes.push(amended)
       this.record(p, 'records.amend', 'clinical_note', amended.id, n.patient_id, reason)
       return json(201, this.noteOut(amended))
+    }
+
+    if (is('GET', '/v1/encounters/:id/epicrisis')) {
+      this.need(p, 'patients.read')
+      const e = encounter(at(2))
+      const current = db.notes.filter((n) => n.encounter_id === e.id && n.kind === 'epicrisis' && n.status === 'signed' &&
+        !db.notes.some((r) => r.supersedes === n.id && r.status === 'signed')).sort((a, b) => b.signed_at!.localeCompare(a.signed_at!))[0]
+      this.readable(p, e.patient_id, current?.id ?? e.id)
+      if (!current) throw new HttpError(404, 'Aún no hay epicrisis firmada')
+      const pt = db.patients.find((x) => x.id === e.patient_id)!
+      let admission = db.notes.filter((n) => n.encounter_id === e.id && n.kind === 'consultation' && n.status === 'signed' && !n.supersedes)
+        .sort((a, b) => a.signed_at!.localeCompare(b.signed_at!))[0]
+      while (admission) {
+        const next = db.notes.find((r) => r.supersedes === admission!.id && r.status === 'signed')
+        if (!next) break
+        admission = next
+      }
+      return json(200, {
+        encounter_id: e.id, admission_number: e.admission_number, scope: e.scope, service: e.service, opened_at: e.opened_at, closed_at: e.closed_at,
+        patient: { full_name: this.fullName(pt), document_type: pt.document_type, document_number: pt.document_number, sex: pt.sex, age_years: ageAt(pt.birth_date, e.opened_at) },
+        admission_diagnoses: admission ? this.noteOut(admission).diagnoses : [],
+        note: this.noteOut(current),
+        author_rethus: db.rethus.get(current.author_id) ?? null,
+      })
     }
 
     throw notFound()

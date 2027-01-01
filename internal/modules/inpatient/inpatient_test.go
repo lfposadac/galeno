@@ -36,6 +36,21 @@ func (w *world) req(t *testing.T, method, path, token string, body any) (int, an
 	return w.Do(testkit.Request{Method: method, Path: path, Token: token, Site: w.SiteID, Body: body})
 }
 
+// epicrisis escribe y firma la epicrisis, sin la cual no se cierra una hospitalización.
+func (w *world) epicrisis(t *testing.T, encounter string) {
+	t.Helper()
+	code, out := w.req(t, "POST", "/v1/encounters/"+encounter+"/notes", w.doctor, map[string]any{
+		"kind": "epicrisis",
+		"content": map[string]string{"reason": "Cefalea", "current_illness": "Tres días", "history": "Ninguno", "review_of_systems": "Negativa",
+			"physical_exam": "Normal", "vital_signs": "Normales", "conduct": "Observación", "discharge_plan": "Control en una semana"},
+		"diagnoses": []map[string]string{{"code": "R51X", "role": "principal", "type": "confirmed_new"}},
+		"discharge": map[string]any{"condition": "alive"},
+	})
+	require.Equal(t, http.StatusCreated, code, out)
+	code, out = w.req(t, "POST", "/v1/notes/"+out.(map[string]any)["id"].(string)+"/sign", w.doctor, nil)
+	require.Equal(t, http.StatusOK, code, out)
+}
+
 func (w *world) create(t *testing.T, path string, body any) string {
 	t.Helper()
 	code, out := w.req(t, "POST", path, w.adm, body)
@@ -132,6 +147,7 @@ func TestBedsAssignTransferDischargeAndCensus(t *testing.T) {
 	assert.Nil(t, out.([]any)[0].(map[string]any)["transfer_reason"])
 
 	// Egreso: cerrar la atención cierra la estancia y la cama queda en desinfección.
+	w.epicrisis(t, enc)
 	code, out = w.req(t, "POST", "/v1/encounters/"+enc+"/close", w.doctor, nil)
 	require.Equal(t, http.StatusOK, code, out)
 	assert.Equal(t, "cleaning", w.beds(t, w.adm)["301-B"]["state"])
@@ -261,6 +277,7 @@ func TestBedIndicators(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 	w.Clock.Advance(12 * time.Hour)
 	relogin()
+	w.epicrisis(t, first)
 	code, _ = w.req(t, "POST", "/v1/encounters/"+first+"/close", w.doctor, nil)
 	require.Equal(t, http.StatusOK, code)
 

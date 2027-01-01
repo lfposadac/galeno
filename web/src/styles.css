@@ -399,7 +399,15 @@ table.numbers tfoot th, table.numbers tfoot td { font-weight: 700; border-top: 2
 .dose.overdue .dose-state { color: var(--danger); font-weight: 700; }
 .dose.picked > button { outline: 3px solid var(--brand); outline-offset: 1px; }
 .dose-form { margin-top: 0.75rem; padding: 0.75rem; background: var(--wash); border-radius: var(--radius); }
-.dose-form .choice { border: 0; padding: 0; margin: 0 0 0.5rem; display: flex; gap: 1.25rem; flex-wrap: wrap; }
-.dose-form .choice legend { font-weight: 600; margin-bottom: 0.25rem; }
-.dose-form .choice label { display: inline-flex; align-items: center; gap: 0.4rem; }
-.dose-form .choice input { width: auto; margin: 0; }
+.choice { border: 0; padding: 0; margin: 0 0 0.5rem; display: flex; gap: 1.25rem; flex-wrap: wrap; }
+.choice legend { font-weight: 600; margin-bottom: 0.25rem; }
+.choice label { display: inline-flex; align-items: center; gap: 0.4rem; }
+.choice input { width: auto; margin: 0; }
+
+/* Epicrisis */
+.epicrisis-sections { margin: 1rem 0; }
+.epicrisis-sections > div { padding: 0.5rem 0; border-top: 1px solid var(--line); break-inside: avoid; }
+.epicrisis-sections dt { font-weight: 700; }
+.epicrisis-sections dd { margin: 0.2rem 0 0; white-space: pre-wrap; }
+.epicrisis h2 { font-size: 1rem; margin: 1rem 0 0.25rem; }
+.note .discharge { margin: 0.5rem 0; }

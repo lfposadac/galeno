@@ -45,6 +45,16 @@ export function EncounterPage() {
   const kinds = (['consultation', 'evolution', 'nursing'] as Kind[]).filter((k) => can(permissionOf[k]))
   const notes = record.data?.filter((n) => n.encounter_id === id) ?? []
   const writable = open && inTeam && kinds.length > 0
+  // Epicrisis: una por atención, en urgencias y hospitalización. Arranca con los
+  // datos de ingreso de la primera nota de consulta firmada.
+  const discharges = e.scope === 'inpatient' || e.scope === 'emergency'
+  const epicrisis = notes.find((n) => n.kind === 'epicrisis' && n.supersedes === null)
+  const admissionNote = [...notes].reverse().find((n) => n.kind === 'consultation' && n.status === 'signed' && n.superseded_by === null)
+  const prefill = admissionNote
+    ? Object.fromEntries(['reason', 'current_illness', 'history', 'review_of_systems', 'vital_signs', 'physical_exam']
+        .filter((k) => admissionNote.content[k]).map((k) => [k, admissionNote.content[k]!]))
+    : {}
+  const signedEpicrisis = notes.some((n) => n.kind === 'epicrisis' && n.status === 'signed')
 
   return (
     <section>
@@ -73,7 +83,11 @@ export function EncounterPage() {
           {attending && open && can('clinical.write') && (
             confirmClose ? (
               <>
-                <span>{t('¿Cerrar la atención? Se enviará el Resumen Digital de Atención.')}</span>
+                <span>
+                  {e.scope === 'inpatient'
+                    ? t('¿Dar egreso? Se cierra la atención, se libera la cama y se envía el Resumen Digital de Atención.')
+                    : t('¿Cerrar la atención? Se enviará el Resumen Digital de Atención.')}
+                </span>
                 <button type="button" className="primary" disabled={close.isPending} onClick={() => close.mutate()}>
                   {t('Sí, cerrar')}
                 </button>
@@ -82,14 +96,19 @@ export function EncounterPage() {
                 </button>
               </>
             ) : (
-              <button type="button" onClick={() => setConfirmClose(true)}>
-                {t('Cerrar atención')}
+              <button type="button" onClick={() => setConfirmClose(true)}
+                disabled={e.scope === 'inpatient' && !signedEpicrisis}
+                title={e.scope === 'inpatient' && !signedEpicrisis ? t('Firma la epicrisis para dar egreso') : undefined}>
+                {e.scope === 'inpatient' ? t('Dar egreso') : t('Cerrar atención')}
               </button>
             )
           )}
         </div>
       </div>
       <ErrorBox error={close.error} />
+      {attending && open && e.scope === 'inpatient' && !signedEpicrisis && (
+        <p className="hint">{t('Para dar egreso, escribe y firma la epicrisis.')}</p>
+      )}
 
       {e.scope === 'emergency' && (can('clinical.read') || can('emergency.triage')) && (
         <TriagePanel encounterId={id} open={open} attendedAt={e.attended_at} />
@@ -103,11 +122,18 @@ export function EncounterPage() {
         <>
           <div className="page-head sub">
             <h2>{t('Notas de esta atención')}</h2>
-            {writable && !editor && (
-              <button type="button" className="primary" onClick={() => setEditor({ kind: 'new', encounterId: id, kinds })}>
-                {t('Nueva nota')}
-              </button>
-            )}
+            <div className="actions">
+              {writable && !editor && discharges && !epicrisis && can('clinical.write') && (
+                <button type="button" onClick={() => setEditor({ kind: 'new', encounterId: id, kinds: ['epicrisis'], prefill })}>
+                  {t('Escribir epicrisis')}
+                </button>
+              )}
+              {writable && !editor && (
+                <button type="button" className="primary" onClick={() => setEditor({ kind: 'new', encounterId: id, kinds })}>
+                  {t('Nueva nota')}
+                </button>
+              )}
+            </div>
           </div>
           {editor && <NoteEditor key={JSON.stringify(editor)} mode={editor} onDone={() => setEditor(null)} />}
           <ErrorBox error={record.error} />

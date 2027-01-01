@@ -4,7 +4,8 @@ import { api, siteHeader, unwrap, type Schemas } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { formatDateTime, t } from '../i18n'
 import { ErrorBox } from '../ui/ui'
-import { diagnosisType, kindLabel, permissionOf, sectionLabel, sectionsOf, type Kind } from './sections'
+import { Link } from 'react-router'
+import { conditionLabel, diagnosisType, kindLabel, permissionOf, sectionLabel, sectionsOf, type Kind } from './sections'
 
 type Note = Schemas['Note']
 
@@ -48,6 +49,12 @@ export function NoteView({ note, canWrite, onEdit, onAmend }: { note: Note; canW
           </div>
         ))}
       </dl>
+      {note.discharge && (
+        <p className="discharge">
+          <strong>{t('Condición al egreso')}:</strong> {conditionLabel(note.discharge.condition)}
+          {note.discharge.incapacity_days !== null && ` · ${t('{n} días de incapacidad', { n: note.discharge.incapacity_days })}`}
+        </p>
+      )}
       {note.diagnoses.length > 0 && (
         <ul className="dx">
           {note.diagnoses.map((d) => (
@@ -56,6 +63,9 @@ export function NoteView({ note, canWrite, onEdit, onAmend }: { note: Note; canW
             </li>
           ))}
         </ul>
+      )}
+      {kind === 'epicrisis' && note.status === 'signed' && !replaced && (
+        <p><Link to={`/encounters/${note.encounter_id}/epicrisis`}>{t('Ver e imprimir la epicrisis')}</Link></p>
       )}
       <ErrorBox error={sign.error} />
       {(note.status === 'draft' && mine) || mayAmend ? (

@@ -1707,6 +1707,9 @@ paths:
     post:
       tags: [Atenciones]
       summary: Cierra la atención (solo su tratante, clinical.write)
+      description: >-
+        No se cierra con una epicrisis en borrador, y una hospitalización no se cierra sin su epicrisis firmada
+        (409). Cerrar una hospitalización cierra también su estancia en cama.
       operationId: closeEncounter
       security: [{ bearer: [] }]
       parameters: [{ $ref: "#/components/parameters/SiteID" }, { $ref: "#/components/parameters/PathID" }]
@@ -2143,6 +2146,29 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /v1/encounters/{id}/epicrisis:
+    get:
+      tags: [Historia clínica]
+      summary: Epicrisis firmada vigente de la atención, con las mismas reglas de lectura que la historia
+      description: >-
+        Reúne los datos del numeral 2.2 del anexo técnico 1 de la Resolución 2284 de 2023 (sustituido por la
+        Resolución 1885 de 2024): paciente y edad al ingreso, fechas y servicio, diagnósticos de ingreso (de la
+        primera nota de consulta firmada de la atención, en su versión vigente) y la epicrisis con sus
+        diagnósticos de egreso y la condición al egreso.
+      operationId: getEpicrisis
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Documento de la epicrisis
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EpicrisisDoc" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /v1/encounters/{id}/kardex:
     get:
       tags: [Historia clínica]
@@ -2792,7 +2818,13 @@ components:
             analysis: { type: string }
             plan: { type: string }
             nursing_note: { type: string }
+            conduct: { type: string, description: Solo en la epicrisis }
+            course: { type: string, description: "Solo en la epicrisis: cambios de estado, complicaciones y eventos adversos" }
+            results: { type: string, description: "Solo en la epicrisis: interpretación de ayudas diagnósticas" }
+            therapy_justification: { type: string, description: Solo en la epicrisis }
+            discharge_plan: { type: string, description: "Solo en la epicrisis: plan de manejo ambulatorio" }
         diagnoses: { type: array, items: { $ref: "#/components/schemas/Diagnosis" } }
+        discharge: { oneOf: [{ $ref: "#/components/schemas/Discharge" }, { type: "null" }] }
         reason: { type: string, description: Solo en correcciones }
         template: { $ref: "#/components/schemas/TemplateRef" }
         fields:
@@ -2836,7 +2868,36 @@ components:
         - type: object
           required: [kind]
           properties:
-            kind: { type: string, enum: [consultation, evolution, nursing] }
+            kind: { type: string, enum: [consultation, evolution, nursing, epicrisis] }
+    Discharge:
+      type: object
+      additionalProperties: false
+      required: [condition, incapacity_days]
+      properties:
+        condition: { type: string, enum: [alive, dead] }
+        incapacity_days: { type: [integer, "null"], minimum: 1, maximum: 180 }
+    EpicrisisDoc:
+      type: object
+      required: [encounter_id, admission_number, scope, service, opened_at, closed_at, patient, admission_diagnoses, note, author_rethus]
+      properties:
+        encounter_id: { type: string, format: uuid }
+        admission_number: { type: [string, "null"] }
+        scope: { type: string, enum: [outpatient, emergency, inpatient] }
+        service: { type: string }
+        opened_at: { type: string, format: date-time }
+        closed_at: { type: [string, "null"], format: date-time }
+        patient:
+          type: object
+          required: [full_name, document_type, document_number, sex, age_years]
+          properties:
+            full_name: { type: string }
+            document_type: { type: string }
+            document_number: { type: string }
+            sex: { type: string }
+            age_years: { type: integer, description: Años cumplidos al ingreso }
+        admission_diagnoses: { type: array, items: { $ref: "#/components/schemas/Diagnosis" } }
+        note: { $ref: "#/components/schemas/Note" }
+        author_rethus: { type: [string, "null"] }
     CatalogCode:
       type: object
       required: [code, description, version]
@@ -3006,14 +3067,14 @@ components:
         cancellation: { oneOf: [{ $ref: "#/components/schemas/Cancellation" }, { type: "null" }] }
     Note:
       type: object
-      required: [id, encounter_id, patient_id, author_id, author_name, kind, content, diagnoses, status, created_at, signed_at, supersedes, amend_reason, superseded_by, template, fields]
+      required: [id, encounter_id, patient_id, author_id, author_name, kind, content, diagnoses, status, created_at, signed_at, supersedes, amend_reason, superseded_by, template, fields, discharge]
       properties:
         id: { type: string, format: uuid }
         encounter_id: { type: string, format: uuid }
         patient_id: { type: string, format: uuid }
         author_id: { type: string, format: uuid }
         author_name: { type: string }
-        kind: { type: string, enum: [consultation, evolution, nursing] }
+        kind: { type: string, enum: [consultation, evolution, nursing, epicrisis] }
         content: { type: object, additionalProperties: { type: string } }
         diagnoses: { type: array, items: { $ref: "#/components/schemas/Diagnosis" } }
         template: { oneOf: [{ $ref: "#/components/schemas/TemplateRef" }, { type: "null" }] }
@@ -3024,6 +3085,7 @@ components:
         supersedes: { type: [string, "null"], format: uuid }
         amend_reason: { type: [string, "null"] }
         superseded_by: { type: [string, "null"], format: uuid }
+        discharge: { oneOf: [{ $ref: "#/components/schemas/Discharge" }, { type: "null" }] }
     Problem:
       type: object
       required: [type, title, status]

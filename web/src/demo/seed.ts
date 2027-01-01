@@ -149,8 +149,6 @@ export function seed(db: Store, api: DemoApi) {
   const hospEsteban = encounter(esteban, centro.id, 'inpatient', 'Medicina interna', 50, [{ user_id: ana.id, role: 'attending' }, { user_id: carlos.id, role: 'nursing' }])
   const hospGloria = encounter(gloria, centro.id, 'inpatient', 'Medicina interna', 6, [{ user_id: ana.id, role: 'attending' }])
   const vieja = encounter(esteban, centro.id, 'outpatient', 'Medicina general', 24 * 6, [{ user_id: ana.id, role: 'attending' }], 24 * 6 - 1)
-  // Números de ingreso en el orden en que se abrieron, como los asigna el servidor.
-  for (const e of [...db.encounters].sort((a, b) => a.opened_at.localeCompare(b.opened_at))) e.admission_number = db.nextAdmission(e.site_id, e.opened_at)
 
   const note = (e: Encounter, author: User, kind: Note['kind'], content: Record<string, string>, createdH: number, extra: Partial<Note> = {}): Note => {
     const n: Note = {
@@ -243,10 +241,42 @@ export function seed(db: Store, api: DemoApi) {
   // Egresos de los últimos días, para que los indicadores de camas tengan historia.
   const past: [Patient, string, number, number][] = [[rosa, '303-A', 24 * 9, 24 * 5], [valentina, '302-B', 24 * 7, 24 * 4.5],
     [luisa, 'UCI-1', 24 * 6, 24 * 2], [tomas, '301-B', 24 * 4, 24 * 1.5]]
+  // Cada egreso con su nota de ingreso y su epicrisis firmada.
+  const stories: Record<string, { dx: string; reason: string; illness: string; conduct: string; course: string; plan: string; days: number | null }> = {
+    [rosa.id]: { dx: 'I10X', reason: 'Dolor de cabeza y presión alta', illness: 'Cefalea occipital de un día con cifras de presión de 190/110 en casa.',
+      conduct: 'Hospitalización, antihipertensivo endovenoso y vigilancia neurológica.', course: 'Cifras controladas al segundo día, sin déficit.',
+      plan: 'Losartán 50 mg cada 12 horas, toma de presión en casa y control en una semana.', days: 5 },
+    [valentina.id]: { dx: 'A09X', reason: 'Diarrea y vómito', illness: 'Tres días de deposiciones líquidas con deshidratación moderada.',
+      conduct: 'Líquidos endovenosos, antiemético y vigilancia de gasto.', course: 'Tolera la vía oral desde el segundo día.',
+      plan: 'Sales de rehidratación oral y signos de alarma.', days: 3 },
+    [luisa.id]: { dx: 'J069', reason: 'Dificultad para respirar', illness: 'Cuadro gripal de cinco días con desaturación.',
+      conduct: 'Oxígeno por cánula, nebulizaciones y vigilancia en cuidado intensivo.', course: 'Destete de oxígeno al cuarto día.',
+      plan: 'Control por medicina general en cinco días.', days: 7 },
+    [tomas.id]: { dx: 'K297', reason: 'Dolor en la boca del estómago', illness: 'Epigastralgia de dos días que no cede con antiácidos.',
+      conduct: 'Protector gástrico endovenoso, dieta y observación.', course: 'Sin dolor a las 48 horas.',
+      plan: 'Omeprazol 20 mg diario por un mes y control ambulatorio.', days: null },
+  }
   for (const [pt, code, fromH, toH] of past) {
     const e = encounter(pt, centro.id, 'inpatient', 'Medicina interna', fromH + 1, [{ user_id: ana.id, role: 'attending' }], toH)
     stay(e, code, fromH, laura, null, toH, 'discharge')
+    const st = stories[pt.id]!
+    const admission = {
+      reason: st.reason, current_illness: st.illness, history: 'Sin antecedentes de importancia para este ingreso.',
+      review_of_systems: 'Sin otros síntomas.', vital_signs: 'PA 138/86 mmHg, FC 92 lpm, FR 18 rpm, T 37,1 °C, SatO2 95 %',
+      physical_exam: 'Alerta, hidratada, sin signos de alarma neurológicos ni abdominales.',
+    }
+    note(e, ana, 'consultation', { ...admission, plan: st.conduct }, fromH + 0.8, { diagnoses: [{ code: st.dx, role: 'principal', type: 'presumptive' }] })
+    note(e, ana, 'epicrisis', { ...admission, conduct: st.conduct, course: st.course, discharge_plan: st.plan }, toH + 1,
+      { diagnoses: [{ code: st.dx, role: 'principal', type: 'confirmed_new' }], discharge: { condition: 'alive', incapacity_days: st.days } })
   }
+  // Números de ingreso en el orden en que se abrieron, como los asigna el servidor.
+  for (const e of [...db.encounters].sort((a, b) => a.opened_at.localeCompare(b.opened_at))) e.admission_number = db.nextAdmission(e.site_id, e.opened_at)
+  note(hospEsteban, ana, 'consultation', {
+    reason: 'Dolor de cabeza intenso y vómito', current_illness: 'Cefalea holocraneana de dos días, peor en la mañana, con dos vómitos.',
+    history: 'Migraña desde la adolescencia.', review_of_systems: 'Sin fiebre, sin alteraciones visuales.',
+    vital_signs: 'PA 128/80 mmHg, FC 76 lpm, FR 16 rpm, T 36,7 °C, SatO2 97 %', physical_exam: 'Alerta, sin signos meníngeos, sin déficit focal.',
+    analysis: 'Cefalea con vómito que requiere vigilancia y estudio de imagen.', plan: 'Hospitalizar, analgesia endovenosa y tomografía de cráneo.',
+  }, 49, { diagnoses: [{ code: 'R51X', role: 'principal', type: 'presumptive' }] })
   stay(hospEsteban, 'UCI-2', 49.5, laura, null, 20)
   stay(hospEsteban, '302-A', 20, laura, 'Estable, sale de cuidado intensivo a piso')
   stay(hospGloria, '301-A', 5.5, laura)

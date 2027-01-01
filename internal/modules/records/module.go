@@ -49,6 +49,7 @@ func (m *Module) Routes() []httpx.Route {
 		{Method: "POST", Path: "/v1/prescriptions/{id}/cancel", Handler: g(access.ClinicalPrescribe, m.cancel("prescription"))},
 		{Method: "POST", Path: "/v1/prescriptions/{id}/items/{line}/administrations", Handler: g(access.NursingWrite, m.administer)},
 		{Method: "GET", Path: "/v1/encounters/{id}/kardex", Handler: g(access.PatientsRead, m.kardex)},
+		{Method: "GET", Path: "/v1/encounters/{id}/epicrisis", Handler: g(access.PatientsRead, m.epicrisis)},
 	}
 }
 
@@ -92,13 +93,14 @@ func (m *Module) update(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Content   map[string]string `json:"content"`
 		Diagnoses []Diagnosis       `json:"diagnoses"`
+		Discharge *Discharge        `json:"discharge"`
 	}
 	if err == nil {
 		err = httpx.Decode(r, &in)
 	}
 	var out Note
 	if err == nil {
-		out, err = m.svc.Update(r.Context(), id, Input{Content: in.Content, Diagnoses: in.Diagnoses})
+		out, err = m.svc.Update(r.Context(), id, Input{Content: in.Content, Diagnoses: in.Diagnoses, Discharge: in.Discharge})
 	}
 	m.reply(w, r, http.StatusOK, out, err)
 }
@@ -118,13 +120,14 @@ func (m *Module) amend(w http.ResponseWriter, r *http.Request) {
 		Reason    string            `json:"reason"`
 		Content   map[string]string `json:"content"`
 		Diagnoses []Diagnosis       `json:"diagnoses"`
+		Discharge *Discharge        `json:"discharge"`
 	}
 	if err == nil {
 		err = httpx.Decode(r, &in)
 	}
 	var out Note
 	if err == nil {
-		out, err = m.svc.Amend(r.Context(), id, in.Reason, Input{Content: in.Content, Diagnoses: in.Diagnoses})
+		out, err = m.svc.Amend(r.Context(), id, in.Reason, Input{Content: in.Content, Diagnoses: in.Diagnoses, Discharge: in.Discharge})
 	}
 	m.reply(w, r, http.StatusCreated, out, err)
 }
@@ -262,6 +265,15 @@ func (m *Module) kardex(w http.ResponseWriter, r *http.Request) {
 	var out []KardexItem
 	if err == nil {
 		out, err = m.svc.Kardex(r.Context(), id, from, to)
+	}
+	m.reply(w, r, http.StatusOK, out, err)
+}
+
+func (m *Module) epicrisis(w http.ResponseWriter, r *http.Request) {
+	id, err := httpx.PathID(r, "id")
+	var out EpicrisisDoc
+	if err == nil {
+		out, err = m.svc.Epicrisis(r.Context(), id)
 	}
 	m.reply(w, r, http.StatusOK, out, err)
 }
