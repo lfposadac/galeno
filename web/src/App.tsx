@@ -25,6 +25,7 @@ import { EmergencyPage } from './encounters/EmergencyPage'
 import { EmergencyTimesPage } from './encounters/EmergencyTimesPage'
 import { BedsPage } from './inpatient/BedsPage'
 import { CensusPage } from './inpatient/CensusPage'
+import { BedIndicatorsPage } from './inpatient/BedIndicatorsPage'
 
 export function App() {
   useLang()
@@ -57,6 +58,7 @@ export function App() {
           <Route path="reports/emergency" element={<EmergencyTimesPage />} />
           <Route path="beds" element={<BedsPage />} />
           <Route path="reports/census" element={<CensusPage />} />
+          <Route path="reports/beds" element={<BedIndicatorsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

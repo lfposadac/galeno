@@ -235,10 +235,18 @@ export function seed(db: Store, api: DemoApi) {
   for (const n of [1, 2, 3]) bed(obs, `OBS-${n}`, null)
   const envPiso = ward(envigado.id, 'HOSP-1', 'Hospitalización piso 1', 'adult', 'low')
   for (const n of ['101', '102', '103']) bed(envPiso, n, n)
-  const stay = (e: Encounter, code: string, startH: number, by: User, reason: string | null = null, endH: number | null = null) =>
+  const stay = (e: Encounter, code: string, startH: number, by: User, reason: string | null = null, endH: number | null = null,
+    end: 'transfer' | 'discharge' = 'transfer') =>
     db.stays.push({ id: db.id(), encounter_id: e.id, patient_id: e.patient_id, site_id: e.site_id, bed_id: beds.get(code)!, started_at: ago(startH),
       started_by: by.id, transfer_reason: reason, ended_at: endH === null ? null : ago(endH), ended_by: endH === null ? null : laura.id,
-      end_reason: endH === null ? null : 'transfer' })
+      end_reason: endH === null ? null : end })
+  // Egresos de los últimos días, para que los indicadores de camas tengan historia.
+  const past: [Patient, string, number, number][] = [[rosa, '303-A', 24 * 9, 24 * 5], [valentina, '302-B', 24 * 7, 24 * 4.5],
+    [luisa, 'UCI-1', 24 * 6, 24 * 2], [tomas, '301-B', 24 * 4, 24 * 1.5]]
+  for (const [pt, code, fromH, toH] of past) {
+    const e = encounter(pt, centro.id, 'inpatient', 'Medicina interna', fromH + 1, [{ user_id: ana.id, role: 'attending' }], toH)
+    stay(e, code, fromH, laura, null, toH, 'discharge')
+  }
   stay(hospEsteban, 'UCI-2', 49.5, laura, null, 20)
   stay(hospEsteban, '302-A', 20, laura, 'Estable, sale de cuidado intensivo a piso')
   stay(hospGloria, '301-A', 5.5, laura)

@@ -218,5 +218,50 @@ export async function inpatient(c: InpatientCtx): Promise<Out> {
     })
     return { status: 200, body: rows }
   }
+  if (is('GET', '/v1/reports/bed-indicators')) {
+    c.need('reports.aggregate')
+    const site = c.q('site_id')
+    const fromDay = c.q('from')
+    const toDay = c.q('to')
+    const from = bogotaStart(fromDay)
+    const to = bogotaStart(toDay)
+    if (!/^[0-9a-f-]{36}$/.test(site)) throw bad('Falta la sede', 'site_id')
+    if (Number.isNaN(from) || Number.isNaN(to) || to < from || to - from > 366 * 86_400_000) throw bad('Periodo inválido', 'from y to en AAAA-MM-DD, hasta un año')
+    const end = Math.min(to + 86_400_000, Date.now())
+    if (end <= from) throw bad('Periodo futuro', 'El periodo empieza después de hoy')
+    const days = (end - from) / 86_400_000
+    const ms = (x: string) => new Date(x).getTime()
+    const r = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d
+    const ratio = (a: number, b: number, d: number) => (b > 0 ? r(a / b, d) : null)
+    let totalStay = 0
+    const rows = db.wards.filter((w) => w.site_id === site && w.active).sort((a, b) => a.code.localeCompare(b.code)).map((w) => {
+      const bedIds = new Set(db.beds.filter((b) => b.ward_id === w.id).map((b) => b.id))
+      const stays = db.stays.filter((s) => bedIds.has(s.bed_id))
+      const patientDays = stays.reduce((n, s) => {
+        const a = Math.max(ms(s.started_at), from)
+        const b = Math.min(s.ended_at === null ? end : ms(s.ended_at), end)
+        return b > a ? n + (b - a) / 86_400_000 : n
+      }, 0)
+      const out = stays.filter((s) => s.end_reason === 'discharge' && ms(s.ended_at!) >= from && ms(s.ended_at!) < end)
+      const stay = out.reduce((n, s) => {
+        const first = Math.min(...db.stays.filter((x) => x.encounter_id === s.encounter_id).map((x) => ms(x.started_at)))
+        return n + (ms(s.ended_at!) - first) / 86_400_000
+      }, 0)
+      totalStay += stay
+      const beds = db.beds.filter((b) => b.ward_id === w.id && b.active).length
+      return {
+        ward_id: w.id, ward_code: w.code, ward_name: w.name, care_type: w.care_type, beds,
+        bed_days: beds * days, patient_days: patientDays, discharges: out.length,
+        occupancy: ratio(patientDays, beds * days, 3), bed_turnover: ratio(out.length, beds, 2), average_stay_days: ratio(stay, out.length, 1),
+      }
+    })
+    const sum = (k: 'beds' | 'bed_days' | 'patient_days' | 'discharges') => rows.reduce((n, x) => n + x[k], 0)
+    const site_ = {
+      ward_id: '', ward_code: '', ward_name: '', care_type: '', beds: sum('beds'), bed_days: r(sum('bed_days'), 1), patient_days: r(sum('patient_days'), 1),
+      discharges: sum('discharges'), occupancy: ratio(sum('patient_days'), sum('bed_days'), 3), bed_turnover: ratio(sum('discharges'), sum('beds'), 2),
+      average_stay_days: ratio(totalStay, sum('discharges'), 1),
+    }
+    return { status: 200, body: { from: fromDay, to: toDay, wards: rows.map((x) => ({ ...x, bed_days: r(x.bed_days, 1), patient_days: r(x.patient_days, 1) })), site: site_ } }
+  }
   return null
 }

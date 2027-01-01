@@ -12,7 +12,7 @@ Sistema de información hospitalaria (HIS) para clínicas y hospitales de Colomb
 
 ## Estado
 
-Fase 1 hecha: segundo factor obligatorio, roles por sede, relación de cuidado, acceso de emergencia que revisa auditoría, bitácora encadenada, pacientes con su aseguramiento, profesionales, agendas y citas con el informe de oportunidad, atenciones con número de ingreso y manilla, historia clínica con modelos por especialidad, órdenes CUPS, fórmula médica y el Resumen Digital de Atención (falta validarlo contra los perfiles de la IHCE). Fase 2 en curso: triage de urgencias con sala de espera y tiempos por categoría, y camas con mapa, traslados y censo diario; siguen las órdenes y notas de hospitalización. El plan completo está en [docs/roadmap.md](docs/roadmap.md).
+Fase 1 hecha: segundo factor obligatorio, roles por sede, relación de cuidado, acceso de emergencia que revisa auditoría, bitácora encadenada, pacientes con su aseguramiento, profesionales, agendas y citas con el informe de oportunidad, atenciones con número de ingreso y manilla, historia clínica con modelos por especialidad, órdenes CUPS, fórmula médica y el Resumen Digital de Atención (falta validarlo contra los perfiles de la IHCE). Fase 2 en curso: triage de urgencias con sala de espera y tiempos por categoría, y camas con mapa, traslados, censo diario e indicadores de ocupación, giro de cama y estancia promedio; siguen las órdenes y notas de hospitalización. El plan completo está en [docs/roadmap.md](docs/roadmap.md).
 
 ## Documentación
 

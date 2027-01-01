@@ -549,3 +549,118 @@ func (s *Service) Census(ctx context.Context, day string) ([]CensusRow, error) {
 	rows.Close()
 	return out, rows.Err()
 }
+
+// ---------- indicadores ----------
+
+// Indicators son los indicadores de uso de camas de una unidad en un periodo.
+type Indicators struct {
+	WardID      string   `json:"ward_id"`
+	WardCode    string   `json:"ward_code"`
+	WardName    string   `json:"ward_name"`
+	CareType    string   `json:"care_type"`
+	Beds        int      `json:"beds"`
+	BedDays     float64  `json:"bed_days"`
+	PatientDays float64  `json:"patient_days"`
+	Occupancy   *float64 `json:"occupancy"`
+	Discharges  int      `json:"discharges"`
+	Turnover    *float64 `json:"bed_turnover"`
+	AvgStayDays *float64 `json:"average_stay_days"`
+}
+
+// BedReport son las unidades y el total de la sede.
+type BedReport struct {
+	From  string       `json:"from"`
+	To    string       `json:"to"`
+	Wards []Indicators `json:"wards"`
+	Site  Indicators   `json:"site"`
+}
+
+func round(x float64, d int) float64 {
+	p := math.Pow(10, float64(d))
+	return math.Round(x*p) / p
+}
+
+func ratio(a, b float64, d int) *float64 {
+	if b <= 0 {
+		return nil
+	}
+	r := round(a/b, d)
+	return &r
+}
+
+// BedIndicators calcula, por unidad y para la sede, en días de Colombia con
+// `to` incluido (y hasta ahora si el periodo no ha terminado):
+//   - días cama disponibles: camas activas × días del periodo;
+//   - días paciente: el tiempo que las camas estuvieron ocupadas en el periodo;
+//   - porcentaje ocupacional: días paciente / días cama disponibles;
+//   - egresos y giro de cama: egresos / camas;
+//   - estancia promedio: días desde la primera cama hasta el egreso, de los
+//     egresos del periodo (el egreso cuenta en la unidad donde ocurrió).
+func (s *Service) BedIndicators(ctx context.Context, siteID, fromDay, toDay string) (BedReport, error) {
+	if !httpx.ValidUUID(siteID) {
+		return BedReport{}, bad("Falta la sede", "site_id")
+	}
+	from, err1 := time.ParseInLocation(time.DateOnly, fromDay, Bogota)
+	to, err2 := time.ParseInLocation(time.DateOnly, toDay, Bogota)
+	if err1 != nil || err2 != nil || to.Before(from) || to.Sub(from) > 366*24*time.Hour {
+		return BedReport{}, bad("Periodo inválido", "from y to en AAAA-MM-DD, hasta un año")
+	}
+	end := to.AddDate(0, 0, 1)
+	if now := s.now(); end.After(now) {
+		end = now
+	}
+	if !end.After(from) {
+		return BedReport{}, bad("Periodo futuro", "El periodo empieza después de hoy")
+	}
+	days := end.Sub(from).Hours() / 24
+	rows, err := s.db.Query(ctx, `WITH ov AS (
+			SELECT b.ward_id, sum(extract(epoch FROM (LEAST(COALESCE(st.ended_at, $3), $3) - GREATEST(st.started_at, $2)))) / 86400 AS days
+			FROM inpatient.stays st JOIN inpatient.beds b ON b.id = st.bed_id
+			WHERE st.site_id = $1 AND st.started_at < $3 AND (st.ended_at IS NULL OR st.ended_at > $2)
+			GROUP BY b.ward_id),
+		dis AS (
+			SELECT b.ward_id, count(*) AS n,
+				sum(extract(epoch FROM (st.ended_at - (SELECT min(f.started_at) FROM inpatient.stays f WHERE f.encounter_id = st.encounter_id)))) / 86400 AS stay
+			FROM inpatient.stays st JOIN inpatient.beds b ON b.id = st.bed_id
+			WHERE st.site_id = $1 AND st.end_reason = 'discharge' AND st.ended_at >= $2 AND st.ended_at < $3
+			GROUP BY b.ward_id)
+		SELECT w.id, w.code, w.name, w.care_type,
+			(SELECT count(*) FROM inpatient.beds x WHERE x.ward_id = w.id AND x.active),
+			COALESCE(ov.days, 0)::float8, COALESCE(dis.n, 0), COALESCE(dis.stay, 0)::float8
+		FROM inpatient.wards w LEFT JOIN ov ON ov.ward_id = w.id LEFT JOIN dis ON dis.ward_id = w.id
+		WHERE w.site_id = $1 AND w.active ORDER BY w.code`, siteID, from, end)
+	if err != nil {
+		return BedReport{}, err
+	}
+	out := BedReport{From: fromDay, To: toDay, Wards: []Indicators{}}
+	var totalStay float64
+	for rows.Next() {
+		var x Indicators
+		var stay float64
+		if err := rows.Scan(&x.WardID, &x.WardCode, &x.WardName, &x.CareType, &x.Beds, &x.PatientDays, &x.Discharges, &stay); err != nil {
+			rows.Close()
+			return BedReport{}, err
+		}
+		x.BedDays = float64(x.Beds) * days
+		totalStay += stay
+		out.Site.Beds += x.Beds
+		out.Site.BedDays += x.BedDays
+		out.Site.PatientDays += x.PatientDays
+		out.Site.Discharges += x.Discharges
+		x.Occupancy = ratio(x.PatientDays, x.BedDays, 3)
+		x.Turnover = ratio(float64(x.Discharges), float64(x.Beds), 2)
+		x.AvgStayDays = ratio(stay, float64(x.Discharges), 1)
+		x.BedDays, x.PatientDays = round(x.BedDays, 1), round(x.PatientDays, 1)
+		out.Wards = append(out.Wards, x)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return BedReport{}, err
+	}
+	t := &out.Site
+	t.Occupancy = ratio(t.PatientDays, t.BedDays, 3)
+	t.Turnover = ratio(float64(t.Discharges), float64(t.Beds), 2)
+	t.AvgStayDays = ratio(totalStay, float64(t.Discharges), 1)
+	t.BedDays, t.PatientDays = round(t.BedDays, 1), round(t.PatientDays, 1)
+	return out, nil
+}

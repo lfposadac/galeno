@@ -580,4 +580,10 @@ export const en: Record<string, string> = {
   "Ocupada": "Occupied",
   "En desinfección": "Being cleaned",
   "En mantenimiento": "Under maintenance",
+  "Indicadores de camas": "Bed indicators",
+  "Días cama": "Bed days",
+  "Días paciente": "Patient days",
+  "Giro de cama": "Bed turnover",
+  "Estancia promedio (días)": "Average length of stay (days)",
+  "Días cama: camas activas por días del periodo, hasta hoy si no ha terminado. Días paciente: tiempo que las camas estuvieron ocupadas. Ocupación: días paciente sobre días cama. Giro de cama: egresos por cama. Estancia promedio: de la primera cama al egreso, de los egresos del periodo, en la unidad donde egresaron.": "Bed days: active beds times the days in the period, up to today if it has not ended. Patient days: time the beds were occupied. Occupancy: patient days over bed days. Bed turnover: discharges per bed. Average length of stay: from the first bed to discharge, for the period's discharges, in the unit where they were discharged.",
 }

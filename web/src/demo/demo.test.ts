@@ -316,4 +316,20 @@ describe('la API de la demo de Galeno', () => {
     expect(floor.transfers_in).toBeGreaterThanOrEqual(1) // el traslado de la UCI de anoche puede caer hoy
     expect((await call('GET', `/v1/reports/census?date=${day}`, nurse)).status).toBe(403)
   })
+
+  it('indicadores de camas: solo gerencia, sin pacientes, con ocupación, giro y estancia', async () => {
+    const boss = await signIn('gerencia@clinica.example')
+    const day = (d: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date(Date.now() - d * 86_400_000))
+    type Row = { ward_code: string; beds: number; discharges: number; occupancy: number | null; average_stay_days: number | null }
+    const r = await call<{ wards: Row[]; site: Row }>('GET', `/v1/reports/bed-indicators?site_id=${boss.site}&from=${day(29)}&to=${day(0)}`, boss)
+    expect(r.status).toBe(200)
+    expect(r.data.wards.map((w) => w.ward_code)).toEqual(['HOSP-3', 'OBS-URG', 'UCI-A'])
+    expect(r.data.site.discharges).toBeGreaterThanOrEqual(4) // cuatro del seed y los egresos de otras pruebas
+    expect(r.data.site.occupancy).toBeGreaterThan(0)
+    expect(r.data.site.average_stay_days).toBeGreaterThan(1)
+    expect(JSON.stringify(r.data)).not.toMatch(/Rosa|Cárdenas/)
+    const adm = await signIn('admisiones@clinica.example')
+    expect((await call('GET', `/v1/reports/bed-indicators?site_id=${adm.site}&from=${day(29)}&to=${day(0)}`, adm)).status).toBe(403)
+    expect((await call('GET', `/v1/reports/bed-indicators?site_id=${boss.site}&from=${day(0)}&to=${day(3)}`, boss)).status).toBe(400)
+  })
 })

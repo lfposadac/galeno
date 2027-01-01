@@ -32,7 +32,8 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [x] Camas por unidad, tipo de cuidado y complejidad; estados (disponible, ocupada, en desinfección, en mantenimiento) y mapa visual (pendiente: mapear los tipos de cuidado a la capacidad instalada que se declara en el REPS)
 - [x] Censo diario, asignación y traslados con histórico; el egreso al cerrar la atención libera la cama (pendiente: cobro de la estancia, que llega con facturación)
 - [ ] Órdenes médicas, administración de medicamentos y notas de enfermería
-- [ ] Epicrisis y egreso; indicadores de ocupación, giro de cama y estancia promedio
+- [x] Indicadores de camas por unidad: porcentaje ocupacional, giro de cama y estancia promedio, para gerencia y sin datos de pacientes
+- [ ] Epicrisis y egreso
 - [ ] Accidentes de tránsito y eventos catastróficos: formularios de reclamación ante la ADRES y aseguradoras SOAT
 
 ## Fase 3: cirugía

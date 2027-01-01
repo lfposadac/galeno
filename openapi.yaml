@@ -1347,6 +1347,30 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
+  /v1/reports/bed-indicators:
+    get:
+      tags: [Camas]
+      summary: Indicadores de uso de camas por unidad y de la sede (reports.aggregate)
+      description: >-
+        Días de Colombia con `to` incluido, hasta ahora si el periodo no ha terminado. Días cama disponibles
+        (camas activas por días del periodo), días paciente (tiempo ocupado), porcentaje ocupacional (días
+        paciente / días cama), egresos, giro de cama (egresos / camas) y estancia promedio (de la primera cama
+        al egreso, de los egresos del periodo; cuenta en la unidad del egreso). Hasta un año.
+      operationId: bedIndicators
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: site_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: Indicadores
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BedReport" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /v1/reports/appointment-opportunity:
     get:
       tags: [Citas]
@@ -2533,6 +2557,29 @@ components:
         transfer_reason: { type: [string, "null"], description: Motivo, si llegó a esta cama por traslado }
         ended_at: { type: [string, "null"], format: date-time }
         end_reason: { type: [string, "null"], enum: [transfer, discharge, null] }
+    BedIndicators:
+      type: object
+      required: [ward_id, ward_code, ward_name, care_type, beds, bed_days, patient_days, occupancy, discharges, bed_turnover, average_stay_days]
+      properties:
+        ward_id: { type: string, description: Vacío en el total de la sede }
+        ward_code: { type: string }
+        ward_name: { type: string }
+        care_type: { type: string, description: Vacío en el total de la sede }
+        beds: { type: integer }
+        bed_days: { type: number }
+        patient_days: { type: number }
+        occupancy: { type: [number, "null"], description: De 0 a 1 }
+        discharges: { type: integer }
+        bed_turnover: { type: [number, "null"] }
+        average_stay_days: { type: [number, "null"] }
+    BedReport:
+      type: object
+      required: [from, to, wards, site]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        wards: { type: array, items: { $ref: "#/components/schemas/BedIndicators" } }
+        site: { $ref: "#/components/schemas/BedIndicators" }
     CensusRow:
       type: object
       required: [ward_id, ward_code, ward_name, care_type, beds, admissions, transfers_in, transfers_out, discharges, census, occupancy]

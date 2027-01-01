@@ -233,3 +233,66 @@ func TestBedsAreIsolatedBySite(t *testing.T) {
 	code, _ = as2("PUT", "/v1/encounters/"+out.(map[string]any)["id"].(string)+"/bed", map[string]any{"bed_id": bed})
 	assert.Equal(t, http.StatusBadRequest, code, "la cama es de otra sede")
 }
+
+func TestBedIndicators(t *testing.T) {
+	w := setup(t)
+	w.Staff("gerencia@clinica.example", access.Management)
+	bogota := time.FixedZone("COT", -5*3600)
+	// El caso dura dos días de Colombia: empieza temprano.
+	now := w.Clock.Now().In(bogota)
+	start := time.Date(now.Year(), now.Month(), now.Day()+1, 2, 0, 0, 0, bogota)
+	w.Clock.Advance(start.Sub(now))
+	relogin := func() {
+		w.adm, w.doctor = w.Login("admisiones@clinica.example"), w.Login("medica@clinica.example")
+	}
+	relogin()
+
+	ward := w.create(t, "/v1/wards", map[string]string{"code": "PISO-4", "name": "Piso 4", "care_type": "adult", "complexity": "medium"})
+	a := w.create(t, "/v1/beds", map[string]any{"ward_id": ward, "code": "401"})
+	b := w.create(t, "/v1/beds", map[string]any{"ward_id": ward, "code": "402"})
+	first := w.open(t, w.patient, "inpatient")
+	code, _ := w.req(t, "PUT", "/v1/encounters/"+first+"/bed", w.adm, map[string]any{"bed_id": a})
+	require.Equal(t, http.StatusOK, code)
+
+	// Un día en la 401, traslado a la 402 y egreso medio día después: 1,5 días de estancia.
+	w.Clock.Advance(24 * time.Hour)
+	relogin()
+	code, _ = w.req(t, "PUT", "/v1/encounters/"+first+"/bed", w.adm, map[string]any{"bed_id": b, "reason": "Cambio de habitación"})
+	require.Equal(t, http.StatusOK, code)
+	w.Clock.Advance(12 * time.Hour)
+	relogin()
+	code, _ = w.req(t, "POST", "/v1/encounters/"+first+"/close", w.doctor, nil)
+	require.Equal(t, http.StatusOK, code)
+
+	day := start.Format(time.DateOnly)
+	last := w.Clock.Now().In(bogota).Format(time.DateOnly)
+	boss := w.Login("gerencia@clinica.example")
+	path := "/v1/reports/bed-indicators?site_id=" + w.SiteID + "&from=" + day + "&to=" + last
+	code, out := w.Do(testkit.Request{Method: "GET", Path: path, Token: boss})
+	require.Equal(t, http.StatusOK, code, out)
+	report := out.(map[string]any)
+	site := report["site"].(map[string]any)
+	row := report["wards"].([]any)[0].(map[string]any)
+	assert.EqualValues(t, 2, row["beds"])
+	assert.EqualValues(t, 1.5, row["patient_days"], "1 día en la 401 y medio en la 402")
+	assert.EqualValues(t, 1, row["discharges"])
+	assert.EqualValues(t, 0.5, row["bed_turnover"])
+	assert.EqualValues(t, 1.5, row["average_stay_days"])
+	// Días cama: 2 camas × (2 h del primer día + 36 h) = 76 h, 3,2 días; ocupación 1,5 / 3,17.
+	// El reloj de las pruebas sigue corriendo unos segundos: de ahí el margen.
+	assert.EqualValues(t, 3.2, row["bed_days"])
+	assert.InDelta(t, 0.474, row["occupancy"], 0.002)
+	assert.Equal(t, row["occupancy"], site["occupancy"])
+
+	// Solo gerencia; periodo y sede válidos.
+	code, _ = w.Do(testkit.Request{Method: "GET", Path: path, Token: w.adm, Site: w.SiteID})
+	assert.Equal(t, http.StatusForbidden, code)
+	for _, bad := range []string{
+		"/v1/reports/bed-indicators?site_id=x&from=" + day + "&to=" + day,
+		"/v1/reports/bed-indicators?site_id=" + w.SiteID + "&from=" + last + "&to=" + day,
+		"/v1/reports/bed-indicators?site_id=" + w.SiteID + "&from=" + w.Clock.Now().AddDate(0, 0, 5).Format(time.DateOnly) + "&to=" + w.Clock.Now().AddDate(0, 0, 6).Format(time.DateOnly),
+	} {
+		code, _ = w.Do(testkit.Request{Method: "GET", Path: bad, Token: boss})
+		assert.Equal(t, http.StatusBadRequest, code, bad)
+	}
+}

@@ -37,6 +37,7 @@ func (m *Module) Routes() []httpx.Route {
 		{Method: "PUT", Path: "/v1/encounters/{id}/bed", Handler: g(admit, m.assign)},
 		{Method: "GET", Path: "/v1/encounters/{id}/stays", Handler: g(read, m.stays)},
 		{Method: "GET", Path: "/v1/reports/census", Handler: g(admit, m.census)},
+		{Method: "GET", Path: "/v1/reports/bed-indicators", Handler: g(access.ReportsAggregate, m.indicators)},
 	}
 }
 
@@ -102,5 +103,11 @@ func (m *Module) stays(w http.ResponseWriter, r *http.Request) {
 
 func (m *Module) census(w http.ResponseWriter, r *http.Request) {
 	out, err := m.svc.Census(r.Context(), r.URL.Query().Get("date"))
+	respond(m, w, r, http.StatusOK, out, err)
+}
+
+func (m *Module) indicators(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	out, err := m.svc.BedIndicators(r.Context(), q.Get("site_id"), q.Get("from"), q.Get("to"))
 	respond(m, w, r, http.StatusOK, out, err)
 }

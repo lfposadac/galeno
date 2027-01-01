@@ -818,6 +818,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/bed-indicators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Indicadores de uso de camas por unidad y de la sede (reports.aggregate)
+         * @description Días de Colombia con `to` incluido, hasta ahora si el periodo no ha terminado. Días cama disponibles (camas activas por días del periodo), días paciente (tiempo ocupado), porcentaje ocupacional (días paciente / días cama), egresos, giro de cama (egresos / camas) y estancia promedio (de la primera cama al egreso, de los egresos del periodo; cuenta en la unidad del egreso). Hasta un año.
+         */
+        get: operations["bedIndicators"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/appointment-opportunity": {
         parameters: {
             query?: never;
@@ -1829,6 +1849,30 @@ export interface components {
             ended_at: string | null;
             /** @enum {string|null} */
             end_reason: "transfer" | "discharge" | null;
+        };
+        BedIndicators: {
+            /** @description Vacío en el total de la sede */
+            ward_id: string;
+            ward_code: string;
+            ward_name: string;
+            /** @description Vacío en el total de la sede */
+            care_type: string;
+            beds: number;
+            bed_days: number;
+            patient_days: number;
+            /** @description De 0 a 1 */
+            occupancy: number | null;
+            discharges: number;
+            bed_turnover: number | null;
+            average_stay_days: number | null;
+        };
+        BedReport: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            wards: components["schemas"]["BedIndicators"][];
+            site: components["schemas"]["BedIndicators"];
         };
         CensusRow: {
             /** Format: uuid */
@@ -4080,6 +4124,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CensusRow"][];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    bedIndicators: {
+        parameters: {
+            query: {
+                site_id: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Indicadores */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BedReport"];
                 };
             };
             400: components["responses"]["Problem"];
