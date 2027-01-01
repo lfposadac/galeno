@@ -2088,6 +2088,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/lab/antibiotics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Antibióticos del antibiograma */
+        get: operations["labAntibiotics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/samples/{id}/hl7": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Orden de la muestra como ORM^O01 (HL7 v2.5.1) para el LIS */
+        get: operations["sampleOrderHL7"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lab/hl7": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recibe un resultado del LIS (ORU^R01)
+         * @description La muestra se busca por la accesión (OBR-3) en la sede y cada OBX-3 es un parámetro del examen.
+         *     Entra preliminar. Si ya hay resultado, solo se acepta como corrección (OBX-11 = C). Cultivos y
+         *     patología se reportan en la consola.
+         */
+        post: operations["receiveLabHL7"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/patients/{id}/lab-results": {
         parameters: {
             query?: never;
@@ -4134,7 +4190,12 @@ export interface components {
             cups_code: string;
             description: string;
             /** @enum {string} */
-            area: "hematology" | "chemistry" | "urinalysis" | "immunology" | "microbiology";
+            area: "hematology" | "chemistry" | "urinalysis" | "immunology" | "microbiology" | "pathology";
+            /**
+             * @description Plantilla del informe; parámetros, cultivo con aislamientos y antibiograma, o descripción de patología
+             * @enum {string}
+             */
+            report_kind: "values" | "culture" | "pathology";
             specimen: string;
             container: string;
             conditions: string | null;
@@ -4200,6 +4261,39 @@ export interface components {
             critical_notified_to: string | null;
             critical: boolean;
             values: components["schemas"]["LabValue"][];
+            isolates: components["schemas"]["LabIsolate"][];
+            narrative: components["schemas"]["LabNarrative"] | null;
+        };
+        LabIsolate: {
+            position: number;
+            organism: string;
+            count: string;
+            susceptibilities: {
+                antibiotic: string;
+                name: string;
+                mic: number | null;
+                /** @enum {string} */
+                interpretation: "S" | "I" | "R";
+            }[];
+        };
+        LabNarrative: {
+            macroscopic: string;
+            microscopic: string;
+            diagnosis: string;
+        };
+        Antibiotic: {
+            code: string;
+            name: string;
+            version: string;
+        };
+        HL7Input: {
+            /** @description ORU^R01 en HL7 v2.5.1 (ER7) */
+            message: string;
+        };
+        HL7Result: {
+            /** @description ACK para el LIS */
+            ack: string;
+            sample: components["schemas"]["LabSample"];
         };
         LabSample: {
             /** Format: uuid */
@@ -4256,6 +4350,17 @@ export interface components {
                 parameter: string;
                 value: string;
             }[];
+            isolates?: {
+                organism: string;
+                count: string;
+                susceptibilities?: {
+                    antibiotic: string;
+                    mic?: number | null;
+                    /** @enum {string} */
+                    interpretation: "S" | "I" | "R";
+                }[];
+            }[];
+            narrative?: components["schemas"]["LabNarrative"];
             comment?: string | null;
             correction_reason?: string | null;
         };
@@ -8940,6 +9045,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LabSample"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    labAntibiotics: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Antibiotic"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    sampleOrderHL7: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/hl7-v2": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    receiveLabHL7: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Sede en la que se actúa */
+                "X-Site-ID": components["parameters"]["SiteID"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HL7Input"];
+            };
+        };
+        responses: {
+            /** @description Resultado registrado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HL7Result"];
                 };
             };
             400: components["responses"]["Problem"];

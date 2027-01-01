@@ -746,4 +746,42 @@ describe('la API de la demo de Galeno', () => {
     expect(rep.data.rows.some((r) => r.cum === '19900001-01')).toBe(true)
     expect((await call('GET', `/v1/reports/sismed?year=${now.getFullYear() + 1}&quarter=1`, buyer)).status).toBe(400)
   })
+
+  it('laboratorio: antibiograma del cultivo, patología y resultados del LIS por HL7', async () => {
+    const lab = await signIn('laboratorio@clinica.example')
+    type W = { order_id: string; cups_code: string; sample: { id: string; accession: string } | null }
+    const list = (await call<W[]>('GET', '/v1/lab/worklist?all=true', lab)).data
+    type S = { id: string; accession: string; status: string; results: { version: number; isolates: { organism: string; susceptibilities: { name: string; interpretation: string }[] }[]; narrative: { diagnosis: string } | null; correction_reason: string | null }[] }
+    const culture = (await call<S>('GET', `/v1/samples/${list.find((w) => w.cups_code === '901235')!.sample!.id}`, lab)).data
+    expect(culture.results[0]!.isolates[0]!.organism).toBe('Escherichia coli')
+    expect(culture.results[0]!.isolates[0]!.susceptibilities.find((x) => x.name === 'Ciprofloxacina')!.interpretation).toBe('R')
+
+    const biopsy = list.find((w) => w.cups_code === '898101')!
+    const bs = await call<S>('POST', `/v1/orders/${biopsy.order_id}/samples`, { ...lab, body: {} })
+    expect(bs.status).toBe(201)
+    expect((await call('POST', `/v1/samples/${bs.data.id}/results`, { ...lab, body: { values: [] } })).status).toBe(400)
+    const rep = await call<S>('POST', `/v1/samples/${bs.data.id}/results`, { ...lab, body: { values: [],
+      narrative: { macroscopic: 'Fragmento de 0,5 cm', microscopic: 'Mucosa gástrica con inflamación crónica', diagnosis: 'Gastritis crónica leve' } } })
+    expect(rep.data.results[0]!.narrative!.diagnosis).toBe('Gastritis crónica leve')
+
+    const doctor = await signIn('medica@clinica.example')
+    const [enc] = (await call<{ id: string }[]>('GET', '/v1/encounters/mine', doctor)).data
+    const hemo = await call<{ id: string }>('POST', `/v1/encounters/${enc!.id}/orders`, { ...doctor, body: { cups_code: '902210', quantity: 1, priority: 'routine',
+      diagnosis_code: 'R51X', indication: 'Control del hemograma' } })
+    expect(hemo.status).toBe(201)
+    const hs = await call<S>('POST', `/v1/orders/${hemo.data.id}/samples`, { ...lab, body: {} })
+    expect(hs.status).toBe(201)
+    const orm = await demoFetch(new Request(base + '/v1/samples/' + hs.data.id + '/hl7', { headers: { Authorization: `Bearer ${lab.token!}`, 'X-Site-ID': lab.site! } }))
+    expect(orm.status, await orm.clone().text()).toBe(200)
+    expect(await orm.text()).toContain(`ORC|NW|${hemo.data.id}|${hs.data.accession}`)
+    const oru = (st: string, hgb: string) => `MSH|^~\\&|LIS||GALENO||20261231||ORU^R01|M${st}|P|2.5.1\rOBR|1||${hs.data.accession}|902210\r` +
+      `OBX|1|NM|HGB||${hgb}||||||${st}\rOBX|2|NM|HCT||40||||||${st}\rOBX|3|NM|WBC||7||||||${st}\rOBX|4|NM|PLT||250||||||${st}\r`
+    type H = { ack: string; sample: S }
+    const first = await call<H>('POST', '/v1/lab/hl7', { ...lab, body: { message: oru('F', '12') } })
+    expect(first.status).toBe(201)
+    expect(first.data.ack).toContain('MSA|AA|MF')
+    expect((await call('POST', '/v1/lab/hl7', { ...lab, body: { message: oru('F', '13') } })).status).toBe(409)
+    const fix = await call<H>('POST', '/v1/lab/hl7', { ...lab, body: { message: oru('C', '13') } })
+    expect(fix.data.sample.results[0]!.version).toBe(2)
+  })
 })

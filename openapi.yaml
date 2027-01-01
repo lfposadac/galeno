@@ -3100,6 +3100,69 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /v1/lab/antibiotics:
+    get:
+      tags: [Laboratorio]
+      summary: Antibióticos del antibiograma
+      operationId: labAntibiotics
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Antibiotic" } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /v1/samples/{id}/hl7:
+    get:
+      tags: [Laboratorio]
+      summary: Orden de la muestra como ORM^O01 (HL7 v2.5.1) para el LIS
+      operationId: sampleOrderHL7
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/hl7-v2:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /v1/lab/hl7:
+    post:
+      tags: [Laboratorio]
+      summary: Recibe un resultado del LIS (ORU^R01)
+      description: |
+        La muestra se busca por la accesión (OBR-3) en la sede y cada OBX-3 es un parámetro del examen.
+        Entra preliminar. Si ya hay resultado, solo se acepta como corrección (OBX-11 = C). Cultivos y
+        patología se reportan en la consola.
+      operationId: receiveLabHL7
+      security: [{ bearer: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SiteID" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HL7Input" }
+      responses:
+        "201":
+          description: Resultado registrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HL7Result" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /v1/patients/{id}/lab-results:
     get:
       tags: [Laboratorio]
@@ -5321,11 +5384,15 @@ components:
         range: { $ref: "#/components/schemas/LabRange" }
     LabTest:
       type: object
-      required: [cups_code, description, area, specimen, container, conditions, notifiable, consent_required, version, parameters]
+      required: [cups_code, description, area, specimen, container, conditions, notifiable, consent_required, version, report_kind, parameters]
       properties:
         cups_code: { type: string }
         description: { type: string }
-        area: { type: string, enum: [hematology, chemistry, urinalysis, immunology, microbiology] }
+        area: { type: string, enum: [hematology, chemistry, urinalysis, immunology, microbiology, pathology] }
+        report_kind:
+          type: string
+          enum: [values, culture, pathology]
+          description: Plantilla del informe; parámetros, cultivo con aislamientos y antibiograma, o descripción de patología
         specimen: { type: string }
         container: { type: string }
         conditions: { type: [string, "null"] }
@@ -5374,7 +5441,7 @@ components:
         range_version: { type: [string, "null"] }
     LabResult:
       type: object
-      required: [id, version, entered_by, entered_at, comment, correction_reason, validated_by, validated_at, critical_notified_to, critical, values]
+      required: [id, version, entered_by, entered_at, comment, correction_reason, validated_by, validated_at, critical_notified_to, critical, values, isolates, narrative]
       properties:
         id: { type: string, format: uuid }
         version: { type: integer }
@@ -5387,6 +5454,55 @@ components:
         critical_notified_to: { type: [string, "null"] }
         critical: { type: boolean }
         values: { type: array, items: { $ref: "#/components/schemas/LabValue" } }
+        isolates: { type: array, items: { $ref: "#/components/schemas/LabIsolate" } }
+        narrative:
+          oneOf:
+            - { $ref: "#/components/schemas/LabNarrative" }
+            - { type: "null" }
+    LabIsolate:
+      type: object
+      required: [position, organism, count, susceptibilities]
+      properties:
+        position: { type: integer }
+        organism: { type: string }
+        count: { type: string }
+        susceptibilities:
+          type: array
+          items:
+            type: object
+            required: [antibiotic, name, mic, interpretation]
+            properties:
+              antibiotic: { type: string }
+              name: { type: string }
+              mic: { type: [number, "null"] }
+              interpretation: { type: string, enum: [S, I, R] }
+    LabNarrative:
+      type: object
+      additionalProperties: false
+      required: [macroscopic, microscopic, diagnosis]
+      properties:
+        macroscopic: { type: string, maxLength: 4000 }
+        microscopic: { type: string, maxLength: 4000 }
+        diagnosis: { type: string, maxLength: 4000 }
+    Antibiotic:
+      type: object
+      required: [code, name, version]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        version: { type: string }
+    HL7Input:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message: { type: string, description: "ORU^R01 en HL7 v2.5.1 (ER7)" }
+    HL7Result:
+      type: object
+      required: [ack, sample]
+      properties:
+        ack: { type: string, description: ACK para el LIS }
+        sample: { $ref: "#/components/schemas/LabSample" }
     LabSample:
       type: object
       required: [id, order_id, encounter_id, patient_id, patient_name, patient_document, patient_sex, patient_age_days, accession, status, consent_by, collected_by, collected_at, rejected_reason, rejected_at, priority, ordered_by, indication, test, results]
@@ -5448,6 +5564,27 @@ components:
             properties:
               parameter: { type: string }
               value: { type: string, maxLength: 200 }
+        isolates:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            additionalProperties: false
+            required: [organism, count]
+            properties:
+              organism: { type: string, maxLength: 120 }
+              count: { type: string, maxLength: 40 }
+              susceptibilities:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [antibiotic, interpretation]
+                  properties:
+                    antibiotic: { type: string }
+                    mic: { type: [number, "null"] }
+                    interpretation: { type: string, enum: [S, I, R] }
+        narrative: { $ref: "#/components/schemas/LabNarrative" }
         comment: { type: [string, "null"], maxLength: 1000 }
         correction_reason: { type: [string, "null"], maxLength: 500 }
     ValidateInput:

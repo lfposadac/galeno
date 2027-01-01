@@ -37,6 +37,9 @@ func (m *Module) Routes() []httpx.Route {
 		{Method: "POST", Path: "/v1/samples/{id}/results", Handler: g(lab, withBody(m, http.StatusCreated, m.enter))},
 		{Method: "POST", Path: "/v1/samples/{id}/validate", Handler: g(lab, withBody(m, http.StatusOK, m.validate))},
 		{Method: "GET", Path: "/v1/patients/{id}/lab-results", Handler: g(access.ClinicalRead, withID(m, m.patientResults))},
+		{Method: "GET", Path: "/v1/lab/antibiotics", Handler: g(lab, m.antibiotics)},
+		{Method: "GET", Path: "/v1/samples/{id}/hl7", Handler: g(lab, m.orderMessage)},
+		{Method: "POST", Path: "/v1/lab/hl7", Handler: g(lab, m.receiveHL7)},
 	}
 }
 
@@ -110,4 +113,33 @@ func (m *Module) validate(r *http.Request, id string, in ValidateInput) (Sample,
 
 func (m *Module) patientResults(r *http.Request, id string) ([]Report, error) {
 	return m.svc.PatientResults(r.Context(), id)
+}
+
+func (m *Module) antibiotics(w http.ResponseWriter, r *http.Request) {
+	out, err := m.svc.Antibiotics(r.Context())
+	reply(m, w, r, http.StatusOK, out, err)
+}
+
+func (m *Module) orderMessage(w http.ResponseWriter, r *http.Request) {
+	id, err := httpx.PathID(r, "id")
+	var out string
+	if err == nil {
+		out, err = m.svc.OrderMessage(r.Context(), id)
+	}
+	if err != nil {
+		httpx.Fail(w, r, m.log, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/hl7-v2; charset=utf-8")
+	_, _ = w.Write([]byte(out))
+}
+
+func (m *Module) receiveHL7(w http.ResponseWriter, r *http.Request) {
+	var in HL7Input
+	err := httpx.Decode(r, &in)
+	var out HL7Result
+	if err == nil {
+		out, err = m.svc.ReceiveResult(r.Context(), in)
+	}
+	reply(m, w, r, http.StatusCreated, out, err)
 }

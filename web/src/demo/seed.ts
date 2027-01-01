@@ -527,6 +527,19 @@ export function seed(db: Store, api: DemoApi) {
     validated_by: null, validated_at: null, critical_notified_to: null,
     values: [{ parameter: 'CREA', numeric_value: 1.9, text_value: null, unit: 'mg/dL', low: 0.7, high: 1.3, flag: 'H', range_version: 'muestra' }] })
   labOrder(consulta, rosa, '906249', 'routine', 1, 'Tamización ofrecida en la consulta; acepta tras la asesoría')
+  // Urocultivo de Gloria con E. coli y antibiograma (preliminar) y biopsia por reportar.
+  const cultureOrder = labOrder(hospGloria, gloria, '901235', 'routine', 50, 'Disuria y fiebre: infección urinaria')
+  const sampleGloria = { id: db.id(), order_id: cultureOrder.id, patient_id: gloria.id, encounter_id: hospGloria.id, site_id: centro.id, cups_code: '901235',
+    accession: `L${labDay(48)}-0003`, specimen: 'Orina', container: 'Frasco estéril', consent_by: null, collected_by: natalia.id,
+    collected_at: ago(48), status: 'preliminary' as const, rejected_reason: null, rejected_at: null }
+  db.samples.push(sampleGloria)
+  db.labResults.push({ id: db.id(), sample_id: sampleGloria.id, version: 1, entered_by: natalia.id, entered_at: ago(2), comment: null, correction_reason: null,
+    validated_by: null, validated_at: null, critical_notified_to: null,
+    values: [{ parameter: 'GROWTH', numeric_value: null, text_value: 'Crecimiento', unit: null, low: null, high: null, flag: null, range_version: null }],
+    isolates: [{ position: 1, organism: 'Escherichia coli', count: '>100.000 UFC/mL', susceptibilities: [
+      { antibiotic: 'AMP', mic: 32, interpretation: 'R' }, { antibiotic: 'CIP', mic: 4, interpretation: 'R' }, { antibiotic: 'CRO', mic: 1, interpretation: 'S' },
+      { antibiotic: 'NIT', mic: 16, interpretation: 'S' }, { antibiotic: 'SXT', mic: null, interpretation: 'R' }] }], narrative: null })
+  labOrder(hospEsteban, esteban, '898101', 'routine', 30, 'Lesión gástrica en la endoscopia')
   // Imágenes: TAC de cráneo urgente de Julián por realizar, radiografía de tórax
   // de Esteban realizada sin informe y ecografía de Gloria informada.
   labOrder(urgencias, julian, '879111', 'urgent', 2, 'Trauma craneoencefálico leve con cefalea persistente')

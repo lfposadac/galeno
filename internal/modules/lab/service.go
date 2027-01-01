@@ -153,7 +153,9 @@ type Test struct {
 	Notifiable      bool        `json:"notifiable"`
 	ConsentRequired bool        `json:"consent_required"`
 	Version         string      `json:"version"`
-	Parameters      []Parameter `json:"parameters"`
+	// values, culture o pathology: qué plantilla de informe usa.
+	ReportKind string      `json:"report_kind"`
+	Parameters []Parameter `json:"parameters"`
 }
 
 type querier interface {
@@ -162,7 +164,7 @@ type querier interface {
 
 func tests(ctx context.Context, q querier, codes []string) (map[string]*Test, []string, error) {
 	rows, err := q.Query(ctx, `SELECT t.cups_code, c.description, t.area, t.specimen, t.container, t.conditions, t.notifiable,
-			t.consent_required, t.version
+			t.consent_required, t.version, t.report_kind
 		FROM reference.lab_tests t JOIN reference.cups c ON c.code = t.cups_code
 		WHERE $1::text[] IS NULL OR t.cups_code = ANY($1::text[]) ORDER BY t.area, c.description`, codes)
 	if err != nil {
@@ -171,7 +173,7 @@ func tests(ctx context.Context, q querier, codes []string) (map[string]*Test, []
 	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Test, error) {
 		var t Test
 		err := r.Scan(&t.CUPSCode, &t.Description, &t.Area, &t.Specimen, &t.Container, &t.Conditions, &t.Notifiable,
-			&t.ConsentRequired, &t.Version)
+			&t.ConsentRequired, &t.Version, &t.ReportKind)
 		t.Parameters = []Parameter{}
 		return t, err
 	})
@@ -529,6 +531,8 @@ type Result struct {
 	CriticalNotifiedTo *string    `json:"critical_notified_to"`
 	Critical           bool       `json:"critical"`
 	Values             []Value    `json:"values"`
+	Isolates           []Isolate  `json:"isolates"`
+	Narrative          *Narrative `json:"narrative"`
 }
 
 // Sample es una muestra con su examen, el paciente y sus resultados.
@@ -626,6 +630,7 @@ func results(ctx context.Context, q querier, t *Test, sampleIDs []string) ([]Res
 		err := r.Scan(&x.ID, &x.Version, &x.EnteredBy, &x.EnteredAt, &x.Comment, &x.CorrectionReason, &x.ValidatedBy,
 			&x.ValidatedAt, &x.CriticalNotifiedTo)
 		x.Values = []Value{}
+		x.Isolates = []Isolate{}
 		return x, err
 	})
 	if err != nil || len(list) == 0 {
@@ -663,6 +668,13 @@ func results(ctx context.Context, q querier, t *Test, sampleIDs []string) ([]Res
 			r.Critical = true
 		}
 	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := loadReports(ctx, q, by, ids); err != nil {
+		return nil, err
+	}
 	for i := range list {
 		sort.SliceStable(list[i].Values, func(a, b int) bool {
 			return position[list[i].Values[a].Parameter] < position[list[i].Values[b].Parameter]
@@ -679,9 +691,11 @@ type ValueInput struct {
 }
 
 type ResultInput struct {
-	Values           []ValueInput `json:"values"`
-	Comment          *string      `json:"comment"`
-	CorrectionReason *string      `json:"correction_reason"`
+	Values           []ValueInput   `json:"values"`
+	Isolates         []IsolateInput `json:"isolates"`
+	Narrative        *Narrative     `json:"narrative"`
+	Comment          *string        `json:"comment"`
+	CorrectionReason *string        `json:"correction_reason"`
 }
 
 // Enter registra el resultado de una muestra (versión preliminar). Si ya hay
@@ -775,6 +789,9 @@ func (s *Service) Enter(ctx context.Context, id string, in ResultInput) (Sample,
 		}
 		for k := range given {
 			return bad("Parámetro desconocido", k)
+		}
+		if err := enterReport(ctx, tx, resultID, smp.Test, in.Values, in); err != nil {
+			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE lab.samples SET status = 'preliminary' WHERE id = $1`, id); err != nil {
 			return err

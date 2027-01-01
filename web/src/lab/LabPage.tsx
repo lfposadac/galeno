@@ -27,6 +27,7 @@ export function LabPage() {
         <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
         {t('Incluir los ya validados')}
       </label>
+      <ReceiveHL7 />
       <ErrorBox error={list.error} />
       {list.isPending ? <Loading /> : rows.length === 0 ? <Empty>{t('No hay órdenes de laboratorio pendientes en esta sede.')}</Empty> : (
         <div className="table-scroll">
@@ -64,6 +65,31 @@ export function LabPage() {
         </div>
       )}
     </section>
+  )
+}
+
+/** Pegar un ORU^R01 del LIS: el resultado entra preliminar en su muestra. */
+function ReceiveHL7() {
+  const client = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const [message, setMessage] = useState('')
+  const receive = useMutation({
+    mutationFn: async () => unwrap(await api.POST('/v1/lab/hl7', { params: { header: siteHeader() }, body: { message } })),
+    onSuccess: () => { setMessage(''); void client.invalidateQueries({ queryKey: ['lab-worklist'] }) },
+  })
+  if (!open) return <button type="button" className="link" onClick={() => setOpen(true)}>{t('Recibir un resultado del LIS (HL7)')}</button>
+  return (
+    <form className="panel" onSubmit={(e) => { e.preventDefault(); receive.mutate() }}>
+      <Field label={t('Mensaje ORU^R01')} hint={t('La muestra se busca por la accesión (OBR-3); el resultado entra preliminar y lo valida bacteriología.')}>
+        <textarea className="mono" required rows={6} value={message} onChange={(e) => setMessage(e.target.value)} />
+      </Field>
+      <div className="actions">
+        <button type="submit" className="primary" disabled={receive.isPending}>{t('Recibir')}</button>
+        <button type="button" onClick={() => setOpen(false)}>{t('Cerrar')}</button>
+      </div>
+      <ErrorBox error={receive.error} />
+      {receive.data && <p role="status">{t('Resultado recibido para {a}: {p}', { a: receive.data.sample.accession, p: receive.data.sample.patient_name })}</p>}
+    </form>
   )
 }
 
@@ -133,6 +159,9 @@ function SampleWork({ s, onChange }: { s: Sample; onChange: (s: Sample) => void 
   const [editing, setEditing] = useState(!last)
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries((last?.values ?? []).map((v) => [v.parameter, v.numeric_value != null ? String(v.numeric_value).replace('.', ',') : v.text_value ?? ''])))
+  const [isolates, setIsolates] = useState<IsolateDraft[]>(() => (last?.isolates ?? []).map((i) => ({ organism: i.organism, count: i.count,
+    susceptibilities: i.susceptibilities.map((x) => ({ antibiotic: x.antibiotic, interpretation: x.interpretation, mic: x.mic == null ? '' : String(x.mic) })) })))
+  const [narrative, setNarrative] = useState(() => last?.narrative ?? { macroscopic: '', microscopic: '', diagnosis: '' })
   const [comment, setComment] = useState('')
   const [reason, setReason] = useState('')
   const [notified, setNotified] = useState('')
@@ -146,7 +175,11 @@ function SampleWork({ s, onChange }: { s: Sample; onChange: (s: Sample) => void 
     mutationFn: async () => unwrap(await api.POST('/v1/samples/{id}/results', {
       params: { header: siteHeader(), path: { id: s.id } },
       body: { values: s.test.parameters.map((p) => ({ parameter: p.code, value: values[p.code] ?? '' })), comment: comment.trim() || null,
-        correction_reason: last ? reason : null },
+        correction_reason: last ? reason : null,
+        ...(s.test.report_kind === 'culture' && values.GROWTH === 'Crecimiento' ? { isolates: isolates.map((i) => ({ organism: i.organism, count: i.count,
+          susceptibilities: i.susceptibilities.map((x) => ({ antibiotic: x.antibiotic, interpretation: x.interpretation as 'S' | 'I' | 'R',
+            mic: x.mic.trim() ? Number(x.mic.replace(',', '.')) : null })) })) } : {}),
+        ...(s.test.report_kind === 'pathology' ? { narrative } : {}) },
     })),
     onSuccess: done,
   })
@@ -165,7 +198,7 @@ function SampleWork({ s, onChange }: { s: Sample; onChange: (s: Sample) => void 
       {editing ? (
         <form className="panel" onSubmit={(e) => { e.preventDefault(); enter.mutate() }}>
           <h2 className="flat">{last ? t('Corregir el resultado') : t('Reportar el resultado')}</h2>
-          <div className="table-scroll">
+          {s.test.parameters.length > 0 && <div className="table-scroll">
             <table className="stock">
               <thead><tr><th scope="col">{t('Parámetro')}</th><th scope="col">{t('Valor')}</th><th scope="col">{t('Referencia')}</th></tr></thead>
               <tbody>
@@ -188,7 +221,15 @@ function SampleWork({ s, onChange }: { s: Sample; onChange: (s: Sample) => void 
                 ))}
               </tbody>
             </table>
-          </div>
+          </div>}
+          {s.test.report_kind === 'culture' && values.GROWTH === 'Crecimiento' && <CultureEditor isolates={isolates} onChange={setIsolates} />}
+          {s.test.report_kind === 'pathology' && (
+            <>
+              <Field label={t('Descripción macroscópica')}><textarea required minLength={3} maxLength={4000} rows={3} value={narrative.macroscopic} onChange={(e) => setNarrative({ ...narrative, macroscopic: e.target.value })} /></Field>
+              <Field label={t('Descripción microscópica')}><textarea required minLength={3} maxLength={4000} rows={4} value={narrative.microscopic} onChange={(e) => setNarrative({ ...narrative, microscopic: e.target.value })} /></Field>
+              <Field label={t('Diagnóstico')}><textarea required minLength={3} maxLength={4000} rows={2} value={narrative.diagnosis} onChange={(e) => setNarrative({ ...narrative, diagnosis: e.target.value })} /></Field>
+            </>
+          )}
           <Field label={t('Comentario (opcional)')}><textarea rows={2} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} /></Field>
           {last && (
             <Field label={t('Por qué se corrige')}>
@@ -206,6 +247,7 @@ function SampleWork({ s, onChange }: { s: Sample; onChange: (s: Sample) => void 
           <button type="button" onClick={() => setEditing(true)}>{t('Corregir el resultado')}</button>
         </div>
       )}
+      {s.status !== 'rejected' && s.test.report_kind === 'values' && <OrderHL7 id={s.id} />}
 
       {s.status === 'received' && (
         rejecting ? (
@@ -251,6 +293,44 @@ function SampleWork({ s, onChange }: { s: Sample; onChange: (s: Sample) => void 
 
 export function ResultTable({ r }: { r: Schemas['LabResult'] }) {
   return (
+    <>
+      {r.values.length > 0 && <ValuesTable r={r} />}
+      {r.isolates.map((i) => (
+        <div key={i.position} className="isolate">
+          <p><strong>{i.organism}</strong> · {i.count}</p>
+          {i.susceptibilities.length > 0 && (
+            <div className="table-scroll">
+              <table className="stock">
+                <thead><tr><th scope="col">{t('Antibiótico')}</th><th scope="col">{t('CIM')}</th><th scope="col">{t('Interpretación')}</th></tr></thead>
+                <tbody>
+                  {i.susceptibilities.map((x) => (
+                    <tr key={x.antibiotic}>
+                      <th scope="row">{x.name}</th>
+                      <td className="num">{x.mic ?? '—'}</td>
+                      <td>{interpLabel(x.interpretation)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ))}
+      {r.narrative && (
+        <dl className="facts">
+          <dt>{t('Macroscopía')}</dt><dd className="prose">{r.narrative.macroscopic}</dd>
+          <dt>{t('Microscopía')}</dt><dd className="prose">{r.narrative.microscopic}</dd>
+          <dt>{t('Diagnóstico')}</dt><dd className="prose"><strong>{r.narrative.diagnosis}</strong></dd>
+        </dl>
+      )}
+    </>
+  )
+}
+
+const interpLabel = (x: string) => ({ S: t('Sensible'), I: t('Intermedio'), R: t('Resistente') })[x] ?? x
+
+function ValuesTable({ r }: { r: Schemas['LabResult'] }) {
+  return (
     <div className="table-scroll">
       <table className="stock lab-values">
         <thead><tr><th scope="col">{t('Parámetro')}</th><th scope="col">{t('Resultado')}</th><th scope="col">{t('Referencia')}</th></tr></thead>
@@ -264,6 +344,76 @@ export function ResultTable({ r }: { r: Schemas['LabResult'] }) {
           ))}
         </tbody>
       </table>
+    </div>
+  )
+}
+
+interface IsolateDraft { organism: string; count: string; susceptibilities: { antibiotic: string; interpretation: string; mic: string }[] }
+
+/** Aislamientos del cultivo con su antibiograma. */
+function CultureEditor({ isolates, onChange }: { isolates: IsolateDraft[]; onChange: (x: IsolateDraft[]) => void }) {
+  const abx = useQuery({ queryKey: ['antibiotics'], queryFn: async () => unwrap(await api.GET('/v1/lab/antibiotics', { params: { header: siteHeader() } })) })
+  const set = (i: number, x: Partial<IsolateDraft>) => onChange(isolates.map((y, j) => (j === i ? { ...y, ...x } : y)))
+  return (
+    <fieldset className="panel">
+      <legend>{t('Microorganismos aislados')}</legend>
+      {isolates.map((iso, i) => (
+        <div key={i} className="isolate">
+          <div className="row">
+            <Field label={t('Microorganismo')}><input required minLength={3} maxLength={120} value={iso.organism} onChange={(e) => set(i, { organism: e.target.value })} /></Field>
+            <Field label={t('Recuento')} hint={t('Por ejemplo, >100.000 UFC/mL')}><input required maxLength={40} value={iso.count} onChange={(e) => set(i, { count: e.target.value })} /></Field>
+            <button type="button" className="link" onClick={() => onChange(isolates.filter((_, j) => j !== i))}>{t('Quitar')}</button>
+          </div>
+          <div className="table-scroll">
+            <table className="stock">
+              <thead><tr><th scope="col">{t('Antibiótico')}</th><th scope="col">{t('CIM (opcional)')}</th><th scope="col">{t('Interpretación')}</th></tr></thead>
+              <tbody>
+                {(abx.data ?? []).map((a) => {
+                  const cur = iso.susceptibilities.find((x) => x.antibiotic === a.code)
+                  const put = (x: { interpretation?: string; mic?: string }) => {
+                    const next = { antibiotic: a.code, interpretation: cur?.interpretation ?? '', mic: cur?.mic ?? '', ...x }
+                    set(i, { susceptibilities: [...iso.susceptibilities.filter((y) => y.antibiotic !== a.code), ...(next.interpretation ? [next] : [])] })
+                  }
+                  return (
+                    <tr key={a.code}>
+                      <th scope="row">{a.name}</th>
+                      <td><input className="qty" inputMode="decimal" aria-label={t('CIM de {a}', { a: a.name })} disabled={!cur} value={cur?.mic ?? ''} onChange={(e) => put({ mic: e.target.value })} /></td>
+                      <td>
+                        <select aria-label={t('Interpretación de {a}', { a: a.name })} value={cur?.interpretation ?? ''} onChange={(e) => put({ interpretation: e.target.value })}>
+                          <option value="">{t('No probado')}</option>
+                          <option value="S">{t('Sensible')}</option>
+                          <option value="I">{t('Intermedio')}</option>
+                          <option value="R">{t('Resistente')}</option>
+                        </select>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ))}
+      {isolates.length < 5 && <button type="button" onClick={() => onChange([...isolates, { organism: '', count: '', susceptibilities: [] }])}>{t('Agregar microorganismo')}</button>}
+    </fieldset>
+  )
+}
+
+/** La orden de la muestra como ORM^O01 para el LIS. */
+function OrderHL7({ id }: { id: string }) {
+  const [show, setShow] = useState(false)
+  const msg = useQuery({
+    queryKey: ['sample-hl7', id], enabled: show,
+    queryFn: async () => {
+      const r = await api.GET('/v1/samples/{id}/hl7', { params: { header: siteHeader(), path: { id } }, parseAs: 'text' })
+      return unwrap(r) as string
+    },
+  })
+  if (!show) return <button type="button" className="link" onClick={() => setShow(true)}>{t('Ver la orden en HL7 para el LIS')}</button>
+  return (
+    <div className="panel">
+      <ErrorBox error={msg.error} />
+      {msg.data && <pre className="mono hl7">{msg.data.replace(/\r/g, '\n')}</pre>}
     </div>
   )
 }

@@ -49,7 +49,7 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 - [x] Catálogo de exámenes por área, con notificación obligatoria y consentimiento cuando aplique
 - [x] Tipo de muestra, tubo y condiciones de toma; número de accesión y rechazo con motivo (pendiente: técnicas por examen)
 - [x] Resultados con parámetros, valores de referencia y críticos por edad y sexo, versiones con motivo y validación; aviso de críticos
-- [ ] Plantillas de descripción (microbiología, patología) e interfaz HL7 v2 con el LIS
+- [x] Plantillas de informe de cultivo (aislamientos con recuento y antibiograma S/I/R con CIM) y de patología (macroscopía, microscopía y diagnóstico); interfaz HL7 v2.5.1 con el LIS: la orden sale como ORM^O01 y el resultado entra como ORU^R01, preliminar y por validar (pendiente: conexión MLLP)
 - [x] Imágenes diagnósticas: lista del tecnólogo con accesión, StudyInstanceUID y dosis, lista de lectura, informe firmado con versiones y enlace al visor DICOMweb del PACS (`VIEWER_URL`)
 - [x] Bodegas, lotes, vencimientos, mínimos y máximos; kárdex con costo promedio ponderado
 - [x] Dispensación por lote leído del empaque o el que vence antes, entregas parciales y pendientes a 48 horas, devoluciones, medicamentos de control especial con libro de control

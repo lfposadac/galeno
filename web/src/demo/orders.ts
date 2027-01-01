@@ -14,6 +14,8 @@ export const CUPS: [string, string][] = [
   ['895100', 'Electrocardiograma de ritmo o de superficie'],
   // De las migraciones 0025 y 0026 (laboratorio e imágenes).
   ['906249', 'Virus de inmunodeficiencia humana 1 y 2, anticuerpos'],
+  ['901235', 'Urocultivo con recuento de colonias y antibiograma'],
+  ['898101', 'Estudio de patología quirúrgica en biopsia'],
   ['879111', 'Tomografía computada de cráneo simple'],
   ['881302', 'Ecografía de abdomen total'],
   // Procedimientos quirúrgicos de muestra (migración 0021).

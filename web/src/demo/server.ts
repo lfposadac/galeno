@@ -840,7 +840,7 @@ export class DemoApi {
       },
       error: (status, title, detail) => new HttpError(status, title, detail),
     })
-    if (lb) return json(lb.status, lb.body)
+    if (lb) return lb.text !== undefined ? new Response(lb.text, { status: lb.status, headers: { 'Content-Type': 'application/hl7-v2; charset=utf-8' } }) : json(lb.status, lb.body)
 
     // Imágenes diagnósticas
     const im = await imaging({
