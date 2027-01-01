@@ -59,9 +59,9 @@ Cada fase se entrega en PRs pequeños, cada uno con sus pruebas y su documentaci
 
 ## Fase 5: contratación, facturación y cartera
 
-- [ ] Contratos por pagador con vigencia, topes y alertas
-- [ ] Manuales tarifarios (ISS, SOAT y propios) con ajustes por contrato
-- [ ] Modalidades de pago: por evento, capitación, pago global prospectivo y paquetes
+- [x] Contratos por pagador con vigencia, tope y alertas de vencimiento (la alerta de ejecución del tope se calcula cuando haya facturación)
+- [x] Manuales tarifarios con vigencia y ajuste por contrato, y precios propios por servicio (los valores cargados son de muestra)
+- [x] Modalidades de pago: por evento, capitación (población y valor por persona al mes), pago global prospectivo y paquetes
 - [ ] Liquidación quirúrgica por grupos y por puntos
 - [ ] Cargue en línea de servicios e insumos desde cada servicio; prefactura, factura parcial y global
 - [ ] Cuotas moderadoras, copagos y distribución de la cuenta entre pagadores (SOAT, ADRES, EPS)

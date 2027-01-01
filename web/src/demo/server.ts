@@ -14,6 +14,7 @@ import { imaging, type DemoImagingReport, type DemoStudy } from './imaging'
 import { lab, type DemoResult, type DemoSample } from './lab'
 import { supplies, type DemoKit, type DemoSupply } from './supplies'
 import { traceability } from './traceability'
+import { contracts, type DemoContract } from './contracts'
 import { purchasing, type DemoPO, type DemoPOReceipt, type DemoSupplier, type DemoSupplierInvoice } from './purchasing'
 import { pharmacy, type DemoDispensation, type DemoDispLine, type DemoReturn } from './pharmacy'
 import { inventory, StockError, type DemoItem, type DemoLot, type DemoMovement, type DemoWarehouse } from './inventory'
@@ -266,6 +267,7 @@ export class Store {
   pharmacyReturns: DemoReturn[] = []
   kits: DemoKit[] = []
   suppliers: DemoSupplier[] = []
+  contracts: DemoContract[] = []
   purchaseOrders: DemoPO[] = []
   poReceipts: DemoPOReceipt[] = []
   supplierInvoices: DemoSupplierInvoice[] = []
@@ -791,6 +793,18 @@ export class DemoApi {
         name: (id) => this.name(id),
       })
       if (pu) return json(pu.status, pu.body)
+      const ct = await contracts({
+        db, me: me.id, is, at, q, body,
+        need: (perm) => this.need(p, perm),
+        record: (action, type, id) => this.record(p, action, type, id, null),
+        name: (id) => this.name(id),
+        cups: (code) => {
+          const x = CUPS.find(([k]) => k === code)
+          return x && { description: x[1] }
+        },
+        error: (status, title, detail) => new HttpError(status, title, detail),
+      })
+      if (ct) return json(ct.status, ct.body)
       const tr = await traceability({
         db, site: p.site, is, q, body,
         need: (perm) => this.need(p, perm),

@@ -88,6 +88,18 @@ export function seed(db: Store, api: DemoApi) {
   }
   const andina = payer('EPSX01', 'EPS Andina (ficticia)', 'eps')
   const caribe = payer('EPSX02', 'EPS Caribe (ficticia)', 'eps')
+  // Contratos: por evento con Andina (SOAT de muestra menos 8 %, vence en 25
+  // días) y capitación con Caribe.
+  const dayOff = (d: number) => new Date(Date.now() + d * 86400_000).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
+  db.contracts.push({ id: db.id(), payer_id: andina.id, number: 'AND-2026-114', modality: 'event', manual: 'SOAT-MUESTRA', adjustment_pct: -8,
+    valid_from: dayOff(-340), valid_to: dayOff(25), cap_amount: 480000000, alert_pct: 85, members: null, monthly_rate: null, global_amount: null,
+    status: 'active', terminated_reason: null, terminated_at: null, created_by: sofia.id, created_at: ago(24 * 340),
+    services: [{ cups_code: '890201', price: 45000 }, { cups_code: '902210', price: null }, { cups_code: '903841', price: null }, { cups_code: '903895', price: null },
+      { cups_code: '879111', price: 285000 }, { cups_code: '881302', price: null }] })
+  db.contracts.push({ id: db.id(), payer_id: caribe.id, number: 'CAR-CAP-07', modality: 'capitation', manual: null, adjustment_pct: 0,
+    valid_from: dayOff(-120), valid_to: dayOff(245), cap_amount: null, alert_pct: 80, members: 8400, monthly_rate: 16200, global_amount: null,
+    status: 'active', terminated_reason: null, terminated_at: null, created_by: sofia.id, created_at: ago(24 * 120),
+    services: [{ cups_code: '890201', price: null }, { cups_code: '890301', price: null }, { cups_code: '903841', price: null }] })
   payer('ARLX01', 'ARL Montaña (ficticia)', 'arl')
   const affiliate = (pt: Patient, payerId: string | null, user_type: string, from: string, to: string | null = null) =>
     db.affiliations.push({ id: db.id(), patient_id: pt.id, payer_id: payerId, user_type, valid_from: from, valid_to: to })

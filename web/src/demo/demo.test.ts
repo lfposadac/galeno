@@ -784,4 +784,31 @@ describe('la API de la demo de Galeno', () => {
     const fix = await call<H>('POST', '/v1/lab/hl7', { ...lab, body: { message: oru('C', '13') } })
     expect(fix.data.sample.results[0]!.version).toBe(2)
   })
+
+  it('contratos: precio por manual con ajuste, precio propio, servicios y capitación', async () => {
+    const billing = await signIn('facturacion@clinica.example')
+    const doctor = await signIn('medica@clinica.example')
+    expect((await call('GET', '/v1/contracts', doctor)).status).toBe(403)
+    type C = { id: string; number: string; modality: string; expiring: boolean; payer_id: string }
+    const list = (await call<C[]>('GET', '/v1/contracts', billing)).data
+    const andina = list.find((c) => c.number === 'AND-2026-114')!
+    expect(andina.expiring).toBe(true)
+    type Q = { source: string; price: number | null }
+    const own = await call<Q>('GET', `/v1/contracts/${andina.id}/price?cups=890201`, billing)
+    expect(own.data).toMatchObject({ source: 'own', price: 45000 })
+    const manual = await call<Q>('GET', `/v1/contracts/${andina.id}/price?cups=902210`, billing)
+    expect(manual.data).toMatchObject({ source: 'manual', price: 19320 })
+    expect((await call('GET', `/v1/contracts/${andina.id}/price?cups=906249`, billing)).status).toBe(409)
+    const cap = list.find((c) => c.modality === 'capitation')!
+    expect((await call<Q>('GET', `/v1/contracts/${cap.id}/price?cups=890201`, billing)).data.source).toBe('included')
+    expect((await call('PUT', `/v1/contracts/${cap.id}/services`, { ...billing, body: { services: [{ cups_code: '890201', price: 100 }] } })).status).toBe(400)
+    const from = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
+    const bad = await call('POST', '/v1/contracts', { ...billing, body: { payer_id: andina.payer_id, number: 'X-1', modality: 'event', adjustment_pct: 5, valid_from: from, valid_to: from } })
+    expect(bad.status).toBe(400)
+    const ok = await call<C>('POST', '/v1/contracts', { ...billing, body: { payer_id: andina.payer_id, number: 'x-1', modality: 'package', manual: 'ISS-MUESTRA', valid_from: from, valid_to: from } })
+    expect(ok.status).toBe(201)
+    expect(ok.data.number).toBe('X-1')
+    const end = await call<{ status: string }>('POST', `/v1/contracts/${ok.data.id}/terminate`, { ...billing, body: { reason: 'Registrado por error en la demo' } })
+    expect(end.data.status).toBe('terminated')
+  })
 })

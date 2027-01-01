@@ -26,6 +26,7 @@ import { LabPage } from './lab/LabPage'
 import { ImagingPage } from './imaging/ImagingPage'
 import { PurchasingPage } from './purchasing/PurchasingPage'
 import { TraceabilityPage } from './traceability/TraceabilityPage'
+import { ContractsPage } from './contracts/ContractsPage'
 import { MyEncountersPage, SiteEncountersPage } from './encounters/WorklistPages'
 import { useLang } from './i18n'
 import { Home, Shell } from './layout/Shell'
@@ -71,6 +72,7 @@ export function App() {
           <Route path="imaging" element={<ImagingPage />} />
           <Route path="purchasing" element={<PurchasingPage />} />
           <Route path="traceability" element={<TraceabilityPage />} />
+          <Route path="contracts" element={<ContractsPage />} />
           <Route path="emergency-access" element={<EmergencyReviewPage />} />
           <Route path="audit" element={<AuditPage />} />
           <Route path="admin/users" element={<UsersPage />} />
